@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { Plus, Trash2, Undo2, Redo2 } from 'lucide-react';
 
 // Danh sách các kiểu hình dạng nền cho dấu hỏi chấm
@@ -174,6 +174,7 @@ export function QuestionMarkBgSvg({ bgShape = 'none', bgColor = '#ffffff', bgOpa
 
 /**
  * Con trỏ Dấu Hỏi Chấm + Nền hiện tại khi bật chế độ nhấp chuột đặt dấu ?
+ * Vẽ trực tiếp bằng Canvas cùng hàm drawQuestionMarksOnCanvas để khớp 100% kích thước & vị trí thực tế khi click đặt
  */
 export function QuestionMarkCursorOverlay({
   x,
@@ -187,35 +188,51 @@ export function QuestionMarkCursorOverlay({
   stageScale = 1,
   rotation = -90
 }) {
-  if (x === undefined || y === undefined || x < -50 || y < -50) return null;
-  const boxSize = Math.max(24, Math.round(size * 1.44 * (bgScale / 100)));
+  const canvasRef = useRef(null);
+  const maxR = Math.ceil(size * 0.72 * (bgScale / 100) * 1.35) + 20;
+  const canvasSize = Math.max(80, maxR * 2);
+  const isVisible = !(x === undefined || y === undefined || x < -50 || y < -50);
+
+  useEffect(() => {
+    if (!isVisible) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const center = canvas.width / 2;
+    drawQuestionMarksOnCanvas(
+      ctx,
+      [{ x: center, y: center, size, color, bgShape, bgColor, bgOpacity, bgScale }],
+      {
+        qmDefaultSize: size,
+        qmColor: color,
+        qmBgShape: bgShape,
+        qmBgColor: bgColor,
+        qmBgOpacity: bgOpacity,
+        qmBgScale: bgScale
+      }
+    );
+  }, [isVisible, size, color, bgShape, bgColor, bgOpacity, bgScale, canvasSize]);
+
+  if (!isVisible) return null;
 
   return (
-    <div
-      className="absolute pointer-events-none select-none z-40 flex items-center justify-center"
+    <canvas
+      ref={canvasRef}
+      width={canvasSize}
+      height={canvasSize}
+      className="absolute pointer-events-none select-none z-40"
       style={{
         left: `${x}px`,
         top: `${y}px`,
-        width: bgShape !== 'none' ? `${boxSize}px` : 'auto',
-        height: bgShape !== 'none' ? `${boxSize}px` : 'auto',
+        width: `${canvasSize}px`,
+        height: `${canvasSize}px`,
         transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${stageScale})`,
         transformOrigin: 'center center'
       }}
-    >
-      <QuestionMarkBgSvg bgShape={bgShape} bgColor={bgColor} bgOpacity={bgOpacity} />
-      <span
-        style={{
-          fontSize: `${size}px`,
-          color,
-          fontFamily: '"Arial Black", "Arial", sans-serif',
-          lineHeight: 1,
-          textShadow: '0 2px 8px rgba(0,0,0,0.6), 0 0 1px rgba(0,0,0,0.8)'
-        }}
-        className="relative z-10 font-black drop-shadow-lg"
-      >
-        ?
-      </span>
-    </div>
+    />
   );
 }
 
