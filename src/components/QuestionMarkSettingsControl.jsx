@@ -130,7 +130,19 @@ export function drawQuestionMarksOnCanvas(ctx, questionMarks, {
     ctx.shadowBlur = 4;
     ctx.shadowOffsetX = 1;
     ctx.shadowOffsetY = 2;
-    ctx.fillText('?', qm.x, qm.y);
+
+    // Căn giữa tuyệt đối theo bounding box thực tế của ký tự '?' (tránh lệch lên trên do phần descender của font)
+    const metrics = ctx.measureText('?');
+    const offsetX =
+      metrics.actualBoundingBoxLeft !== undefined && metrics.actualBoundingBoxRight !== undefined
+        ? (metrics.actualBoundingBoxLeft - metrics.actualBoundingBoxRight) / 2
+        : 0;
+    const offsetY =
+      metrics.actualBoundingBoxAscent !== undefined && metrics.actualBoundingBoxDescent !== undefined
+        ? (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2
+        : qmSize * 0.06;
+
+    ctx.fillText('?', qm.x + offsetX, qm.y + offsetY);
     ctx.restore();
   });
 }
