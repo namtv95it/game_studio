@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { Upload, Play, ChevronDown, ChevronUp, HelpCircle, Trash2, Plus, RotateCcw, Save, Pencil, Check, X, RefreshCw, Bookmark, Folder, Eye, EyeOff } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
-import QuestionMarkSettingsControl from './QuestionMarkSettingsControl';
+import QuestionMarkSettingsControl, { drawQuestionMarksOnCanvas } from './QuestionMarkSettingsControl';
 import ShadowStyleSettingsControl, { applyShadowBackgroundToCanvas } from './ShadowStyleSettingsControl';
 import NumberInput from './NumberInput';
 import heroImg from '../assets/hero.png';
@@ -355,6 +355,10 @@ const DEFAULT_SETTINGS = {
   qmRandomSize: false,
   qmMinSize: 24,
   qmMaxSize: 80,
+  qmBgShape: 'none',
+  qmBgColor: '#ffffff',
+  qmBgOpacity: 100,
+  qmBgScale: 100,
   beamStartWidth: 55,
   gameMode: 'reveal', // 'reveal' (Soi Đèn Chiếu Sáng) | 'cover' (Phủ Màu Che Ảnh)
   coverColor: '#000000',
@@ -412,6 +416,13 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [overlayMoveStep, setOverlayMoveStep] = useState(10); // Bước dịch chuyển nút điều hướng (1px, 5px, 10px, 20px)
   const [showOriginalImage, setShowOriginalImage] = useState(false); // Nút bật/tắt hiển thị ảnh gốc mọi lúc để so khớp với lớp phủ
   const [originalImagePreviewOpacity, setOriginalImagePreviewOpacity] = useState(65); // % độ rõ của ảnh gốc khi bật chế độ soi khớp (20% - 100%)
+
+  // === TRẠNG THÁI KÉO THẢ ẢNH (Drag & Drop) ===
+  const [isDraggingChar, setIsDraggingChar] = useState(false);
+  const [isDraggingOverlayCover, setIsDraggingOverlayCover] = useState(false);
+  const [isDraggingOverlayReveal, setIsDraggingOverlayReveal] = useState(false);
+  const [isDraggingStage, setIsDraggingStage] = useState(false);
+  const [stageDropTarget, setStageDropTarget] = useState('character'); // 'character' | 'overlay'
 
   // === KHUNG VIỀN VỆT SÁNG (Beam Border & PNG Frame) ===
   const [beamBorderMode, setBeamBorderMode] = useState(initialSettings.beamBorderMode || 'none'); // 'none' | 'custom' | 'image'
@@ -485,6 +496,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [qmRandomSize, setQmRandomSize] = useState(initialSettings.qmRandomSize ?? false);
   const [qmMinSize, setQmMinSize] = useState(initialSettings.qmMinSize ?? 24);
   const [qmMaxSize, setQmMaxSize] = useState(initialSettings.qmMaxSize ?? 80);
+  const [qmBgShape, setQmBgShape] = useState(initialSettings.qmBgShape || 'none');
+  const [qmBgColor, setQmBgColor] = useState(initialSettings.qmBgColor || '#ffffff');
+  const [qmBgOpacity, setQmBgOpacity] = useState(initialSettings.qmBgOpacity ?? 100);
+  const [qmBgScale, setQmBgScale] = useState(initialSettings.qmBgScale ?? 100);
   const [isPlacingQm, setIsPlacingQm] = useState(false); // Bật chế độ bấm để thêm dấu ?
   const [lockPointerToCenter, setLockPointerToCenter] = useState(false); // Cố định con trỏ vào tâm để điều chỉnh
 
@@ -623,6 +638,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       qmRandomSize,
       qmMinSize,
       qmMaxSize,
+      qmBgShape,
+      qmBgColor,
+      qmBgOpacity,
+      qmBgScale,
       shadowStyle,
       shadowPattern,
       customShadowColor,
@@ -675,7 +694,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         console.error('Không thể lưu cài đặt vào localStorage:', err2);
       }
     }
-  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, selectedBeamFrameCategory, selectedBeamFrameId]);
+  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, selectedBeamFrameCategory, selectedBeamFrameId]);
 
   // Chọn khung PNG mẫu có sẵn (Kính Lúp hoặc Khung Ngang)
   const handleSelectBeamFramePreset = (preset) => {
@@ -1496,18 +1515,13 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       if (enableQuestionMarks && questionMarks.length > 0) {
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
-        questionMarks.forEach((qm) => {
-          const qmSize = qm.size || qmDefaultSize;
-          const markColor = qm.color || qmColor;
-          ctx.font = `900 ${qmSize}px "Arial Black", "Arial", sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = markColor;
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-          ctx.shadowBlur = 4;
-          ctx.shadowOffsetX = 1;
-          ctx.shadowOffsetY = 2;
-          ctx.fillText('?', qm.x, qm.y);
+        drawQuestionMarksOnCanvas(ctx, questionMarks, {
+          qmDefaultSize,
+          qmColor,
+          qmBgShape,
+          qmBgColor,
+          qmBgOpacity,
+          qmBgScale
         });
         ctx.restore();
       }
@@ -1610,20 +1624,13 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           if (enableQuestionMarks && questionMarks.length > 0) {
             ctx.save();
             ctx.globalCompositeOperation = 'source-over';
-            questionMarks.forEach((qm) => {
-              const qmSize = qm.size || qmDefaultSize;
-              const markColor = qm.color || qmColor;
-              ctx.save();
-              ctx.font = `900 ${qmSize}px "Arial Black", "Arial", sans-serif`;
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillStyle = markColor;
-              ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-              ctx.shadowBlur = 4;
-              ctx.shadowOffsetX = 1;
-              ctx.shadowOffsetY = 2;
-              ctx.fillText('?', qm.x, qm.y);
-              ctx.restore();
+            drawQuestionMarksOnCanvas(ctx, questionMarks, {
+              qmDefaultSize,
+              qmColor,
+              qmBgShape,
+              qmBgColor,
+              qmBgOpacity,
+              qmBgScale
             });
             ctx.restore();
           }
@@ -1672,20 +1679,13 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         // BƯỚC 2.5: Vẽ các Dấu Hỏi Chấm '?' lên lớp bóng đen (chỉ hiển thị trên phần bóng đen)
         if (enableQuestionMarks && questionMarks.length > 0) {
           ctx.globalCompositeOperation = 'source-over';
-          questionMarks.forEach((qm) => {
-            const qmSize = qm.size || qmDefaultSize;
-            const markColor = qm.color || qmColor;
-            ctx.save();
-            ctx.font = `900 ${qmSize}px "Arial Black", "Arial", sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = markColor;
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-            ctx.shadowBlur = 4;
-            ctx.shadowOffsetX = 1;
-            ctx.shadowOffsetY = 2;
-            ctx.fillText('?', qm.x, qm.y);
-            ctx.restore();
+          drawQuestionMarksOnCanvas(ctx, questionMarks, {
+            qmDefaultSize,
+            qmColor,
+            qmBgShape,
+            qmBgColor,
+            qmBgOpacity,
+            qmBgScale
           });
         }
 
@@ -1729,11 +1729,37 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
   useLayoutEffect(() => {
     renderCanvas();
-  }, [cursorPos, radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, imageSrc, is916Mode, scale, offsetX, offsetY, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, isPlacingQm, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayImg, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameImg, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, showOriginalImage, originalImagePreviewOpacity]);
+  }, [cursorPos, radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, imageSrc, is916Mode, scale, offsetX, offsetY, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, isPlacingQm, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayImg, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameImg, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, showOriginalImage, originalImagePreviewOpacity]);
 
-    // Upload ảnh phủ lên
-  const handleCoverOverlayUpload = async (e) => {
+  // Xác định xem chế độ ảnh phủ có đang được sử dụng hay không
+  const isCoverImageMode = (gameMode === 'cover' && coverBlendMode === 'image') || (gameMode === 'reveal' && shadowStyle === 'image');
+
+  // Xử lý nạp ảnh nhân vật từ file (cả chọn qua input và kéo thả)
+  const processCharacterFile = async (file) => {
+    if (!file) return;
+    setQuestionMarksWithHistory([]);
+    setIsPlacingQm(false);
+    // Khi tải ảnh nhân vật mới, đồng bộ lại ảnh phủ (nếu có) để khớp chuẩn xác 100%
+    setCoverOverlayScale(100);
+    setCoverOverlayScaleX(100);
+    setCoverOverlayScaleY(100);
+    setCoverOverlayOffsetX(0);
+    setCoverOverlayOffsetY(0);
+    // Lưu ảnh vào bộ nhớ local (IndexedDB + localStorage cache)
+    const dataUrl = await saveFlashlightImage(file);
+    setImageSrc(dataUrl);
+  };
+
+  const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
+    if (file) {
+      await processCharacterFile(file);
+      e.target.value = '';
+    }
+  };
+
+  // Xử lý nạp ảnh phủ lên từ file (cả chọn qua input và kéo thả)
+  const processCoverOverlayFile = async (file) => {
     if (!file) return;
     await saveLocalImage('flashlight_cover_overlay', file);
     const url = URL.createObjectURL(file);
@@ -1748,7 +1774,14 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       setCoverOverlayOffsetY(0);
     };
     img.src = url;
-    e.target.value = '';
+  };
+
+  const handleCoverOverlayUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      await processCoverOverlayFile(file);
+      e.target.value = '';
+    }
   };
 
   const handleCoverOverlayClear = async () => {
@@ -1759,23 +1792,6 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     setCoverOverlayScaleY(100);
     setCoverOverlayOffsetX(0);
     setCoverOverlayOffsetY(0);
-  };
-
-  const handleImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setQuestionMarksWithHistory([]);
-      setIsPlacingQm(false);
-      // Khi tải ảnh nhân vật mới, đồng bộ lại ảnh phủ (nếu có) để khớp chuẩn xác 100%
-      setCoverOverlayScale(100);
-      setCoverOverlayScaleX(100);
-      setCoverOverlayScaleY(100);
-      setCoverOverlayOffsetX(0);
-      setCoverOverlayOffsetY(0);
-      // Lưu ảnh vào bộ nhớ local (IndexedDB + localStorage cache)
-      const dataUrl = await saveFlashlightImage(file);
-      setImageSrc(dataUrl);
-    }
   };
 
 
@@ -1965,12 +1981,75 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   {scale}% • X:{offsetX} • Y:{offsetY}
                 </span>
               </div>
-                {/* Upload 1 PNG Image */}
+                {/* Upload 1 PNG Image with Drag & Drop */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs text-slate-400 font-medium">Tải Ảnh Nhân Vật (PNG):</label>
-                  <label className="flex items-center justify-center gap-2 p-2.5 bg-slate-700/90 hover:bg-slate-600 text-slate-200 rounded-lg cursor-pointer border border-dashed border-slate-500 text-xs font-semibold text-center transition-colors">
-                    <Upload size={15} /> Đổi Ảnh Nhân Vật (.PNG)
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs text-slate-300 font-bold flex items-center gap-1.5">
+                      <span>👤</span> Tải Ảnh Nhân Vật (PNG):
+                    </label>
+                    <span className="text-[10px] text-emerald-400 font-medium">Hỗ trợ kéo thả</span>
+                  </div>
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsDraggingChar(true);
+                    }}
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsDraggingChar(true);
+                    }}
+                    onDragLeave={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsDraggingChar(false);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsDraggingChar(false);
+                      const file = e.dataTransfer?.files?.[0];
+                      if (file && file.type.startsWith('image/')) {
+                        processCharacterFile(file);
+                      }
+                    }}
+                    className={`group relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl cursor-pointer border-2 border-dashed transition-all duration-200 select-none ${
+                      isDraggingChar
+                        ? 'border-emerald-400 bg-emerald-500/25 ring-4 ring-emerald-400/40 scale-[1.02] shadow-lg shadow-emerald-500/30'
+                        : 'border-slate-600 hover:border-emerald-400/70 bg-slate-800/90 hover:bg-slate-750 text-slate-200 shadow-sm'
+                    }`}
+                  >
                     <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                    
+                    {isDraggingChar ? (
+                      <div className="flex flex-col items-center gap-1 py-1 text-emerald-300 animate-pulse">
+                        <Upload size={22} className="text-emerald-400 animate-bounce" />
+                        <span className="text-xs font-bold">✨ Thả ảnh vào đây để nạp Nhân Vật!</span>
+                        <span className="text-[10px] text-emerald-400/80">Tự động căn vừa khít 100% chuẩn</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2.5 w-full">
+                        {imageSrc ? (
+                          <div className="w-10 h-10 rounded-lg bg-slate-950/80 border border-slate-700 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+                            <img src={imageSrc} alt="Character" className="w-full h-full object-contain" />
+                          </div>
+                        ) : (
+                          <div className="w-10 h-10 rounded-lg bg-slate-700/60 border border-slate-600 flex items-center justify-center shrink-0">
+                            <Upload size={18} className="text-emerald-400" />
+                          </div>
+                        )}
+                        <div className="flex flex-col flex-1 min-w-0">
+                          <span className="text-xs font-bold text-white group-hover:text-emerald-300 transition-colors flex items-center gap-1.5 truncate">
+                            <Upload size={13} className="text-emerald-400 shrink-0" />
+                            {imageSrc ? 'Đổi Ảnh Nhân Vật Mới' : 'Tải Ảnh Nhân Vật (.PNG)'}
+                          </span>
+                          <span className="text-[10px] text-slate-400 group-hover:text-slate-300 truncate">
+                            Kéo thả ảnh vào đây hoặc bấm để chọn
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </label>
                 </div>
 
@@ -3846,20 +3925,80 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   {/* ẢNH PHỦ LÊN UI */}
                   {coverBlendMode === 'image' && (
                     <div className="flex flex-col gap-2 pt-2 border-t border-slate-800/80">
-                      <label className="text-xs font-semibold text-purple-300">🖼️ Ảnh Phủ Lên:</label>
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
+                          <span>🖼️</span> Ảnh Nền Phủ Lên (Cover Image):
+                        </label>
+                        <span className="text-[10px] text-purple-400 font-medium">Hỗ trợ kéo thả</span>
+                      </div>
                       <div className="flex gap-2 items-center">
-                        <label className="flex-1 py-1.5 px-2 rounded-lg border border-dashed border-purple-500/50 text-center text-xs text-purple-300 cursor-pointer hover:bg-purple-500/10 transition-colors">
-                          {coverOverlayImg ? '🔄 Thay ảnh phủ' : '📂 Chọn ảnh phủ'}
+                        <label
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsDraggingOverlayCover(true);
+                          }}
+                          onDragEnter={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsDraggingOverlayCover(true);
+                          }}
+                          onDragLeave={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsDraggingOverlayCover(false);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsDraggingOverlayCover(false);
+                            const file = e.dataTransfer?.files?.[0];
+                            if (file && file.type.startsWith('image/')) {
+                              processCoverOverlayFile(file);
+                            }
+                          }}
+                          className={`flex-1 p-2.5 rounded-xl border-2 border-dashed transition-all cursor-pointer flex items-center gap-2.5 select-none ${
+                            isDraggingOverlayCover
+                              ? 'border-purple-400 bg-purple-500/25 ring-4 ring-purple-400/40 scale-[1.02] shadow-lg shadow-purple-500/30 text-purple-200'
+                              : 'border-purple-500/40 hover:border-purple-400 bg-purple-950/20 hover:bg-purple-950/40 text-purple-300'
+                          }`}
+                        >
                           <input type="file" accept="image/*" className="hidden" onChange={handleCoverOverlayUpload} />
+                          {isDraggingOverlayCover ? (
+                            <div className="w-full text-center text-xs font-bold text-purple-200 py-1 flex items-center justify-center gap-1.5 animate-pulse">
+                              <Upload size={16} className="animate-bounce" />
+                              <span>✨ Thả ảnh vào đây để nạp Lớp Phủ!</span>
+                            </div>
+                          ) : (
+                            <>
+                              {coverOverlayImg ? (
+                                <div className="w-8 h-8 rounded-lg bg-slate-950 border border-purple-500/30 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+                                  <img src={coverOverlayImg.src} alt="Cover Overlay" className="w-full h-full object-contain" />
+                                </div>
+                              ) : (
+                                <div className="w-8 h-8 rounded-lg bg-purple-900/30 border border-purple-500/30 flex items-center justify-center shrink-0">
+                                  <Upload size={15} className="text-purple-400" />
+                                </div>
+                              )}
+                              <div className="flex flex-col flex-1 min-w-0">
+                                <span className="text-xs font-bold text-purple-200 truncate">
+                                  {coverOverlayImg ? 'Thay Ảnh Nền Phủ' : 'Chọn / Kéo Thả Ảnh Phủ'}
+                                </span>
+                                <span className="text-[10px] text-slate-400 truncate">
+                                  Kéo thả ảnh từ máy tính hoặc bấm chọn
+                                </span>
+                              </div>
+                            </>
+                          )}
                         </label>
                         {coverOverlayImg && (
                           <button
                             type="button"
                             onClick={handleCoverOverlayClear}
-                            className="p-1.5 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs cursor-pointer"
+                            className="p-2.5 rounded-xl border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 text-xs cursor-pointer transition-colors shadow-sm shrink-0"
                             title="Xóa ảnh phủ"
                           >
-                            🗑️
+                            <Trash2 size={15} />
                           </button>
                         )}
                       </div>
@@ -4267,20 +4406,80 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   ) : (
                     /* CÁC ĐIỀU KHIỂN ẢNH PHỦ (LÀM GIỐNG BÊN PHỦ MÀU CHE ẢNH) */
                     <div className="flex flex-col gap-2 pt-1">
-                      <label className="text-xs font-semibold text-sky-300">🖼️ Ảnh Phủ Lên:</label>
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                          <span>🖼️</span> Ảnh Nền Phủ Lên (Cover Image):
+                        </label>
+                        <span className="text-[10px] text-sky-400 font-medium">Hỗ trợ kéo thả</span>
+                      </div>
                       <div className="flex gap-2 items-center">
-                        <label className="flex-1 py-1.5 px-2 rounded-lg border border-dashed border-sky-500/50 text-center text-xs text-sky-300 cursor-pointer hover:bg-sky-500/10 transition-colors">
-                          {coverOverlayImg ? '🔄 Thay ảnh phủ' : '📂 Chọn ảnh phủ'}
+                        <label
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsDraggingOverlayReveal(true);
+                          }}
+                          onDragEnter={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsDraggingOverlayReveal(true);
+                          }}
+                          onDragLeave={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsDraggingOverlayReveal(false);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsDraggingOverlayReveal(false);
+                            const file = e.dataTransfer?.files?.[0];
+                            if (file && file.type.startsWith('image/')) {
+                              processCoverOverlayFile(file);
+                            }
+                          }}
+                          className={`flex-1 p-2.5 rounded-xl border-2 border-dashed transition-all cursor-pointer flex items-center gap-2.5 select-none ${
+                            isDraggingOverlayReveal
+                              ? 'border-sky-400 bg-sky-500/25 ring-4 ring-sky-400/40 scale-[1.02] shadow-lg shadow-sky-500/30 text-sky-200'
+                              : 'border-sky-500/40 hover:border-sky-400 bg-sky-950/20 hover:bg-sky-950/40 text-sky-300'
+                          }`}
+                        >
                           <input type="file" accept="image/*" className="hidden" onChange={handleCoverOverlayUpload} />
+                          {isDraggingOverlayReveal ? (
+                            <div className="w-full text-center text-xs font-bold text-sky-200 py-1 flex items-center justify-center gap-1.5 animate-pulse">
+                              <Upload size={16} className="animate-bounce" />
+                              <span>✨ Thả ảnh vào đây để nạp Lớp Phủ!</span>
+                            </div>
+                          ) : (
+                            <>
+                              {coverOverlayImg ? (
+                                <div className="w-8 h-8 rounded-lg bg-slate-950 border border-sky-500/30 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+                                  <img src={coverOverlayImg.src} alt="Cover Overlay" className="w-full h-full object-contain" />
+                                </div>
+                              ) : (
+                                <div className="w-8 h-8 rounded-lg bg-sky-900/30 border border-sky-500/30 flex items-center justify-center shrink-0">
+                                  <Upload size={15} className="text-sky-400" />
+                                </div>
+                              )}
+                              <div className="flex flex-col flex-1 min-w-0">
+                                <span className="text-xs font-bold text-sky-200 truncate">
+                                  {coverOverlayImg ? 'Thay Ảnh Nền Phủ' : 'Chọn / Kéo Thả Ảnh Phủ'}
+                                </span>
+                                <span className="text-[10px] text-slate-400 truncate">
+                                  Kéo thả ảnh từ máy tính hoặc bấm chọn
+                                </span>
+                              </div>
+                            </>
+                          )}
                         </label>
                         {coverOverlayImg && (
                           <button
                             type="button"
                             onClick={handleCoverOverlayClear}
-                            className="p-1.5 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs cursor-pointer"
+                            className="p-2.5 rounded-xl border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 text-xs cursor-pointer transition-colors shadow-sm shrink-0"
                             title="Xóa ảnh phủ"
                           >
-                            🗑️
+                            <Trash2 size={15} />
                           </button>
                         )}
                       </div>
@@ -4695,6 +4894,14 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                       setQmMinSize={setQmMinSize}
                       qmMaxSize={qmMaxSize}
                       setQmMaxSize={setQmMaxSize}
+                      qmBgShape={qmBgShape}
+                      setQmBgShape={setQmBgShape}
+                      qmBgColor={qmBgColor}
+                      setQmBgColor={setQmBgColor}
+                      qmBgOpacity={qmBgOpacity}
+                      setQmBgOpacity={setQmBgOpacity}
+                      qmBgScale={qmBgScale}
+                      setQmBgScale={setQmBgScale}
                       isPlacingQm={isPlacingQm}
                       setIsPlacingQm={setIsPlacingQm}
                       onClearAll={handleClearAllQm}
@@ -4730,6 +4937,31 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           ref={containerRef}
           onMouseMove={handleMouseMove}
           onClick={handleStageClick}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingStage(true);
+          }}
+          onDragEnter={(e) => {
+            e.preventDefault();
+            setIsDraggingStage(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) {
+              setIsDraggingStage(false);
+            }
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDraggingStage(false);
+            const file = e.dataTransfer?.files?.[0];
+            if (file && file.type.startsWith('image/')) {
+              if (stageDropTarget === 'overlay') {
+                processCoverOverlayFile(file);
+              } else {
+                processCharacterFile(file);
+              }
+            }
+          }}
           className={`relative overflow-hidden transition-all duration-300 ${
             isPlacingQm && !is916Mode ? 'cursor-crosshair' : 'cursor-none'
           } ${is916Mode
@@ -4741,6 +4973,69 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
             height: `${Math.round(540 * stageScale)}px`
           }}
         >
+          {/* LỚP PHỦ HƯỚNG DẪN KÉO THẢ FILE TRỰC TIẾP LÊN SÂN KHẤU */}
+          {isDraggingStage && (
+            <div className="absolute inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 border-4 border-dashed border-sky-400 animate-fade-in pointer-events-auto">
+              {isCoverImageMode ? (
+                <div className="grid grid-cols-2 gap-4 w-full h-full max-w-2xl">
+                  {/* Nửa trái: Thả làm ảnh nhân vật */}
+                  <div
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setStageDropTarget('character'); }}
+                    className={`flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${
+                      stageDropTarget === 'character'
+                        ? 'border-emerald-400 bg-emerald-500/20 ring-4 ring-emerald-400/40 scale-102 shadow-2xl shadow-emerald-500/30'
+                        : 'border-slate-700 bg-slate-900/60 opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 flex items-center justify-center text-3xl shadow">
+                      👤
+                    </div>
+                    <span className="text-base font-bold text-emerald-300 text-center">
+                      Thả vào đây: Đổi Ảnh Nhân Vật Gốc
+                    </span>
+                    <span className="text-xs text-slate-300 text-center">
+                      Tự động căn chuẩn khít 100% nhân vật trên sân khấu
+                    </span>
+                  </div>
+
+                  {/* Nửa phải: Thả làm ảnh nền phủ */}
+                  <div
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setStageDropTarget('overlay'); }}
+                    className={`flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${
+                      stageDropTarget === 'overlay'
+                        ? 'border-purple-400 bg-purple-500/20 ring-4 ring-purple-400/40 scale-102 shadow-2xl shadow-purple-500/30'
+                        : 'border-slate-700 bg-slate-900/60 opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <div className="w-16 h-16 rounded-2xl bg-purple-500/20 flex items-center justify-center text-3xl shadow">
+                      🖼️
+                    </div>
+                    <span className="text-base font-bold text-purple-300 text-center">
+                      Thả vào đây: Đổi Ảnh Nền Phủ (Overlay)
+                    </span>
+                    <span className="text-xs text-slate-300 text-center">
+                      Áp dụng làm lớp ảnh phủ phía trên để soi đèn hé lộ
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setStageDropTarget('character'); }}
+                  className="flex flex-col items-center justify-center gap-3 p-8 rounded-2xl border-2 border-dashed border-emerald-400 bg-emerald-500/20 ring-4 ring-emerald-400/40 shadow-2xl shadow-emerald-500/30"
+                >
+                  <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 flex items-center justify-center text-3xl shadow animate-bounce">
+                    👤
+                  </div>
+                  <span className="text-lg font-bold text-emerald-300 text-center">
+                    ✨ Thả ảnh vào đây để nạp Ảnh Nhân Vật Gốc!
+                  </span>
+                  <span className="text-xs text-slate-300 text-center">
+                    Hỗ trợ file PNG trong suốt, JPG, WebP. Tự động căn vừa khít 100%
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
           {/* BANNER HƯỚNG DẪN KHI ĐANG BẬT CHẾ ĐỘ ĐẶT DẤU HỎI ? */}
           {isPlacingQm && !is916Mode && (
             <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-rose-950/90 text-rose-200 text-xs font-semibold px-4 py-2 rounded-full border border-rose-500/50 shadow-2xl backdrop-blur-sm z-40 pointer-events-none flex items-center gap-2">

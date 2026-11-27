@@ -53,6 +53,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
   const [previewMode, setPreviewMode] = useState('landscape'); // 'landscape' (16:9) | 'portrait' (9:16)
   const [showGhostCharacter, setShowGhostCharacter] = useState(true);
   const [moveStep, setMoveStep] = useState(10);
+  const [isDraggingBg, setIsDraggingBg] = useState(false);
 
   // Đồng bộ activeTab khi initialTab thay đổi
   useEffect(() => {
@@ -519,11 +520,45 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
                     )}
                   </div>
 
-                  {/* Nút Upload ảnh lớn */}
+                  {/* Nút Upload ảnh lớn (Hỗ trợ kéo thả) */}
                   <div className="flex gap-2 items-center">
-                    <label className="flex-1 py-2 px-3 rounded-xl border border-dashed border-purple-500/50 bg-purple-500/5 hover:bg-purple-500/15 text-center text-xs font-bold text-purple-300 cursor-pointer transition-all flex items-center justify-center gap-2 shadow-sm">
-                      <Upload size={14} />
-                      {stageBgImage ? '🔄 Tải Lên Ảnh Khác Từ Máy Tính' : '📂 Tải Ảnh Lên Từ Máy Tính (PNG, JPG, WebP)'}
+                    <label
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingBg(true);
+                      }}
+                      onDragEnter={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingBg(true);
+                      }}
+                      onDragLeave={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingBg(false);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingBg(false);
+                        const file = e.dataTransfer?.files?.[0];
+                        if (file && file.type.startsWith('image/')) {
+                          handleUploadStageBgImage(file);
+                        }
+                      }}
+                      className={`flex-1 py-2 px-3 rounded-xl border-2 border-dashed transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer select-none ${
+                        isDraggingBg
+                          ? 'border-purple-400 bg-purple-500/25 ring-4 ring-purple-400/40 text-purple-200 scale-[1.01]'
+                          : 'border-purple-500/50 bg-purple-500/5 hover:bg-purple-500/15 text-purple-300'
+                      }`}
+                    >
+                      <Upload size={14} className={isDraggingBg ? 'animate-bounce text-purple-300' : ''} />
+                      <span className="text-xs font-bold">
+                        {isDraggingBg
+                          ? '✨ Thả ảnh vào đây để đặt làm Ảnh Nền!'
+                          : (stageBgImage ? '🔄 Tải Lên / Kéo Thả Ảnh Khác Từ Máy Tính' : '📂 Tải Lên / Kéo Thả Ảnh Từ Máy Tính (PNG, JPG, WebP)')}
+                      </span>
                       <input 
                         type="file" 
                         accept="image/*" 

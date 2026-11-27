@@ -1,6 +1,140 @@
 import React from 'react';
 import { Plus, Trash2, Undo2, Redo2 } from 'lucide-react';
 
+// Danh sách các kiểu hình dạng nền cho dấu hỏi chấm
+export const QUESTION_MARK_BG_SHAPES = [
+  { id: 'none', name: 'Không nền', icon: '🚫' },
+  { id: 'circle', name: 'Hình Tròn', icon: '⚪' },
+  { id: 'square', name: 'Vuông Bo', icon: '🔲' },
+  { id: 'diamond', name: 'Hình Thoi', icon: '🔷' },
+  { id: 'star', name: 'Ngôi Sao', icon: '⭐' },
+  { id: 'heart', name: 'Trái Tim', icon: '💖' },
+  { id: 'hexagon', name: 'Lục Giác', icon: '⬡' },
+  { id: 'cloud', name: 'Đám Mây', icon: '☁️' }
+];
+
+// Danh sách màu nền gợi ý cho dấu hỏi chấm
+export const QUESTION_MARK_BG_COLORS = [
+  { id: 'white', name: 'Trắng', color: '#ffffff' },
+  { id: 'slate', name: 'Đen Than', color: '#0f172a' },
+  { id: 'yellow', name: 'Vàng Nhạt', color: '#fef08a' },
+  { id: 'amber', name: 'Vàng Cam', color: '#f59e0b' },
+  { id: 'red', name: 'Đỏ Tươi', color: '#ef4444' },
+  { id: 'blue', name: 'Xanh Dương', color: '#3b82f6' },
+  { id: 'purple', name: 'Tím', color: '#a855f7' },
+  { id: 'pink', name: 'Hồng', color: '#f472b6' }
+];
+
+/**
+ * Vẽ đường path cho hình dạng nền của dấu hỏi quanh tâm (0, 0) với bán kính r
+ */
+export function drawQuestionMarkBgShapePath(ctx, shape, r) {
+  ctx.beginPath();
+  if (shape === 'circle') {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+  } else if (shape === 'square') {
+    const s = r * 1.75;
+    const half = s / 2;
+    const corner = r * 0.32;
+    if (ctx.roundRect) {
+      ctx.roundRect(-half, -half, s, s, corner);
+    } else {
+      ctx.rect(-half, -half, s, s);
+    }
+  } else if (shape === 'diamond') {
+    const d = r * 1.18;
+    ctx.moveTo(0, -d);
+    ctx.lineTo(d, 0);
+    ctx.lineTo(0, d);
+    ctx.lineTo(-d, 0);
+    ctx.closePath();
+  } else if (shape === 'hexagon') {
+    const hr = r * 1.1;
+    for (let i = 0; i < 6; i++) {
+      const angle = (Math.PI / 3) * i - Math.PI / 2;
+      const px = Math.cos(angle) * hr;
+      const py = Math.sin(angle) * hr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  } else if (shape === 'star') {
+    const outerR = r * 1.3;
+    const innerR = r * 0.62;
+    for (let i = 0; i < 10; i++) {
+      const currR = i % 2 === 0 ? outerR : innerR;
+      const angle = (Math.PI / 5) * i - Math.PI / 2;
+      const px = Math.cos(angle) * currR;
+      const py = Math.sin(angle) * currR;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  } else if (shape === 'heart') {
+    const hr = r * 1.15;
+    const topY = -hr * 0.35;
+    ctx.moveTo(0, hr * 0.85);
+    ctx.bezierCurveTo(-hr * 1.2, hr * 0.15, -hr * 1.1, -hr * 0.95, 0, topY);
+    ctx.bezierCurveTo(hr * 1.1, -hr * 0.95, hr * 1.2, hr * 0.15, 0, hr * 0.85);
+    ctx.closePath();
+  } else if (shape === 'cloud') {
+    const cr = r * 0.52;
+    ctx.arc(-cr * 0.85, cr * 0.15, cr * 0.82, 0, Math.PI * 2);
+    ctx.arc(cr * 0.85, cr * 0.15, cr * 0.82, 0, Math.PI * 2);
+    ctx.arc(0, -cr * 0.45, cr * 1.0, 0, Math.PI * 2);
+    ctx.arc(0, cr * 0.35, cr * 0.9, 0, Math.PI * 2);
+  }
+}
+
+/**
+ * Helper vẽ danh sách dấu hỏi chấm lên Canvas (hỗ trợ cả nền hình dạng & màu nền)
+ */
+export function drawQuestionMarksOnCanvas(ctx, questionMarks, {
+  qmDefaultSize = 48,
+  qmColor = '#ef4444',
+  qmBgShape = 'none',
+  qmBgColor = '#ffffff',
+  qmBgOpacity = 100,
+  qmBgScale = 100
+} = {}) {
+  if (!questionMarks || questionMarks.length === 0) return;
+  questionMarks.forEach((qm) => {
+    const qmSize = qm.size || qmDefaultSize;
+    const markColor = qm.color || qmColor;
+    const bgShape = qm.bgShape || qmBgShape;
+    const bgColor = qm.bgColor || qmBgColor;
+    const bgOpacity = qm.bgOpacity ?? qmBgOpacity;
+    const bgScale = qm.bgScale ?? qmBgScale;
+
+    if (bgShape && bgShape !== 'none') {
+      const r = qmSize * 0.72 * (bgScale / 100);
+      ctx.save();
+      ctx.translate(qm.x, qm.y);
+      ctx.globalAlpha = Math.max(0.05, Math.min(1, bgOpacity / 100));
+      ctx.fillStyle = bgColor;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 2;
+      drawQuestionMarkBgShapePath(ctx, bgShape, r);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.font = `900 ${qmSize}px "Arial Black", "Arial", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = markColor;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetX = 1;
+    ctx.shadowOffsetY = 2;
+    ctx.fillText('?', qm.x, qm.y);
+    ctx.restore();
+  });
+}
+
 // Danh sách các mẫu dấu hỏi chấm nghệ thuật có sẵn (Question Mark Presets)
 export const QUESTION_MARK_STYLE_PRESETS = [
   { id: 'bold-red', name: 'Đỏ Nổi Bật', color: '#ef4444', font: '"Arial Black", sans-serif', label: 'Cổ Điển' },
@@ -79,6 +213,14 @@ export default function QuestionMarkSettingsControl({
   setQmMinSize,
   qmMaxSize = 80,
   setQmMaxSize,
+  qmBgShape = 'none',
+  setQmBgShape,
+  qmBgColor = '#ffffff',
+  setQmBgColor,
+  qmBgOpacity = 100,
+  setQmBgOpacity,
+  qmBgScale = 100,
+  setQmBgScale,
   isPlacingQm,
   setIsPlacingQm,
   onClearAll,
@@ -405,6 +547,116 @@ export default function QuestionMarkSettingsControl({
                 </div>
               )}
             </div>
+
+            {/* --- PHẦN NỀN CỦA DẤU HỎI (HÌNH DẠNG & MÀU NỀN) --- */}
+            <div className="p-2.5 bg-slate-950/60 rounded-lg border border-slate-800/80 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+                  🎨 Nền của dấu hỏi:
+                </span>
+                <span className="text-[10px] text-slate-400 font-medium">
+                  {QUESTION_MARK_BG_SHAPES.find((s) => s.id === qmBgShape)?.name || 'Không nền'}
+                </span>
+              </div>
+
+              {/* Chọn hình dạng nền */}
+              <div className="grid grid-cols-4 gap-1.5">
+                {QUESTION_MARK_BG_SHAPES.map((shape) => {
+                  const isSelected = qmBgShape === shape.id;
+                  return (
+                    <button
+                      key={shape.id}
+                      type="button"
+                      onClick={() => setQmBgShape && setQmBgShape(shape.id)}
+                      className={`p-1.5 rounded-lg border flex flex-col items-center justify-center transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-slate-800 border-white ring-1 ring-white/60 shadow-md scale-105 text-white'
+                          : 'bg-slate-900/70 border-slate-750 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-600'
+                      }`}
+                      title={shape.name}
+                    >
+                      <span className="text-sm leading-none select-none">{shape.icon}</span>
+                      <span className="text-[9px] mt-1 truncate w-full text-center leading-none">
+                        {shape.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Khi đã chọn hình dạng nền != 'none', hiện tùy chọn màu nền, kích thước & độ đậm */}
+              {qmBgShape && qmBgShape !== 'none' && (
+                <div className="flex flex-col gap-2 pt-2 border-t border-slate-800/80">
+                  {/* Màu nền nhanh + Color Picker */}
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Màu nền:</span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="color"
+                        value={qmBgColor}
+                        onChange={(e) => setQmBgColor && setQmBgColor(e.target.value)}
+                        className="w-5 h-5 rounded border border-slate-600 cursor-pointer bg-transparent p-0"
+                        title="Chọn màu nền tùy ý"
+                      />
+                      <span className="text-[10px] font-mono text-slate-300 uppercase">{qmBgColor}</span>
+                    </div>
+                  </div>
+
+                  {/* Bảng màu nền gợi ý nhanh */}
+                  <div className="grid grid-cols-8 gap-1">
+                    {QUESTION_MARK_BG_COLORS.map((c) => {
+                      const isActive = qmBgColor.toLowerCase() === c.color.toLowerCase();
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setQmBgColor && setQmBgColor(c.color)}
+                          className={`h-5 rounded border transition-all cursor-pointer ${
+                            isActive
+                              ? 'border-white ring-2 ring-white/60 scale-110 z-10'
+                              : 'border-slate-600 hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: c.color }}
+                          title={c.name}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  {/* Kích thước nền (%) */}
+                  <div className="flex flex-col gap-0.5 pt-0.5">
+                    <div className="flex items-center justify-between text-[10px] text-slate-400">
+                      <span>Kích thước nền:</span>
+                      <span className="font-mono text-white text-[10px]">{qmBgScale}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="70"
+                      max="160"
+                      value={qmBgScale}
+                      onChange={(e) => setQmBgScale && setQmBgScale(Number(e.target.value))}
+                      className={`${accentSliderColor} cursor-pointer h-1.5`}
+                    />
+                  </div>
+
+                  {/* Độ đậm nền (%) */}
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center justify-between text-[10px] text-slate-400">
+                      <span>Độ đậm nền (Opacity):</span>
+                      <span className="font-mono text-white text-[10px]">{qmBgOpacity}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="15"
+                      max="100"
+                      value={qmBgOpacity}
+                      onChange={(e) => setQmBgOpacity && setQmBgOpacity(Number(e.target.value))}
+                      className={`${accentSliderColor} cursor-pointer h-1.5`}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* KHUNG XEM TRƯỚC TRỰC QUAN KÍCH THƯỚC VÀ MÀU SẮC THEO CÀI ĐẶT HIỆN TẠI */}
@@ -433,62 +685,80 @@ export default function QuestionMarkSettingsControl({
                 }}
               />
 
-              {/* Dấu ? hiển thị hoặc 3 dấu ? đa sắc/kích cỡ nếu bật ngẫu nhiên */}
-              {qmRandomColor || qmRandomSize ? (
-                <div className="relative flex items-center justify-center gap-3 select-none">
-                  <span
-                    style={{
-                      fontSize: `${Math.min(qmRandomSize ? qmMinSize : qmDefaultSize, 70)}px`,
-                      color: qmRandomColor ? '#06b6d4' : qmColor,
-                      fontFamily: '"Arial Black", "Arial", sans-serif',
-                      lineHeight: 1,
-                      textShadow: '0 2px 8px rgba(0,0,0,0.8), 0 0 1px rgba(0,0,0,0.9)'
-                    }}
-                    className="font-black drop-shadow-lg"
-                  >
-                    ?
-                  </span>
-                  <span
-                    style={{
-                      fontSize: `${Math.min(qmRandomSize ? Math.round((qmMinSize + qmMaxSize) / 2) : qmDefaultSize, 85)}px`,
-                      color: qmRandomColor ? '#facc15' : qmColor,
-                      fontFamily: '"Arial Black", "Arial", sans-serif',
-                      lineHeight: 1,
-                      textShadow: '0 2px 8px rgba(0,0,0,0.8), 0 0 1px rgba(0,0,0,0.9)'
-                    }}
-                    className="font-black drop-shadow-lg"
-                  >
-                    ?
-                  </span>
-                  <span
-                    style={{
-                      fontSize: `${Math.min(qmRandomSize ? qmMaxSize : qmDefaultSize, 90)}px`,
-                      color: qmRandomColor ? '#ef4444' : qmColor,
-                      fontFamily: '"Arial Black", "Arial", sans-serif',
-                      lineHeight: 1,
-                      textShadow: '0 2px 8px rgba(0,0,0,0.8), 0 0 1px rgba(0,0,0,0.9)'
-                    }}
-                    className="font-black drop-shadow-lg"
-                  >
-                    ?
-                  </span>
-                </div>
-              ) : (
-                <div className="relative flex items-center justify-center select-none transition-all duration-150">
-                  <span
-                    style={{
-                      fontSize: `${Math.min(qmDefaultSize, 90)}px`,
-                      color: qmColor,
-                      fontFamily: '"Arial Black", "Arial", sans-serif',
-                      lineHeight: 1,
-                      textShadow: '0 2px 8px rgba(0,0,0,0.8), 0 0 1px rgba(0,0,0,0.9)'
-                    }}
-                    className="font-black drop-shadow-lg"
-                  >
-                    ?
-                  </span>
-                </div>
-              )}
+              {/* Helper render 1 dấu ? kèm nền hình dạng trong khung xem trước */}
+              {(() => {
+                const renderPreviewBadge = (displaySize, displayColor, key) => {
+                  const boxSize = Math.max(24, Math.round(displaySize * 1.44 * (qmBgScale / 100)));
+                  const bgAlpha = Math.max(0.15, Math.min(1, qmBgOpacity / 100));
+                  return (
+                    <div
+                      key={key}
+                      className="relative flex items-center justify-center select-none"
+                      style={{
+                        width: qmBgShape !== 'none' ? `${boxSize}px` : 'auto',
+                        height: qmBgShape !== 'none' ? `${boxSize}px` : 'auto'
+                      }}
+                    >
+                      {qmBgShape && qmBgShape !== 'none' && (
+                        <svg
+                          viewBox="-50 -50 100 100"
+                          className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-md"
+                          style={{ opacity: bgAlpha }}
+                        >
+                          {qmBgShape === 'circle' && <circle cx="0" cy="0" r="42" fill={qmBgColor} />}
+                          {qmBgShape === 'square' && <rect x="-38" y="-38" width="76" height="76" rx="14" fill={qmBgColor} />}
+                          {qmBgShape === 'diamond' && <polygon points="0,-46 46,0 0,46 -46,0" fill={qmBgColor} />}
+                          {qmBgShape === 'hexagon' && <polygon points="0,-45 39,-22.5 39,22.5 0,45 -39,22.5 -39,-22.5" fill={qmBgColor} />}
+                          {qmBgShape === 'star' && (
+                            <polygon
+                              points="0,-48 13,-18 46,-15 20,7 28,40 0,22 -28,40 -20,7 -46,-15 -13,-18"
+                              fill={qmBgColor}
+                            />
+                          )}
+                          {qmBgShape === 'heart' && (
+                            <path
+                              d="M 0 38 C -46 10 -46 -38 0 -16 C 46 -38 46 10 0 38 Z"
+                              fill={qmBgColor}
+                            />
+                          )}
+                          {qmBgShape === 'cloud' && (
+                            <g fill={qmBgColor}>
+                              <circle cx="-18" cy="6" r="18" />
+                              <circle cx="18" cy="6" r="18" />
+                              <circle cx="0" cy="-10" r="23" />
+                              <circle cx="0" cy="10" r="20" />
+                            </g>
+                          )}
+                        </svg>
+                      )}
+                      <span
+                        style={{
+                          fontSize: `${displaySize}px`,
+                          color: displayColor,
+                          fontFamily: '"Arial Black", "Arial", sans-serif',
+                          lineHeight: 1,
+                          textShadow: '0 2px 8px rgba(0,0,0,0.6), 0 0 1px rgba(0,0,0,0.8)'
+                        }}
+                        className="relative z-10 font-black drop-shadow-lg"
+                      >
+                        ?
+                      </span>
+                    </div>
+                  );
+                };
+
+                return qmRandomColor || qmRandomSize ? (
+                  <div className="relative flex items-center justify-center gap-3 select-none">
+                    {renderPreviewBadge(Math.min(qmRandomSize ? qmMinSize : qmDefaultSize, 52), qmRandomColor ? '#06b6d4' : qmColor, 'p1')}
+                    {renderPreviewBadge(Math.min(qmRandomSize ? Math.round((qmMinSize + qmMaxSize) / 2) : qmDefaultSize, 62), qmRandomColor ? '#facc15' : qmColor, 'p2')}
+                    {renderPreviewBadge(Math.min(qmRandomSize ? qmMaxSize : qmDefaultSize, 68), qmRandomColor ? '#ef4444' : qmColor, 'p3')}
+                  </div>
+                ) : (
+                  <div className="relative flex items-center justify-center select-none transition-all duration-150">
+                    {renderPreviewBadge(Math.min(qmDefaultSize, 68), qmColor, 'single')}
+                  </div>
+                );
+              })()}
 
               {/* Tag kích thước thực tế */}
               <div className="absolute bottom-1 right-1.5 text-[9px] font-mono text-slate-500 bg-slate-950/80 px-1.5 py-0.5 rounded border border-slate-800/60 pointer-events-none">

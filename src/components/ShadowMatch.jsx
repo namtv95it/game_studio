@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Upload, RefreshCw, Play, GripVertical, Move, Sparkles, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
-import QuestionMarkSettingsControl from './QuestionMarkSettingsControl';
+import QuestionMarkSettingsControl, { drawQuestionMarksOnCanvas } from './QuestionMarkSettingsControl';
 import { saveLocalImage, loadLocalImage, removeLocalImage, getLocalImageSync } from '../utils/localImageStorage';
 import ShadowStyleSettingsControl, { SHADOW_STYLE_PRESETS, applyShadowBackgroundToCanvas } from './ShadowStyleSettingsControl';
 
@@ -69,6 +69,10 @@ export default function ShadowMatch({ is916Mode: propIs916Mode, setIs916Mode: pr
   const [qmRandomSize, setQmRandomSize] = useState(initialSettings.qmRandomSize ?? false);
   const [qmMinSize, setQmMinSize] = useState(initialSettings.qmMinSize ?? 24);
   const [qmMaxSize, setQmMaxSize] = useState(initialSettings.qmMaxSize ?? 80);
+  const [qmBgShape, setQmBgShape] = useState(initialSettings.qmBgShape || 'none');
+  const [qmBgColor, setQmBgColor] = useState(initialSettings.qmBgColor || '#ffffff');
+  const [qmBgOpacity, setQmBgOpacity] = useState(initialSettings.qmBgOpacity ?? 100);
+  const [qmBgScale, setQmBgScale] = useState(initialSettings.qmBgScale ?? 100);
   const [isPlacingQm, setIsPlacingQm] = useState(false);
 
   // Lịch sử Hoàn tác (Undo) và Tiến tới (Redo) cho Dấu Hỏi Chấm
@@ -167,6 +171,10 @@ export default function ShadowMatch({ is916Mode: propIs916Mode, setIs916Mode: pr
         qmRandomSize,
         qmMinSize,
         qmMaxSize,
+        qmBgShape,
+        qmBgColor,
+        qmBgOpacity,
+        qmBgScale,
         shadowStyle,
         shadowPattern,
         customShadowColor,
@@ -175,7 +183,7 @@ export default function ShadowMatch({ is916Mode: propIs916Mode, setIs916Mode: pr
     } catch (e) {
       console.error('Không thể lưu cài đặt ShadowMatch:', e);
     }
-  }, [targetIndex, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, targetScale, targetOffsetY, trayOffsetX, trayOffsetY, trayItemSize, trayGap, images, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, shadowStyle, shadowPattern, customShadowColor, shadowOpacity]);
+  }, [targetIndex, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, targetScale, targetOffsetY, trayOffsetX, trayOffsetY, trayItemSize, trayGap, images, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity]);
 
   // Tự động tính toán scale đồng nhất cho Theater Container (Khớp hoàn hảo cả chế độ thường và full màn hình 9:16)
   useEffect(() => {
@@ -279,29 +287,20 @@ export default function ShadowMatch({ is916Mode: propIs916Mode, setIs916Mode: pr
     // BƯỚC 2.5: Vẽ các Dấu Hỏi Chấm '?' lên lớp bóng đen (chỉ hiển thị trên phần bóng đen)
     if (enableQuestionMarks && questionMarks.length > 0) {
       ctx.globalCompositeOperation = 'source-over';
-      questionMarks.forEach((qm) => {
-        const qmSize = qm.size || qmDefaultSize;
-        const markColor = qm.color || qmColor;
-        ctx.save();
-        ctx.font = `900 ${qmSize}px "Arial Black", "Arial", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        // Viền rực rỡ và đổ bóng nhẹ (hỗ trợ màu riêng theo dấu ?)
-        ctx.fillStyle = markColor;
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-        ctx.shadowBlur = 4;
-        ctx.shadowOffsetX = 1;
-        ctx.shadowOffsetY = 2;
-        ctx.fillText('?', qm.x, qm.y);
-        ctx.restore();
+      drawQuestionMarksOnCanvas(ctx, questionMarks, {
+        qmDefaultSize,
+        qmColor,
+        qmBgShape,
+        qmBgColor,
+        qmBgOpacity,
+        qmBgScale
       });
     }
   };
 
   useEffect(() => {
     renderCanvas();
-  }, [targetOffsetY, images, targetIndex, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, shadowStyle, shadowPattern, customShadowColor, shadowOpacity]);
+  }, [targetOffsetY, images, targetIndex, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity]);
 
   const resetGameRef = useRef(null);
 
@@ -985,6 +984,14 @@ export default function ShadowMatch({ is916Mode: propIs916Mode, setIs916Mode: pr
                 setQmMinSize={setQmMinSize}
                 qmMaxSize={qmMaxSize}
                 setQmMaxSize={setQmMaxSize}
+                qmBgShape={qmBgShape}
+                setQmBgShape={setQmBgShape}
+                qmBgColor={qmBgColor}
+                setQmBgColor={setQmBgColor}
+                qmBgOpacity={qmBgOpacity}
+                setQmBgOpacity={setQmBgOpacity}
+                qmBgScale={qmBgScale}
+                setQmBgScale={setQmBgScale}
                 isPlacingQm={isPlacingQm}
                 setIsPlacingQm={setIsPlacingQm}
                 onClearAll={handleClearAllQm}

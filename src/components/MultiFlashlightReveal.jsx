@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Upload, Play, Plus, Trash2, Move, RotateCw, ZoomIn, Eye, EyeOff, Layers, GripVertical, Check, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
-import QuestionMarkSettingsControl from './QuestionMarkSettingsControl';
+import QuestionMarkSettingsControl, { drawQuestionMarksOnCanvas } from './QuestionMarkSettingsControl';
 import ShadowStyleSettingsControl, { applyShadowBackgroundToCanvas } from './ShadowStyleSettingsControl';
 
 const STORAGE_KEY = 'multi_flashlight_game_settings_v2';
@@ -95,6 +95,10 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
   const [qmRandomSize, setQmRandomSize] = useState(initialSettings.qmRandomSize ?? false);
   const [qmMinSize, setQmMinSize] = useState(initialSettings.qmMinSize ?? 24);
   const [qmMaxSize, setQmMaxSize] = useState(initialSettings.qmMaxSize ?? 80);
+  const [qmBgShape, setQmBgShape] = useState(initialSettings.qmBgShape || 'none');
+  const [qmBgColor, setQmBgColor] = useState(initialSettings.qmBgColor || '#ffffff');
+  const [qmBgOpacity, setQmBgOpacity] = useState(initialSettings.qmBgOpacity ?? 100);
+  const [qmBgScale, setQmBgScale] = useState(initialSettings.qmBgScale ?? 100);
   const [isPlacingQm, setIsPlacingQm] = useState(false);
 
   // Lịch sử Hoàn tác (Undo) và Tiến tới (Redo) cho Dấu Hỏi Chấm
@@ -142,6 +146,7 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
   // Drag & drop để sắp xếp z-index trong sidebar
   const [draggedListIdx, setDraggedListIdx] = useState(null);
   const [dragOverListIdx, setDragOverListIdx] = useState(null);
+  const [isDraggingUpload, setIsDraggingUpload] = useState(false);
 
   const is916Mode = propIs916Mode !== undefined ? propIs916Mode : internalIs916Mode;
   const setIs916Mode = propSetIs916Mode || setInternalIs916Mode;
@@ -187,6 +192,10 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
         qmRandomSize,
         qmMinSize,
         qmMaxSize,
+        qmBgShape,
+        qmBgColor,
+        qmBgOpacity,
+        qmBgScale,
         shadowStyle,
         customShadowColor,
         shadowOpacity
@@ -194,7 +203,7 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
     } catch (e) {
       console.error('Không thể lưu cài đặt MultiFlashlight:', e);
     }
-  }, [items, radius, spotlightType, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, globalScale, globalOffsetY, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, shadowStyle, customShadowColor, shadowOpacity]);
+  }, [items, radius, spotlightType, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, globalScale, globalOffsetY, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, customShadowColor, shadowOpacity]);
 
   // Phím ESC để thoát 9:16 & sự kiện Khởi Chạy từ Header
   useEffect(() => {
@@ -418,22 +427,13 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
     // BƯỚC 2.5: Vẽ các Dấu Hỏi Chấm '?' lên bóng đen (chỉ trên diện tích có bóng đen)
     if (enableQuestionMarks && questionMarks.length > 0) {
       ctx.globalCompositeOperation = 'source-over';
-      questionMarks.forEach((qm) => {
-        const qmSize = qm.size || qmDefaultSize;
-        const markColor = qm.color || qmColor;
-        ctx.save();
-        ctx.font = `900 ${qmSize}px "Arial Black", "Arial", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        // Viền rực rỡ và đổ bóng nhẹ
-        ctx.fillStyle = markColor;
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-        ctx.shadowBlur = 4;
-        ctx.shadowOffsetX = 1;
-        ctx.shadowOffsetY = 2;
-        ctx.fillText('?', qm.x, qm.y);
-        ctx.restore();
+      drawQuestionMarksOnCanvas(ctx, questionMarks, {
+        qmDefaultSize,
+        qmColor,
+        qmBgShape,
+        qmBgColor,
+        qmBgOpacity,
+        qmBgScale
       });
     }
 
@@ -496,11 +496,11 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
 
   useEffect(() => {
     renderCanvas();
-  }, [cursorPos, radius, spotlightType, beamAngle, coneSpread, beamStartWidth, items, is916Mode, globalScale, globalOffsetY, stageMode, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, isPlacingQm, shadowStyle, shadowPattern, customShadowColor, shadowOpacity]);
+  }, [cursorPos, radius, spotlightType, beamAngle, coneSpread, beamStartWidth, items, is916Mode, globalScale, globalOffsetY, stageMode, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, isPlacingQm, shadowStyle, shadowPattern, customShadowColor, shadowOpacity]);
 
-  // Upload thêm 1 hoặc nhiều ảnh mới
-  const handleMultipleImageUpload = (e) => {
-    const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
+  // Xử lý nạp nhiều file ảnh (qua nút chọn hoặc kéo thả)
+  const processMultipleFiles = (fileList) => {
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
     if (files.length === 0) return;
 
     const newItems = files.map((file, i) => {
@@ -523,6 +523,11 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
       setSelectedItemId(newItems[0].id);
       setStageMode('edit'); // Tự động bật chế độ xếp ảnh để người dùng kéo vị trí
     }
+  };
+
+  const handleMultipleImageUpload = (e) => {
+    processMultipleFiles(e.target.files);
+    e.target.value = '';
   };
 
   // Cập nhật thuộc tính của item được chọn
@@ -624,9 +629,37 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
             </button>
           </div>
 
-          {/* Upload Button */}
-          <label className="flex items-center justify-center gap-2 p-2.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl cursor-pointer border border-dashed border-slate-500 text-xs font-semibold text-center transition-all hover:border-sky-400">
-            <Plus size={16} /> Thêm Nhiều Ảnh (.PNG)
+          {/* Upload Button (Hỗ trợ kéo thả) */}
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsDraggingUpload(true);
+            }}
+            onDragEnter={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsDraggingUpload(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsDraggingUpload(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsDraggingUpload(false);
+              processMultipleFiles(e.dataTransfer?.files);
+            }}
+            className={`flex items-center justify-center gap-2 p-2.5 rounded-xl cursor-pointer border-2 border-dashed text-xs font-semibold text-center transition-all select-none ${
+              isDraggingUpload
+                ? 'border-sky-400 bg-sky-500/25 ring-4 ring-sky-400/40 text-sky-200 scale-[1.02] shadow-lg shadow-sky-500/30'
+                : 'bg-slate-700 hover:bg-slate-600 text-slate-200 border-slate-500 hover:border-sky-400'
+            }`}
+          >
+            <Plus size={16} className={isDraggingUpload ? 'animate-bounce text-sky-300' : ''} />
+            <span>{isDraggingUpload ? '✨ Thả các file ảnh vào đây!' : 'Thêm Nhiều Ảnh (.PNG) • Kéo Thả'}</span>
             <input
               type="file"
               accept="image/*"
@@ -1226,6 +1259,14 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
                 setQmMinSize={setQmMinSize}
                 qmMaxSize={qmMaxSize}
                 setQmMaxSize={setQmMaxSize}
+                qmBgShape={qmBgShape}
+                setQmBgShape={setQmBgShape}
+                qmBgColor={qmBgColor}
+                setQmBgColor={setQmBgColor}
+                qmBgOpacity={qmBgOpacity}
+                setQmBgOpacity={setQmBgOpacity}
+                qmBgScale={qmBgScale}
+                setQmBgScale={setQmBgScale}
                 isPlacingQm={isPlacingQm}
                 setIsPlacingQm={setIsPlacingQm}
                 onClearAll={handleClearAllQm}
