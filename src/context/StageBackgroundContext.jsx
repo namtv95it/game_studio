@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { saveLocalImage, loadLocalImage, removeLocalImage, getLocalImageSync } from '../utils/localImageStorage';
 import { STAGE_BG_IMAGE_PRESETS } from '../constants/stageImagePresets';
-import StageAnimatedBackground, { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS } from '../components/StageAnimatedBackground';
+import StageAnimatedBackground, { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS, SUNBURST_COLOR_THEMES } from '../components/StageAnimatedBackground';
 
-export { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS };
+export { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS, SUNBURST_COLOR_THEMES };
 
 // Danh sách các bảng màu nền pastel nhã nhặn, rõ ràng, không bị trùng màu hay quá chói
 export const SUBTLE_COLOR_PALETTES = [

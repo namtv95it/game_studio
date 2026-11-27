@@ -13,6 +13,21 @@ export const STAGE_ANIMATED_EFFECTS = [
   { id: 'sparkles', name: 'Đom Đóm & Ánh Sao', icon: '✨', desc: 'Đốm sáng lấp lánh phát quang huyền ảo ban đêm' },
   { id: 'sakura', name: 'Hoa Anh Đào', icon: '🌸', desc: 'Cánh hoa hồng phấn bay phấp phới dịu dàng' },
   { id: 'confetti', name: 'Pháo Giấy / Tiệc', icon: '🎉', desc: 'Dải kim tuyến nhiều màu sắc rơi vui tươi' },
+  { id: 'sunburst', name: 'Ánh Sáng Xoay Tâm', icon: '☀️', desc: 'Tia sáng chiếu tỏa từ tâm xoay tròn nhiều màu sắc' },
+];
+
+/**
+ * Các kiểu phối màu cho hiệu ứng Ánh Sáng Xoay Tâm (Sunburst)
+ */
+export const SUNBURST_COLOR_THEMES = [
+  { id: 'gold', name: 'Hoàng Kim', ray1: '#fde047', ray2: '#f59e0b', bg: '#451a03', glow: '#fef9c3' },
+  { id: 'rainbow', name: 'Cầu Vồng', ray1: '#f43f5e', ray2: '#38bdf8', bg: '#1e1b4b', glow: '#ffffff', isRainbow: true },
+  { id: 'cyber', name: 'Xanh Công Nghệ', ray1: '#38bdf8', ray2: '#6366f1', bg: '#0f172a', glow: '#e0f2fe' },
+  { id: 'sunset', name: 'Hoàng Hôn', ray1: '#fb7185', ray2: '#f97316', bg: '#4c0519', glow: '#ffe4e6' },
+  { id: 'emerald', name: 'Ngọc Lục Bảo', ray1: '#34d399', ray2: '#10b981', bg: '#064e3b', glow: '#d1fae5' },
+  { id: 'sakura', name: 'Hồng Phấn', ray1: '#f472b6', ray2: '#c084fc', bg: '#500724', glow: '#fce7f3' },
+  { id: 'royal', name: 'Tím Hoàng Gia', ray1: '#c084fc', ray2: '#818cf8', bg: '#2e1065', glow: '#f3e8ff' },
+  { id: 'sky', name: 'Trời Xanh Sáng', ray1: '#ffffff', ray2: '#bae6fd', bg: '#0284c7', glow: '#ffffff' },
 ];
 
 export const DEFAULT_ANIMATED_SETTINGS = {
@@ -20,7 +35,10 @@ export const DEFAULT_ANIMATED_SETTINGS = {
   density: 1,    // 0.5 (Ít) | 1 (Vừa) | 1.8 (Nhiều)
   opacity: 85,   // 20% - 100%
   size: 100,     // 50% - 180%
-  direction: 0   // Góc xoay hướng: 0 | 90 | 180 | 270 deg
+  direction: 0,  // Góc xoay hướng: 0 | 90 | 180 | 270 deg
+  sunburstTheme: 'gold',
+  sunburstCustomRay: '#fde047',
+  sunburstCustomBg: '#1e1b4b'
 };
 
 /**
@@ -70,6 +88,7 @@ export default function StageAnimatedBackground({
     // Khởi tạo các mảng hạt (Particles) theo từng loại hiệu ứng
     let particles = [];
     let splashes = [];
+    let sunburstAngle = 0;
 
     const baseCountMap = {
       rain: 90,
@@ -79,7 +98,8 @@ export default function StageAnimatedBackground({
       snow: 75,
       sparkles: 45,
       sakura: 32,
-      confetti: 45
+      confetti: 45,
+      sunburst: 0
     };
 
     const targetCount = Math.round((baseCountMap[effect] || 35) * densityMul);
@@ -493,6 +513,87 @@ export default function StageAnimatedBackground({
         }
       }
 
+      // 9. RENDER ÁNH SÁNG CHIẾU TỪ TÂM XOAY TRÒN (SUNBURST)
+      else if (effect === 'sunburst') {
+        const cx = width / 2;
+        const cy = height / 2;
+        const maxR = Math.hypot(width, height) * 0.75;
+        const rayCount = Math.max(6, Math.round(14 * densityMul));
+        const themeId = settings.sunburstTheme || 'gold';
+        const theme = SUNBURST_COLOR_THEMES.find(t => t.id === themeId);
+        const rayColor1 = theme ? theme.ray1 : (settings.sunburstCustomRay || '#fde047');
+        const rayColor2 = theme ? theme.ray2 : (settings.sunburstCustomRay || '#fde047');
+        const bgColor = theme ? theme.bg : (settings.sunburstCustomBg || '#1e1b4b');
+        const glowColor = theme ? theme.glow : '#ffffff';
+        const isRainbow = Boolean(theme?.isRainbow);
+
+        // Cập nhật góc xoay theo thời gian
+        const dirSign = (settings.direction === 180 || settings.direction === 270) ? -1 : 1;
+        sunburstAngle += 0.008 * speedMul * dirSign;
+
+        // Lớp nền tỏa màu từ tâm ra ngoài
+        ctx.save();
+        ctx.globalAlpha = baseAlpha;
+        const bgGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR);
+        bgGrad.addColorStop(0, glowColor);
+        bgGrad.addColorStop(0.25, rayColor2);
+        bgGrad.addColorStop(1, bgColor);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+
+        // Vẽ các tia sáng hình nón tỏa từ tâm và xoay tròn
+        const stepAngle = (Math.PI * 2) / rayCount;
+        const halfRaySpread = stepAngle * Math.min(0.45, Math.max(0.14, 0.25 * sizeMul));
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(sunburstAngle);
+
+        for (let i = 0; i < rayCount; i++) {
+          const angle = i * stepAngle;
+          const a1 = angle - halfRaySpread;
+          const a2 = angle + halfRaySpread;
+
+          let fillColor;
+          if (isRainbow) {
+            const hue = Math.round((i / rayCount) * 360);
+            fillColor = `hsla(${hue}, 92%, 65%, ${Math.min(1, baseAlpha * 0.65)})`;
+          } else {
+            const chosen = i % 2 === 0 ? rayColor1 : rayColor2;
+            fillColor = chosen;
+          }
+
+          const rayGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, maxR);
+          rayGrad.addColorStop(0, glowColor);
+          rayGrad.addColorStop(0.35, fillColor);
+          rayGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+          ctx.save();
+          ctx.globalAlpha = isRainbow ? 0.9 : Math.min(1, baseAlpha * 0.62);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a1) * maxR, Math.sin(a1) * maxR);
+          ctx.lineTo(Math.cos(a2) * maxR, Math.sin(a2) * maxR);
+          ctx.closePath();
+          ctx.fillStyle = rayGrad;
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Điểm sáng rực rỡ ở tâm
+        const coreR = Math.min(width, height) * 0.28 * Math.max(0.5, Math.min(1.5, sizeMul));
+        const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR);
+        coreGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(1, baseAlpha * 0.95)})`);
+        coreGrad.addColorStop(0.4, `rgba(255, 255, 255, ${baseAlpha * 0.35})`);
+        coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       animFrameId.current = requestAnimationFrame(render);
     };
 
@@ -502,7 +603,7 @@ export default function StageAnimatedBackground({
       ro.disconnect();
       if (animFrameId.current) cancelAnimationFrame(animFrameId.current);
     };
-  }, [effect, settings.speed, settings.density, settings.opacity, settings.size, settings.direction]);
+  }, [effect, settings.speed, settings.density, settings.opacity, settings.size, settings.direction, settings.sunburstTheme, settings.sunburstCustomRay, settings.sunburstCustomBg]);
 
   if (!effect || effect === 'none') return null;
 

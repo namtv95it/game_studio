@@ -11,7 +11,8 @@ import {
   STAGE_PATTERN_OPTIONS,
   DEFAULT_BG_IMAGE_SETTINGS,
   STAGE_ANIMATED_EFFECTS,
-  DEFAULT_ANIMATED_SETTINGS
+  DEFAULT_ANIMATED_SETTINGS,
+  SUNBURST_COLOR_THEMES
 } from '../context/StageBackgroundContext';
 import { STAGE_BG_IMAGE_PRESETS, STAGE_BG_CATEGORIES } from '../constants/stageImagePresets';
 import StageAnimatedBackground from './StageAnimatedBackground';
@@ -1143,6 +1144,95 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
                         <RotateCcw size={11} /> Mặc định
                       </button>
                     </div>
+
+                    {/* Tùy chọn kiểu màu cho Ánh Sáng Xoay Tâm (Sunburst) */}
+                    {stageBgAnimatedEffect === 'sunburst' && (
+                      <div className="p-3 rounded-xl bg-slate-900/90 border border-amber-500/30 space-y-2.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-amber-300 flex items-center gap-1.5">
+                            ☀️ Kiểu Màu Ánh Sáng Xoay Tâm:
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {SUNBURST_COLOR_THEMES.find(t => t.id === (animS.sunburstTheme || 'gold'))?.name || 'Tự chọn'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {SUNBURST_COLOR_THEMES.map((theme) => {
+                            const isSelected = (animS.sunburstTheme || 'gold') === theme.id;
+                            return (
+                              <button
+                                key={theme.id}
+                                type="button"
+                                onClick={() => {
+                                  updateStageBgAnimatedSetting('sunburstTheme', theme.id);
+                                  setStageBgColor(theme.bg);
+                                }}
+                                className={`p-1.5 rounded-xl border flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-slate-800 border-amber-400 ring-1 ring-amber-400 shadow-sm'
+                                    : 'bg-slate-950/70 border-slate-800 hover:border-slate-600'
+                                }`}
+                              >
+                                <span
+                                  className="w-6 h-6 rounded-full border border-white/30 shadow-inner"
+                                  style={{
+                                    background: theme.isRainbow
+                                      ? 'conic-gradient(#f43f5e, #f59e0b, #22c55e, #38bdf8, #a855f7, #f43f5e)'
+                                      : `radial-gradient(circle, ${theme.glow} 0%, ${theme.ray1} 45%, ${theme.bg} 100%)`
+                                  }}
+                                />
+                                <span className={`text-[10px] font-semibold truncate w-full text-center ${isSelected ? 'text-amber-300' : 'text-slate-300'}`}>
+                                  {theme.name}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Màu tùy chỉnh */}
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => updateStageBgAnimatedSetting('sunburstTheme', 'custom')}
+                            className={`px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                              animS.sunburstTheme === 'custom'
+                                ? 'bg-amber-500/20 border-amber-400 text-amber-300'
+                                : 'bg-slate-950 border-slate-800 text-slate-300 hover:text-white'
+                            }`}
+                          >
+                            🎨 Tự Chọn Màu:
+                          </button>
+                          <div className="flex items-center gap-3">
+                            <label className="flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer">
+                              <span>Tia sáng:</span>
+                              <input
+                                type="color"
+                                value={animS.sunburstCustomRay || '#fde047'}
+                                onChange={(e) => {
+                                  updateStageBgAnimatedSetting('sunburstTheme', 'custom');
+                                  updateStageBgAnimatedSetting('sunburstCustomRay', e.target.value);
+                                }}
+                                className="w-5 h-5 rounded border border-slate-600 cursor-pointer bg-transparent p-0"
+                              />
+                            </label>
+                            <label className="flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer">
+                              <span>Nền:</span>
+                              <input
+                                type="color"
+                                value={animS.sunburstCustomBg || '#1e1b4b'}
+                                onChange={(e) => {
+                                  updateStageBgAnimatedSetting('sunburstTheme', 'custom');
+                                  updateStageBgAnimatedSetting('sunburstCustomBg', e.target.value);
+                                  setStageBgColor(e.target.value);
+                                }}
+                                className="w-5 h-5 rounded border border-slate-600 cursor-pointer bg-transparent p-0"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     {/* 1. Tốc độ chuyển động (Speed) */}
                     <div className="space-y-1.5">
