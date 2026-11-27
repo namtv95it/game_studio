@@ -135,6 +135,90 @@ export function drawQuestionMarksOnCanvas(ctx, questionMarks, {
   });
 }
 
+/**
+ * Render hình dạng nền SVG cho dấu hỏi (dùng chung cho Xem trước và Con trỏ đặt dấu)
+ */
+export function QuestionMarkBgSvg({ bgShape = 'none', bgColor = '#ffffff', bgOpacity = 100 }) {
+  if (!bgShape || bgShape === 'none') return null;
+  const bgAlpha = Math.max(0.15, Math.min(1, bgOpacity / 100));
+  return (
+    <svg
+      viewBox="-50 -50 100 100"
+      className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-md"
+      style={{ opacity: bgAlpha }}
+    >
+      {bgShape === 'circle' && <circle cx="0" cy="0" r="42" fill={bgColor} />}
+      {bgShape === 'square' && <rect x="-38" y="-38" width="76" height="76" rx="14" fill={bgColor} />}
+      {bgShape === 'diamond' && <polygon points="0,-46 46,0 0,46 -46,0" fill={bgColor} />}
+      {bgShape === 'hexagon' && <polygon points="0,-45 39,-22.5 39,22.5 0,45 -39,22.5 -39,-22.5" fill={bgColor} />}
+      {bgShape === 'star' && (
+        <polygon
+          points="0,-48 13,-18 46,-15 20,7 28,40 0,22 -28,40 -20,7 -46,-15 -13,-18"
+          fill={bgColor}
+        />
+      )}
+      {bgShape === 'heart' && (
+        <path d="M 0 38 C -46 10 -46 -38 0 -16 C 46 -38 46 10 0 38 Z" fill={bgColor} />
+      )}
+      {bgShape === 'cloud' && (
+        <g fill={bgColor}>
+          <circle cx="-18" cy="6" r="18" />
+          <circle cx="18" cy="6" r="18" />
+          <circle cx="0" cy="-10" r="23" />
+          <circle cx="0" cy="10" r="20" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+/**
+ * Con trỏ Dấu Hỏi Chấm + Nền hiện tại khi bật chế độ nhấp chuột đặt dấu ?
+ */
+export function QuestionMarkCursorOverlay({
+  x,
+  y,
+  size = 48,
+  color = '#ef4444',
+  bgShape = 'none',
+  bgColor = '#ffffff',
+  bgOpacity = 100,
+  bgScale = 100,
+  stageScale = 1,
+  rotation = -90
+}) {
+  if (x === undefined || y === undefined || x < -50 || y < -50) return null;
+  const boxSize = Math.max(24, Math.round(size * 1.44 * (bgScale / 100)));
+
+  return (
+    <div
+      className="absolute pointer-events-none select-none z-40 flex items-center justify-center"
+      style={{
+        left: `${x}px`,
+        top: `${y}px`,
+        width: bgShape !== 'none' ? `${boxSize}px` : 'auto',
+        height: bgShape !== 'none' ? `${boxSize}px` : 'auto',
+        transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${stageScale})`,
+        transformOrigin: 'center center'
+      }}
+    >
+      <QuestionMarkBgSvg bgShape={bgShape} bgColor={bgColor} bgOpacity={bgOpacity} />
+      <span
+        style={{
+          fontSize: `${size}px`,
+          color,
+          fontFamily: '"Arial Black", "Arial", sans-serif',
+          lineHeight: 1,
+          textShadow: '0 2px 8px rgba(0,0,0,0.6), 0 0 1px rgba(0,0,0,0.8)'
+        }}
+        className="relative z-10 font-black drop-shadow-lg"
+      >
+        ?
+      </span>
+    </div>
+  );
+}
+
 // Danh sách các mẫu dấu hỏi chấm nghệ thuật có sẵn (Question Mark Presets)
 export const QUESTION_MARK_STYLE_PRESETS = [
   { id: 'bold-red', name: 'Đỏ Nổi Bật', color: '#ef4444', font: '"Arial Black", sans-serif', label: 'Cổ Điển' },
@@ -689,7 +773,6 @@ export default function QuestionMarkSettingsControl({
               {(() => {
                 const renderPreviewBadge = (displaySize, displayColor, key) => {
                   const boxSize = Math.max(24, Math.round(displaySize * 1.44 * (qmBgScale / 100)));
-                  const bgAlpha = Math.max(0.15, Math.min(1, qmBgOpacity / 100));
                   return (
                     <div
                       key={key}
@@ -699,38 +782,7 @@ export default function QuestionMarkSettingsControl({
                         height: qmBgShape !== 'none' ? `${boxSize}px` : 'auto'
                       }}
                     >
-                      {qmBgShape && qmBgShape !== 'none' && (
-                        <svg
-                          viewBox="-50 -50 100 100"
-                          className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-md"
-                          style={{ opacity: bgAlpha }}
-                        >
-                          {qmBgShape === 'circle' && <circle cx="0" cy="0" r="42" fill={qmBgColor} />}
-                          {qmBgShape === 'square' && <rect x="-38" y="-38" width="76" height="76" rx="14" fill={qmBgColor} />}
-                          {qmBgShape === 'diamond' && <polygon points="0,-46 46,0 0,46 -46,0" fill={qmBgColor} />}
-                          {qmBgShape === 'hexagon' && <polygon points="0,-45 39,-22.5 39,22.5 0,45 -39,22.5 -39,-22.5" fill={qmBgColor} />}
-                          {qmBgShape === 'star' && (
-                            <polygon
-                              points="0,-48 13,-18 46,-15 20,7 28,40 0,22 -28,40 -20,7 -46,-15 -13,-18"
-                              fill={qmBgColor}
-                            />
-                          )}
-                          {qmBgShape === 'heart' && (
-                            <path
-                              d="M 0 38 C -46 10 -46 -38 0 -16 C 46 -38 46 10 0 38 Z"
-                              fill={qmBgColor}
-                            />
-                          )}
-                          {qmBgShape === 'cloud' && (
-                            <g fill={qmBgColor}>
-                              <circle cx="-18" cy="6" r="18" />
-                              <circle cx="18" cy="6" r="18" />
-                              <circle cx="0" cy="-10" r="23" />
-                              <circle cx="0" cy="10" r="20" />
-                            </g>
-                          )}
-                        </svg>
-                      )}
+                      <QuestionMarkBgSvg bgShape={qmBgShape} bgColor={qmBgColor} bgOpacity={qmBgOpacity} />
                       <span
                         style={{
                           fontSize: `${displaySize}px`,

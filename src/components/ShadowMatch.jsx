@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Upload, RefreshCw, Play, GripVertical, Move, Sparkles, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
-import QuestionMarkSettingsControl, { drawQuestionMarksOnCanvas } from './QuestionMarkSettingsControl';
+import QuestionMarkSettingsControl, { drawQuestionMarksOnCanvas, QuestionMarkCursorOverlay } from './QuestionMarkSettingsControl';
 import { saveLocalImage, loadLocalImage, removeLocalImage, getLocalImageSync } from '../utils/localImageStorage';
 import ShadowStyleSettingsControl, { SHADOW_STYLE_PRESETS, applyShadowBackgroundToCanvas } from './ShadowStyleSettingsControl';
 
@@ -1129,7 +1129,7 @@ export default function ShadowMatch({ is916Mode: propIs916Mode, setIs916Mode: pr
               className={`transition-all ${stageMode === 'edit' && !is916Mode
                   ? 'cursor-grab active:cursor-grabbing hover:ring-2 hover:ring-purple-400 rounded-2xl'
                   : isPlacingQm && !is916Mode
-                    ? 'cursor-crosshair ring-2 ring-rose-400/80 rounded-2xl'
+                    ? 'cursor-none ring-2 ring-rose-400/80 rounded-2xl'
                     : ''
                 }`}
               style={{
@@ -1142,7 +1142,7 @@ export default function ShadowMatch({ is916Mode: propIs916Mode, setIs916Mode: pr
                 ref={canvasRef}
                 width={540}
                 height={960}
-                className={isPlacingQm && !is916Mode ? 'cursor-crosshair' : ''}
+                className={isPlacingQm && !is916Mode ? 'cursor-none' : ''}
               />
             </div>
 
@@ -1261,8 +1261,8 @@ export default function ShadowMatch({ is916Mode: propIs916Mode, setIs916Mode: pr
               </div>
             )}
 
-            {/* HAND / EMOJI CURSOR (Hiển thị khi bật và khi chơi hoặc quay video hoặc khi cố định tâm) */}
-            {enablePointer && (stageMode === 'gameplay' || is916Mode || lockPointerToCenter) && (
+            {/* HAND / EMOJI CURSOR (Hiển thị khi bật và khi chơi hoặc quay video hoặc khi cố định tâm, ẩn khi đang đặt dấu ?) */}
+            {enablePointer && (stageMode === 'gameplay' || is916Mode || lockPointerToCenter) && (!isPlacingQm || is916Mode) && (
               <div
                 className="absolute pointer-events-none select-none z-30"
                 style={getPointerStyle({
@@ -1277,6 +1277,22 @@ export default function ShadowMatch({ is916Mode: propIs916Mode, setIs916Mode: pr
               >
                 {pointerEmoji || '👆'}
               </div>
+            )}
+
+            {/* CON TRỎ DẤU HỎI + NỀN HIỆN TẠI KHI ĐANG BẬT CHẾ ĐỘ ĐẶT DẤU ? */}
+            {isPlacingQm && !is916Mode && (
+              <QuestionMarkCursorOverlay
+                x={cursorPos.x}
+                y={cursorPos.y}
+                size={qmDefaultSize}
+                color={qmColor}
+                bgShape={qmBgShape}
+                bgColor={qmBgColor}
+                bgOpacity={qmBgOpacity}
+                bgScale={qmBgScale}
+                stageScale={targetScale / 100}
+                rotation={-90}
+              />
             )}
           </div>
 

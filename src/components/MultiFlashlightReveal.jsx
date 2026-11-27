@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Upload, Play, Plus, Trash2, Move, RotateCw, ZoomIn, Eye, EyeOff, Layers, GripVertical, Check, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
-import QuestionMarkSettingsControl, { drawQuestionMarksOnCanvas } from './QuestionMarkSettingsControl';
+import QuestionMarkSettingsControl, { drawQuestionMarksOnCanvas, QuestionMarkCursorOverlay } from './QuestionMarkSettingsControl';
 import ShadowStyleSettingsControl, { applyShadowBackgroundToCanvas } from './ShadowStyleSettingsControl';
 
 const STORAGE_KEY = 'multi_flashlight_game_settings_v2';
@@ -1291,11 +1291,9 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
           onMouseMove={handleMouseMove}
           onClick={handleStageClick}
           className={`relative overflow-hidden transition-all duration-300 ${
-            isPlacingQm && !is916Mode
-              ? 'cursor-crosshair'
-              : stageMode === 'flashlight' || is916Mode
-                ? 'cursor-none'
-                : 'cursor-default'
+            (isPlacingQm && !is916Mode) || stageMode === 'flashlight' || is916Mode
+              ? 'cursor-none'
+              : 'cursor-default'
             } ${is916Mode
               ? 'w-full h-full bg-white flex items-center justify-center'
               : 'w-full h-full max-w-[1200px] max-h-[700px] bg-white rounded-2xl border border-slate-700 shadow-2xl flex items-center justify-center'
@@ -1471,6 +1469,22 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
             >
               {pointerEmoji || '👆'}
             </div>
+          )}
+
+          {/* CON TRỎ DẤU HỎI + NỀN HIỆN TẠI KHI ĐANG BẬT CHẾ ĐỘ ĐẶT DẤU ? */}
+          {isPlacingQm && !is916Mode && (
+            <QuestionMarkCursorOverlay
+              x={cursorPos.rawX}
+              y={cursorPos.rawY}
+              size={qmDefaultSize}
+              color={qmColor}
+              bgShape={qmBgShape}
+              bgColor={qmBgColor}
+              bgOpacity={qmBgOpacity}
+              bgScale={qmBgScale}
+              stageScale={(globalScale / 100) * 0.95}
+              rotation={-90}
+            />
           )}
         </div>
       </div>

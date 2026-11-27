@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { Upload, Play, ChevronDown, ChevronUp, HelpCircle, Trash2, Plus, RotateCcw, Save, Pencil, Check, X, RefreshCw, Bookmark, Folder, Eye, EyeOff } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
-import QuestionMarkSettingsControl, { drawQuestionMarksOnCanvas } from './QuestionMarkSettingsControl';
+import QuestionMarkSettingsControl, { drawQuestionMarksOnCanvas, QuestionMarkCursorOverlay } from './QuestionMarkSettingsControl';
 import ShadowStyleSettingsControl, { applyShadowBackgroundToCanvas } from './ShadowStyleSettingsControl';
 import NumberInput from './NumberInput';
 import heroImg from '../assets/hero.png';
@@ -4962,9 +4962,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               }
             }
           }}
-          className={`relative overflow-hidden transition-all duration-300 ${
-            isPlacingQm && !is916Mode ? 'cursor-crosshair' : 'cursor-none'
-          } ${is916Mode
+          className={`relative overflow-hidden transition-all duration-300 cursor-none ${is916Mode
             ? 'bg-white flex items-center justify-center'
             : 'bg-white rounded-2xl border border-slate-700 shadow-2xl flex items-center justify-center'
             }`}
@@ -5113,6 +5111,22 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
             >
               {pointerEmoji || '👆'}
             </div>
+          )}
+
+          {/* CON TRỎ DẤU HỎI + NỀN HIỆN TẠI KHI ĐANG BẬT CHẾ ĐỘ ĐẶT DẤU ? */}
+          {isPlacingQm && !is916Mode && (
+            <QuestionMarkCursorOverlay
+              x={cursorPos.rawX}
+              y={cursorPos.rawY}
+              size={qmDefaultSize}
+              color={qmColor}
+              bgShape={qmBgShape}
+              bgColor={qmBgColor}
+              bgOpacity={qmBgOpacity}
+              bgScale={qmBgScale}
+              stageScale={stageScale}
+              rotation={-90}
+            />
           )}
         </div>
       </div>
