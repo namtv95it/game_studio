@@ -374,7 +374,8 @@ const DEFAULT_SETTINGS = {
   coverBlendMode: 'color', // 'color' (Nhuộm màu ảnh - Color Tinting) | 'tint-multiply' (Phủ đậm nét) | 'solid' (Che đè phẳng)
   useBeamFrameDimensions: false, // Tùy chọn nhập chiều cao & chiều rộng riêng cho Khung PNG
   beamFrameWidth: 260,
-  beamFrameHeight: 260
+  beamFrameHeight: 260,
+  beamFrameRotation: 0
 };
 
 export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mode: propSetIs916Mode }) {
@@ -444,6 +445,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [beamFrameOffsetX, setBeamFrameOffsetX] = useState(initialSettings.beamFrameOffsetX ?? 0); // px
   const [beamFrameOffsetY, setBeamFrameOffsetY] = useState(initialSettings.beamFrameOffsetY ?? 0); // px
   const [beamFrameOpacity, setBeamFrameOpacity] = useState(initialSettings.beamFrameOpacity ?? 100); // %
+  const [beamFrameRotation, setBeamFrameRotation] = useState(initialSettings.beamFrameRotation ?? 0); // deg (-180..180)
 
   // === QUẢN LÝ MẪU CẤU HÌNH VỆT SÁNG & ĐÈN PIN (PRESETS) ===
   const [beamPresets, setBeamPresets] = useState(() => getSavedBeamPresets());
@@ -679,6 +681,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       beamFrameOffsetX,
       beamFrameOffsetY,
       beamFrameOpacity,
+      beamFrameRotation,
       selectedBeamFrameCategory,
       selectedBeamFrameId
     };
@@ -694,7 +697,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         console.error('Không thể lưu cài đặt vào localStorage:', err2);
       }
     }
-  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, selectedBeamFrameCategory, selectedBeamFrameId]);
+  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, selectedBeamFrameCategory, selectedBeamFrameId]);
 
   // Chọn khung PNG mẫu có sẵn (Kính Lúp hoặc Khung Ngang)
   const handleSelectBeamFramePreset = (preset) => {
@@ -811,7 +814,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     beamFrameHeight,
     beamFrameOffsetX,
     beamFrameOffsetY,
-    beamFrameOpacity
+    beamFrameOpacity,
+    beamFrameRotation
   });
 
   const triggerPresetFeedback = (msg) => {
@@ -854,6 +858,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     if (config.beamFrameOffsetX !== undefined) setBeamFrameOffsetX(Number(config.beamFrameOffsetX));
     if (config.beamFrameOffsetY !== undefined) setBeamFrameOffsetY(Number(config.beamFrameOffsetY));
     if (config.beamFrameOpacity !== undefined) setBeamFrameOpacity(Number(config.beamFrameOpacity));
+    if (config.beamFrameRotation !== undefined) setBeamFrameRotation(Number(config.beamFrameRotation));
 
     // Nạp lại ảnh khung nếu ở chế độ 'image'
     if (config.beamBorderMode === 'image' && config.selectedBeamFrameId && config.selectedBeamFrameId !== 'custom') {
@@ -1273,10 +1278,15 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           frameW = baseW * scaleFactor;
           frameH = baseH * scaleFactor;
         }
-        const frameX = cursorPos.x - frameW / 2 + (beamFrameOffsetX ?? 0);
-        const frameY = cursorPos.y - frameH / 2 + (beamFrameOffsetY ?? 0);
+        const frameCenterX = cursorPos.x + (beamFrameOffsetX ?? 0);
+        const frameCenterY = cursorPos.y + (beamFrameOffsetY ?? 0);
+        const rotRad = ((beamFrameRotation || 0) * Math.PI) / 180;
 
-        ctx.drawImage(beamFrameImg, frameX, frameY, frameW, frameH);
+        ctx.translate(frameCenterX, frameCenterY);
+        if (rotRad !== 0) {
+          ctx.rotate(rotRad);
+        }
+        ctx.drawImage(beamFrameImg, -frameW / 2, -frameH / 2, frameW, frameH);
         ctx.restore();
         return;
       }
@@ -1729,7 +1739,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
   useLayoutEffect(() => {
     renderCanvas();
-  }, [cursorPos, radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, imageSrc, is916Mode, scale, offsetX, offsetY, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, isPlacingQm, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayImg, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameImg, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, showOriginalImage, originalImagePreviewOpacity]);
+  }, [cursorPos, radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, imageSrc, is916Mode, scale, offsetX, offsetY, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, isPlacingQm, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayImg, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameImg, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, showOriginalImage, originalImagePreviewOpacity]);
 
   // Xác định xem chế độ ảnh phủ có đang được sử dụng hay không
   const isCoverImageMode = (gameMode === 'cover' && coverBlendMode === 'image') || (gameMode === 'reveal' && shadowStyle === 'image');
@@ -3509,6 +3519,49 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                               </div>
                             </div>
 
+                            {/* Xoay khung ảnh */}
+                            <div className="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800">
+                              <div className="flex items-center justify-between text-xs text-slate-300">
+                                <span>🔄 Xoay Khung Ảnh:</span>
+                                <NumberInput
+                                  value={beamFrameRotation}
+                                  onChange={setBeamFrameRotation}
+                                  min={-180} max={180} step={1}
+                                  suffix="°"
+                                  className="w-16"
+                                />
+                              </div>
+                              <div className="grid grid-cols-4 gap-1">
+                                {[
+                                  { label: '-90°', val: -90 },
+                                  { label: '0°', val: 0 },
+                                  { label: '+90°', val: 90 },
+                                  { label: '180°', val: 180 }
+                                ].map((opt) => (
+                                  <button
+                                    key={opt.val}
+                                    type="button"
+                                    onClick={() => setBeamFrameRotation(opt.val)}
+                                    className={`py-1 text-[10px] font-semibold rounded border transition-colors cursor-pointer ${
+                                      beamFrameRotation === opt.val
+                                        ? 'bg-sky-600 text-white border-sky-400 shadow-xs'
+                                        : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                              <input
+                                type="range"
+                                min="-180"
+                                max="180"
+                                value={beamFrameRotation}
+                                onChange={(e) => setBeamFrameRotation(Number(e.target.value))}
+                                className="accent-sky-400 cursor-pointer h-1.5"
+                              />
+                            </div>
+
                             {/* Độ đậm khung ảnh */}
                             <div className="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
                               <div className="flex items-center justify-between text-xs text-slate-300">
@@ -3538,6 +3591,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                                 setUseBeamFrameDimensions(false);
                                 setBeamFrameOffsetX(0);
                                 setBeamFrameOffsetY(0);
+                                setBeamFrameRotation(0);
                               }}
                               className="py-1 px-2 text-[10px] rounded border border-slate-600 text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer text-center"
                             >
