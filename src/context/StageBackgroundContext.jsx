@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { saveLocalImage, loadLocalImage, removeLocalImage, getLocalImageSync } from '../utils/localImageStorage';
-import { STAGE_BG_IMAGE_PRESETS } from '../constants/stageImagePresets';
 import StageAnimatedBackground, { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS, SUNBURST_COLOR_THEMES } from '../components/StageAnimatedBackground';
 
 export { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS, SUNBURST_COLOR_THEMES };
