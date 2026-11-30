@@ -14,7 +14,7 @@ import ShadowClueQuiz from './components/ShadowClueQuiz';
 import FeatureModal, { GAME_FEATURES } from './components/FeatureModal';
 import BackgroundSelectorModal from './components/BackgroundSelectorModal';
 import { StageBackgroundProvider } from './context/StageBackgroundContext';
-import { LayoutGrid, Palette, Play, Image as ImageIcon } from 'lucide-react';
+import { LayoutGrid, Palette, Play, Image as ImageIcon, Sparkles } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState(() => {
@@ -71,6 +71,17 @@ export default function App() {
                 title="Chọn hình ảnh làm nền sân khấu (xoay, chỉnh sửa ảnh và xem trước)"
               >
                 <ImageIcon size={16} className="text-purple-400" /> Ảnh Nền Sân Khấu
+              </button>
+
+              <button
+                onClick={() => {
+                  setBgModalTab('animated');
+                  setIsBgModalOpen(true);
+                }}
+                className="flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-750 text-amber-300 border border-amber-500/40 hover:border-amber-400 font-semibold text-xs rounded-xl shadow-md transition-all hover:scale-105 cursor-pointer"
+                title="Chọn hiệu ứng nền động (mưa, bong bóng, tuyết rơi, ánh sáng xoay tâm...)"
+              >
+                <Sparkles size={16} className="text-amber-400" /> Ảnh Nền Động
               </button>
 
               <button
