@@ -1903,10 +1903,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
 
   return (
-    <div className={`flex flex-col-reverse md:flex-row w-full bg-slate-900 relative h-full`}>
+    <div className={`flex flex-col-reverse md:flex-row w-full max-w-full bg-slate-900 relative h-full overflow-hidden`}>
       {/* TRẠNG THÁI 2: GIỮ NGUYÊN SIDEBAR (Nút Khởi Chạy dùng để bật Trạng Thái 1: Ẩn Hết) */}
       {!is916Mode && (
-        <div className="w-full md:w-[320px] lg:w-[360px] h-[46dvh] md:h-full bg-slate-800 p-3.5 sm:p-4 pb-24 border-t md:border-t-0 md:border-r border-slate-700 flex flex-col gap-3.5 overflow-y-auto custom-scrollbar shrink-0">
+        <div className="w-full md:w-[320px] lg:w-[360px] h-[44dvh] md:h-full bg-slate-800 p-3.5 sm:p-4 pb-24 border-t md:border-t-0 md:border-r border-slate-700 flex flex-col gap-3.5 overflow-y-auto custom-scrollbar shrink-0">
           <h2 className="text-lg font-bold text-sky-400 flex items-center gap-2">
             🔦 CÀI ĐẶT SOI ĐÈN PIN (PNG)
           </h2>
@@ -5213,7 +5213,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       {/* KHUNG HIỂN THỊ KHU VỰC SÂN KHẤU (LUÔN LUÔN HIỂN THỊ GIỐNG KHI ĐANG CHẠY) */}
       <div 
         ref={stageWrapperRef}
-        className={`flex items-center justify-center overflow-hidden ${is916Mode ? 'fixed inset-0 w-screen h-[100dvh] z-50 bg-slate-950' : 'flex-1 min-h-0 relative bg-slate-950 p-1.5 sm:p-4'
+        className={`flex items-center justify-center overflow-hidden ${is916Mode ? 'fixed inset-0 w-full h-[100dvh] z-50 bg-slate-950' : 'flex-1 min-h-0 w-full relative bg-slate-950 p-1.5 sm:p-4'
         }`}
       >
         {/* NÚT THOÁT CHẾ ĐỘ KHỞI CHẠY DÀNH CHO MOBILE / IPAD (KHÔNG CÓ PHÍM ESC) */}
