@@ -594,11 +594,13 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       if (!stageWrapperRef.current) return;
       const rect = stageWrapperRef.current.getBoundingClientRect();
       const pad = is916Mode ? 0 : (rect.width < 640 ? 12 : 32);
-      const availW = Math.max(100, rect.width - pad);
-      const availH = Math.max(100, rect.height - pad);
+      const rawW = is916Mode ? (window.visualViewport?.width || window.innerWidth || rect.width) : rect.width;
+      const rawH = is916Mode ? (window.visualViewport?.height || window.innerHeight || rect.height) : rect.height;
+      const availW = Math.max(100, rawW - pad);
+      const availH = Math.max(100, rawH - pad);
 
       // Khi Khởi chạy trên mobile/tablet màn hình dọc (height > width): xoay nội dung đứng thẳng 9:16 theo chiều thiết bị
-      const portraitMode = is916Mode && rect.height > rect.width;
+      const portraitMode = is916Mode && availH > availW;
       setIsPortraitStage(portraitMode);
 
       const baseW = portraitMode ? 540 : 960;
@@ -610,15 +612,19 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     };
 
     updateScale();
-    const timer = setTimeout(updateScale, 50);
+    const timer1 = setTimeout(updateScale, 60);
+    const timer2 = setTimeout(updateScale, 320);
     window.addEventListener('resize', updateScale);
+    window.visualViewport?.addEventListener('resize', updateScale);
     const ro = new ResizeObserver(updateScale);
     if (stageWrapperRef.current) {
       ro.observe(stageWrapperRef.current);
     }
     return () => {
-      clearTimeout(timer);
+      clearTimeout(timer1);
+      clearTimeout(timer2);
       window.removeEventListener('resize', updateScale);
+      window.visualViewport?.removeEventListener('resize', updateScale);
       ro.disconnect();
     };
   }, [is916Mode]);
@@ -5207,7 +5213,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       {/* KHUNG HIỂN THỊ KHU VỰC SÂN KHẤU (LUÔN LUÔN HIỂN THỊ GIỐNG KHI ĐANG CHẠY) */}
       <div 
         ref={stageWrapperRef}
-        className={`flex-1 min-h-0 flex items-center justify-center relative overflow-hidden transition-all ${is916Mode ? 'fixed inset-0 z-50 bg-white' : 'bg-slate-950 p-1.5 sm:p-4'
+        className={`flex items-center justify-center overflow-hidden ${is916Mode ? 'fixed inset-0 w-screen h-[100dvh] z-50 bg-slate-950' : 'flex-1 min-h-0 relative bg-slate-950 p-1.5 sm:p-4'
         }`}
       >
         {/* NÚT THOÁT CHẾ ĐỘ KHỞI CHẠY DÀNH CHO MOBILE / IPAD (KHÔNG CÓ PHÍM ESC) */}
@@ -5263,9 +5269,9 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               }
             }
           }}
-          className={`relative overflow-hidden transition-all duration-300 cursor-none touch-none select-none ${is916Mode
+          className={`relative overflow-hidden cursor-none touch-none select-none ${is916Mode
             ? 'w-full h-full bg-white flex items-center justify-center'
-            : 'bg-white rounded-2xl border border-slate-700 shadow-2xl flex items-center justify-center'
+            : 'transition-all duration-300 bg-white rounded-2xl border border-slate-700 shadow-2xl flex items-center justify-center'
             }`}
           style={is916Mode ? undefined : {
             width: `${Math.round((isPortraitStage ? 540 : 960) * stageScale)}px`,

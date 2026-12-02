@@ -113,7 +113,7 @@ export default function App() {
         )}
 
         {/* DYNAMIC SCREEN CONTENT */}
-        <main className="flex-1 relative overflow-hidden">
+        <main className={`flex-1 relative ${is916Mode ? '' : 'overflow-hidden'}`}>
           {activeTab === 'flashlight' && (
             <FlashlightReveal is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
