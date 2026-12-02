@@ -1055,13 +1055,9 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     };
   }, [imageSrc]);
 
-  // Tính toán tọa độ Canvas 540x960 từ tọa độ chuột hoặc cảm ứng thực tế (PC & Mobile/iPad)
-  const getCanvasCoords = (e) => {
+  // Tính toán tọa độ Canvas 540x960 từ tọa độ clientX, clientY bất kỳ
+  const coordsFromClientPoint = (clientX, clientY) => {
     if (!containerRef.current || !canvasRef.current) return { canvasX: 0, canvasY: 0, rawX: 0, rawY: 0 };
-
-    const point = e.touches?.[0] || e.changedTouches?.[0] || e;
-    const clientX = point.clientX;
-    const clientY = point.clientY;
     if (clientX === undefined || clientY === undefined) return { canvasX: 0, canvasY: 0, rawX: 0, rawY: 0 };
 
     const containerRect = containerRef.current.getBoundingClientRect();
@@ -1088,6 +1084,12 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     return { canvasX, canvasY, rawX, rawY };
   };
 
+  // Tính toán tọa độ Canvas 540x960 từ tọa độ chuột hoặc cảm ứng thực tế (PC & Mobile/iPad)
+  const getCanvasCoords = (e) => {
+    const point = e.touches?.[0] || e.changedTouches?.[0] || e;
+    return coordsFromClientPoint(point.clientX, point.clientY);
+  };
+
   // Cố định con trỏ vào chính giữa sân khấu để người dùng dễ quan sát và kéo chỉnh
   const centerCursor = () => {
     if (!containerRef.current) return;
@@ -1101,8 +1103,25 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       canvasX = canvasRef.current.width / 2;
       canvasY = canvasRef.current.height / 2;
     }
-    setCursorPos({ x: canvasX, y: canvasY, rawX, rawY });
+    const nextPos = { x: canvasX, y: canvasY, rawX, rawY };
+    cursorPosRef.current = nextPos;
+    setCursorPos(nextPos);
   };
+
+  const cursorPosRef = useRef(cursorPos);
+  useEffect(() => {
+    cursorPosRef.current = cursorPos;
+  }, [cursorPos]);
+
+  // Luôn hiển thị vệt sáng & khung viền ở giữa sân khấu khi mới mở / chuyển chế độ Khởi chạy / xoay màn hình
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (cursorPosRef.current.x < 0 || is916Mode) {
+        centerCursor();
+      }
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [is916Mode, isPortraitStage]);
 
   useEffect(() => {
     if (lockPointerToCenter) {
@@ -1115,13 +1134,11 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
   const mouseRafIdRef = useRef(null);
   const latestCoordsRef = useRef(null);
+  const touchDragRef = useRef({ active: false, pointerId: null, lastX: 0, lastY: 0 });
 
-  // Handle Mouse Move: Sử dụng requestAnimationFrame để đồng bộ 60/120fps chuẩn tần số quét màn hình, triệt tiêu hoàn toàn hiện tượng khựng giật
-  const handleMouseMove = (e) => {
-    if (lockPointerToCenter) return;
-    const coords = getCanvasCoords(e);
+  const scheduleCursorUpdate = (coords) => {
     latestCoordsRef.current = coords;
-
+    cursorPosRef.current = { x: coords.canvasX, y: coords.canvasY, rawX: coords.rawX, rawY: coords.rawY };
     if (!mouseRafIdRef.current) {
       mouseRafIdRef.current = requestAnimationFrame(() => {
         mouseRafIdRef.current = null;
@@ -1130,6 +1147,64 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           setCursorPos({ x: canvasX, y: canvasY, rawX, rawY });
         }
       });
+    }
+  };
+
+  // Bắt đầu chạm cảm ứng: không nhảy vệt sáng tới điểm chạm mà ghi nhận điểm gốc để kéo trượt tương đối
+  const handlePointerDown = (e) => {
+    if (lockPointerToCenter) return;
+    if (e.pointerType === 'touch') {
+      if (isPlacingQm) {
+        scheduleCursorUpdate(coordsFromClientPoint(e.clientX, e.clientY));
+        return;
+      }
+      if (cursorPosRef.current.x < 0) {
+        centerCursor();
+      }
+      touchDragRef.current = {
+        active: true,
+        pointerId: e.pointerId,
+        lastX: e.clientX,
+        lastY: e.clientY
+      };
+    } else {
+      scheduleCursorUpdate(coordsFromClientPoint(e.clientX, e.clientY));
+    }
+  };
+
+  // Di chuyển chuột (bám trực tiếp trên PC) hoặc kéo cảm ứng (di chuyển tương đối trên Mobile/iPad)
+  const handlePointerMove = (e) => {
+    if (lockPointerToCenter) return;
+    if (e.pointerType === 'touch') {
+      if (isPlacingQm) {
+        scheduleCursorUpdate(coordsFromClientPoint(e.clientX, e.clientY));
+        return;
+      }
+      if (!touchDragRef.current.active || touchDragRef.current.pointerId !== e.pointerId) return;
+      if (!containerRef.current) return;
+
+      const dx = e.clientX - touchDragRef.current.lastX;
+      const dy = e.clientY - touchDragRef.current.lastY;
+      touchDragRef.current.lastX = e.clientX;
+      touchDragRef.current.lastY = e.clientY;
+
+      const containerRect = containerRef.current.getBoundingClientRect();
+      const curr = cursorPosRef.current;
+      const baseRawX = curr.rawX >= 0 ? curr.rawX : containerRect.width / 2;
+      const baseRawY = curr.rawY >= 0 ? curr.rawY : containerRect.height / 2;
+      const nextRawX = Math.max(0, Math.min(containerRect.width, baseRawX + dx));
+      const nextRawY = Math.max(0, Math.min(containerRect.height, baseRawY + dy));
+
+      scheduleCursorUpdate(coordsFromClientPoint(containerRect.left + nextRawX, containerRect.top + nextRawY));
+    } else {
+      scheduleCursorUpdate(coordsFromClientPoint(e.clientX, e.clientY));
+    }
+  };
+
+  const handlePointerUp = (e) => {
+    if (touchDragRef.current.pointerId === e.pointerId) {
+      touchDragRef.current.active = false;
+      touchDragRef.current.pointerId = null;
     }
   };
 
@@ -5032,10 +5107,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         {/* CONTAINER KHUNG NỀN SÂN KHẤU (KÍCH THƯỚC BẰNG 100% VỚI PHẦN CANVAS) */}
         <div
           ref={containerRef}
-          onPointerDown={handleMouseMove}
-          onPointerMove={handleMouseMove}
-          onTouchStart={handleMouseMove}
-          onTouchMove={handleMouseMove}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
           onClick={handleStageClick}
           onDragOver={(e) => {
             e.preventDefault();
