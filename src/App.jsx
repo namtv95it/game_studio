@@ -37,20 +37,20 @@ export default function App() {
         {/* HEADER NAVIGATION (Ẩn hoàn toàn khi ở chế độ Khởi chạy 9:16) */}
         {!is916Mode && (
           <header className="w-full max-w-full min-h-14 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 px-3 sm:px-6 z-40 shrink-0 overflow-hidden">
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="hidden md:flex items-center gap-2 sm:gap-3 shrink-0">
               <span className="text-base sm:text-xl font-bold bg-gradient-to-r from-sky-400 via-purple-400 to-pink-400 bg-clip-text text-transparent whitespace-nowrap">
                 🎮 GAME STUDIO
               </span>
 
               {currentFeature && (
-                <span className="hidden sm:inline-block text-xs font-semibold px-2.5 py-1 bg-slate-800 text-sky-400 border border-slate-700 rounded-full whitespace-nowrap">
+                <span className="inline-block text-xs font-semibold px-2.5 py-1 bg-slate-800 text-sky-400 border border-slate-700 rounded-full whitespace-nowrap">
                   {currentFeature.title}
                 </span>
               )}
             </div>
 
             {/* CÁC NÚT ĐIỀU HƯỚNG HEADER */}
-            <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 min-w-0 flex-1 overflow-x-auto no-scrollbar py-0.5">
+            <div className="flex items-center justify-between md:justify-end gap-1.5 sm:gap-2.5 min-w-0 flex-1 overflow-x-auto no-scrollbar py-0.5">
               <button
                 onClick={() => {
                   setBgModalTab('colors');
