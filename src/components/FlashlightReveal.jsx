@@ -3415,8 +3415,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                                 >
                                   <div className="w-12 h-12 flex items-center justify-center rounded bg-slate-950/70 p-1 border border-slate-800/60 group-hover:scale-105 transition-transform overflow-hidden">
                                     <img
-                                      src={frame.src}
+                                      src={frame.thumbUrl || frame.src}
                                       alt={frame.name}
+                                      loading="lazy"
+                                      decoding="async"
                                       className="max-w-full max-h-full object-contain pointer-events-none drop-shadow"
                                     />
                                   </div>

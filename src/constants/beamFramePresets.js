@@ -1,9 +1,15 @@
-// Danh sách các khung PNG có sẵn được tổ chức theo 2 mục: Kính Lúp và Khung Ngang
-const rawFrames = import.meta.glob('../assets/khung/**/*.png', { eager: true, import: 'default' });
+// Danh sách các khung WebP (đã tối ưu nén từ PNG, giữ nguyên nền trong suốt) theo 2 mục: Kính Lúp và Khung Ngang
+const rawFrames = import.meta.glob('../assets/khung/{kinh-lup,khung-ngang}/*.{webp,png}', { eager: true, import: 'default' });
+const rawThumbs = import.meta.glob('../assets/khung/thumbs/**/*.{webp,png}', { eager: true, import: 'default' });
 
 // Sắp xếp tự nhiên theo số (1, 2, 3... 10, 11)
 function naturalSort(a, b) {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+function getThumbUrl(framePath) {
+  const thumbPath = framePath.replace('/assets/khung/', '/assets/khung/thumbs/');
+  return rawThumbs[thumbPath] || rawFrames[framePath];
 }
 
 const kinhLupPaths = Object.keys(rawFrames)
@@ -18,6 +24,7 @@ export const KINH_LUP_FRAMES = kinhLupPaths.map((p, idx) => ({
   id: `kinh-lup-${idx + 1}`,
   name: `Kính Lúp ${idx + 1}`,
   src: rawFrames[p],
+  thumbUrl: getThumbUrl(p),
   category: 'kinh-lup',
   defaultShape: 'circle'
 }));
@@ -26,6 +33,7 @@ export const KHUNG_NGANG_FRAMES = khungNgangPaths.map((p, idx) => ({
   id: `khung-ngang-${idx + 1}`,
   name: `Khung Ngang ${idx + 1}`,
   src: rawFrames[p],
+  thumbUrl: getThumbUrl(p),
   category: 'khung-ngang',
   defaultShape: 'custom' // Khung chữ nhật/ngang
 }));
