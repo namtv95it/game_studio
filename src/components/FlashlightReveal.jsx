@@ -565,6 +565,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
   const stageWrapperRef = useRef(null);
   const [stageScale, setStageScale] = useState(0.95);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
 
   // Tự động khôi phục ảnh người dùng đã tải lên từ IndexedDB khi mở hoặc reload trang
   useEffect(() => {
@@ -583,18 +584,23 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const coverCanvasRef = useRef(null);
   const imgRef = useRef(null);
 
-    // Tự động tính toán scale để Phần Canvas và Phần Nền bằng nhau 100% (Khớp pixel-perfect)
+  // Tự động tính toán scale để Phần Canvas và Phần Nền bằng nhau 100% (Khớp pixel-perfect trên cả PC & Mobile/iPad)
   useEffect(() => {
     const updateScale = () => {
       if (!stageWrapperRef.current) return;
       const rect = stageWrapperRef.current.getBoundingClientRect();
-      const pad = is916Mode ? 0 : 32;
+      const pad = is916Mode ? 0 : (rect.width < 640 ? 12 : 32);
       const availW = Math.max(100, rect.width - pad);
       const availH = Math.max(100, rect.height - pad);
 
-      // Sân khấu xoay ngang 16:9 (ngang 960, dọc 540)
-      const scaleW = availW / 960;
-      const scaleH = availH / 540;
+      // Khi Khởi chạy trên mobile/tablet màn hình dọc (height > width): xoay nội dung đứng thẳng 9:16 theo chiều thiết bị
+      const portraitMode = is916Mode && rect.height > rect.width;
+      setIsPortraitStage(portraitMode);
+
+      const baseW = portraitMode ? 540 : 960;
+      const baseH = portraitMode ? 960 : 540;
+      const scaleW = availW / baseW;
+      const scaleH = availH / baseH;
       const s = Math.min(scaleW, scaleH);
       setStageScale(s);
     };
@@ -602,9 +608,14 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     updateScale();
     const timer = setTimeout(updateScale, 50);
     window.addEventListener('resize', updateScale);
+    const ro = new ResizeObserver(updateScale);
+    if (stageWrapperRef.current) {
+      ro.observe(stageWrapperRef.current);
+    }
     return () => {
       clearTimeout(timer);
       window.removeEventListener('resize', updateScale);
+      ro.disconnect();
     };
   }, [is916Mode]);
 
@@ -1044,23 +1055,35 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     };
   }, [imageSrc]);
 
-  // Tính toán tọa độ Canvas 540x960 từ tọa độ chuột thực tế
+  // Tính toán tọa độ Canvas 540x960 từ tọa độ chuột hoặc cảm ứng thực tế (PC & Mobile/iPad)
   const getCanvasCoords = (e) => {
     if (!containerRef.current || !canvasRef.current) return { canvasX: 0, canvasY: 0, rawX: 0, rawY: 0 };
 
+    const point = e.touches?.[0] || e.changedTouches?.[0] || e;
+    const clientX = point.clientX;
+    const clientY = point.clientY;
+    if (clientX === undefined || clientY === undefined) return { canvasX: 0, canvasY: 0, rawX: 0, rawY: 0 };
+
     const containerRect = containerRef.current.getBoundingClientRect();
-    const rawX = e.clientX - containerRect.left;
-    const rawY = e.clientY - containerRect.top;
+    const rawX = clientX - containerRect.left;
+    const rawY = clientY - containerRect.top;
 
     const canvas = canvasRef.current;
     const canvasRect = canvas.getBoundingClientRect();
     if (canvasRect.width === 0 || canvasRect.height === 0) return { canvasX: 0, canvasY: 0, rawX, rawY };
 
-    const cRawX = e.clientX - canvasRect.left;
-    const cRawY = e.clientY - canvasRect.top;
+    const cRawX = clientX - canvasRect.left;
+    const cRawY = clientY - canvasRect.top;
 
-    const canvasY = (cRawX / canvasRect.width) * canvas.height;
-    const canvasX = (1 - (cRawY / canvasRect.height)) * canvas.width;
+    let canvasX;
+    let canvasY;
+    if (isPortraitStage) {
+      canvasX = (cRawX / canvasRect.width) * canvas.width;
+      canvasY = (cRawY / canvasRect.height) * canvas.height;
+    } else {
+      canvasY = (cRawX / canvasRect.width) * canvas.height;
+      canvasX = (1 - (cRawY / canvasRect.height)) * canvas.width;
+    }
 
     return { canvasX, canvasY, rawX, rawY };
   };
@@ -1088,7 +1111,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       window.addEventListener('resize', handleResize);
       return () => window.removeEventListener('resize', handleResize);
     }
-  }, [lockPointerToCenter, is916Mode]);
+  }, [lockPointerToCenter, is916Mode, isPortraitStage]);
 
   const mouseRafIdRef = useRef(null);
   const latestCoordsRef = useRef(null);
@@ -1807,10 +1830,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
 
   return (
-    <div className={`flex w-full bg-slate-900 relative ${is916Mode ? 'h-full' : 'h-[calc(100vh-56px)]'}`}>
+    <div className={`flex flex-col-reverse md:flex-row w-full bg-slate-900 relative h-full`}>
       {/* TRẠNG THÁI 2: GIỮ NGUYÊN SIDEBAR (Nút Khởi Chạy dùng để bật Trạng Thái 1: Ẩn Hết) */}
       {!is916Mode && (
-        <div className="w-[360px] bg-slate-800 p-4 pb-24 border-r border-slate-700 flex flex-col gap-3.5 overflow-y-auto custom-scrollbar">
+        <div className="w-full md:w-[320px] lg:w-[360px] h-[46dvh] md:h-full bg-slate-800 p-3.5 sm:p-4 pb-24 border-t md:border-t-0 md:border-r border-slate-700 flex flex-col gap-3.5 overflow-y-auto custom-scrollbar shrink-0">
           <h2 className="text-lg font-bold text-sky-400 flex items-center gap-2">
             🔦 CÀI ĐẶT SOI ĐÈN PIN (PNG)
           </h2>
@@ -4983,13 +5006,36 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       {/* KHUNG HIỂN THỊ KHU VỰC SÂN KHẤU (LUÔN LUÔN HIỂN THỊ GIỐNG KHI ĐANG CHẠY) */}
       <div 
         ref={stageWrapperRef}
-        className={`flex-1 flex items-center justify-center relative overflow-hidden transition-all ${is916Mode ? 'fixed inset-0 z-50 bg-white' : 'bg-slate-950 p-4'
+        className={`flex-1 min-h-0 flex items-center justify-center relative overflow-hidden transition-all ${is916Mode ? 'fixed inset-0 z-50 bg-white' : 'bg-slate-950 p-1.5 sm:p-4'
         }`}
       >
+        {/* NÚT THOÁT CHẾ ĐỘ KHỞI CHẠY DÀNH CHO MOBILE / IPAD (KHÔNG CÓ PHÍM ESC) */}
+        {is916Mode && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIs916Mode(false);
+            }}
+            onTouchEnd={(e) => {
+              e.stopPropagation();
+              setIs916Mode(false);
+            }}
+            className="fixed top-3 right-3 z-[60] p-2 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white border border-white/20 backdrop-blur-sm opacity-25 hover:opacity-100 active:opacity-100 transition-opacity cursor-pointer flex items-center justify-center shadow-lg"
+            title="Thoát chế độ Khởi Chạy (hoặc nhấn ESC trên PC)"
+            aria-label="Thoát"
+          >
+            <X size={15} />
+          </button>
+        )}
+
         {/* CONTAINER KHUNG NỀN SÂN KHẤU (KÍCH THƯỚC BẰNG 100% VỚI PHẦN CANVAS) */}
         <div
           ref={containerRef}
-          onMouseMove={handleMouseMove}
+          onPointerDown={handleMouseMove}
+          onPointerMove={handleMouseMove}
+          onTouchStart={handleMouseMove}
+          onTouchMove={handleMouseMove}
           onClick={handleStageClick}
           onDragOver={(e) => {
             e.preventDefault();
@@ -5016,13 +5062,13 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               }
             }
           }}
-          className={`relative overflow-hidden transition-all duration-300 cursor-none ${is916Mode
-            ? 'bg-white flex items-center justify-center'
+          className={`relative overflow-hidden transition-all duration-300 cursor-none touch-none select-none ${is916Mode
+            ? 'w-full h-full bg-white flex items-center justify-center'
             : 'bg-white rounded-2xl border border-slate-700 shadow-2xl flex items-center justify-center'
             }`}
-          style={{
-            width: `${Math.round(960 * stageScale)}px`,
-            height: `${Math.round(540 * stageScale)}px`
+          style={is916Mode ? undefined : {
+            width: `${Math.round((isPortraitStage ? 540 : 960) * stageScale)}px`,
+            height: `${Math.round((isPortraitStage ? 960 : 540) * stageScale)}px`
           }}
         >
           {/* LỚP PHỦ HƯỚNG DẪN KÉO THẢ FILE TRỰC TIẾP LÊN SÂN KHẤU */}
@@ -5130,11 +5176,11 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           {/* Lớp nền sân khấu linh hoạt (thay đổi theo cài đặt người dùng) */}
           <StageBackgroundOverlay />
 
-          {/* CANVAS XOAY NẰM NGANG 90 ĐỘ (BẰNG 100% VỚI PHẦN NỀN) */}
+          {/* CANVAS XOAY THEO CHIỀU MÀN HÌNH (PC/Ngang: -90deg | Mobile/iPad Dọc khi Khởi chạy: 0deg) */}
           <div
             className="relative z-10"
             style={{
-              transform: `rotate(-90deg) scale(${stageScale})`,
+              transform: `rotate(${isPortraitStage ? 0 : -90}deg) scale(${stageScale})`,
               transformOrigin: 'center center',
               width: '540px',
               height: '960px'
@@ -5157,7 +5203,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                 x: cursorPos.rawX,
                 y: cursorPos.rawY,
                 size: handSize,
-                rotation: pointerRotation,
+                rotation: isPortraitStage ? (pointerRotation || 0) + 90 : pointerRotation,
                 offsetX: pointerOffsetX,
                 offsetY: pointerOffsetY,
                 anchor: pointerAnchor
@@ -5179,7 +5225,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               bgOpacity={qmBgOpacity}
               bgScale={qmBgScale}
               stageScale={stageScale}
-              rotation={-90}
+              rotation={isPortraitStage ? 0 : -90}
             />
           )}
         </div>
