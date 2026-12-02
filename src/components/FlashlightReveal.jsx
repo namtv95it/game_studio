@@ -375,7 +375,9 @@ const DEFAULT_SETTINGS = {
   useBeamFrameDimensions: false, // Tùy chọn nhập chiều cao & chiều rộng riêng cho Khung PNG
   beamFrameWidth: 260,
   beamFrameHeight: 260,
-  beamFrameRotation: 0
+  beamFrameRotation: 0,
+  touchOffsetX: 0,
+  touchOffsetY: -120
 };
 
 export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mode: propSetIs916Mode }) {
@@ -504,6 +506,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [qmBgScale, setQmBgScale] = useState(initialSettings.qmBgScale ?? 100);
   const [isPlacingQm, setIsPlacingQm] = useState(false); // Bật chế độ bấm để thêm dấu ?
   const [lockPointerToCenter, setLockPointerToCenter] = useState(false); // Cố định con trỏ vào tâm để điều chỉnh
+  const [touchOffsetX, setTouchOffsetX] = useState(initialSettings.touchOffsetX ?? 0); // Độ lệch ngang vệt sáng khi chạm Mobile/iPad (px)
+  const [touchOffsetY, setTouchOffsetY] = useState(initialSettings.touchOffsetY ?? -120); // Độ lệch dọc vệt sáng khi chạm Mobile/iPad (px, mặc định -120px phía trên ngón tay)
 
   // Lịch sử Hoàn tác (Undo) và Tiến tới (Redo) cho Dấu Hỏi Chấm
   const [qmHistory, setQmHistory] = useState([initialSettings.questionMarks || []]);
@@ -693,6 +697,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       beamFrameOffsetY,
       beamFrameOpacity,
       beamFrameRotation,
+      touchOffsetX,
+      touchOffsetY,
       selectedBeamFrameCategory,
       selectedBeamFrameId
     };
@@ -708,7 +714,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         console.error('Không thể lưu cài đặt vào localStorage:', err2);
       }
     }
-  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, selectedBeamFrameCategory, selectedBeamFrameId]);
+  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, touchOffsetX, touchOffsetY, selectedBeamFrameCategory, selectedBeamFrameId]);
 
   // Chọn khung PNG mẫu có sẵn (Kính Lúp hoặc Khung Ngang)
   const handleSelectBeamFramePreset = (preset) => {
@@ -1150,52 +1156,38 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     }
   };
 
-  // Bắt đầu chạm cảm ứng: không nhảy vệt sáng tới điểm chạm mà ghi nhận điểm gốc để kéo trượt tương đối
+  const getTouchOffsetCoords = (e) => {
+    if (isPlacingQm || !containerRef.current) {
+      return coordsFromClientPoint(e.clientX, e.clientY);
+    }
+    const containerRect = containerRef.current.getBoundingClientRect();
+    const targetX = Math.max(containerRect.left, Math.min(containerRect.right, e.clientX + (touchOffsetX || 0)));
+    const targetY = Math.max(containerRect.top, Math.min(containerRect.bottom, e.clientY + (touchOffsetY || 0)));
+    return coordsFromClientPoint(targetX, targetY);
+  };
+
+  // Bắt đầu chạm cảm ứng: vệt sáng bám theo tay nhưng lệch ra theo touchOffsetX / touchOffsetY để ngón tay không che mất hình
   const handlePointerDown = (e) => {
     if (lockPointerToCenter) return;
     if (e.pointerType === 'touch') {
-      if (isPlacingQm) {
-        scheduleCursorUpdate(coordsFromClientPoint(e.clientX, e.clientY));
-        return;
-      }
-      if (cursorPosRef.current.x < 0) {
-        centerCursor();
-      }
       touchDragRef.current = {
         active: true,
         pointerId: e.pointerId,
         lastX: e.clientX,
         lastY: e.clientY
       };
+      scheduleCursorUpdate(getTouchOffsetCoords(e));
     } else {
       scheduleCursorUpdate(coordsFromClientPoint(e.clientX, e.clientY));
     }
   };
 
-  // Di chuyển chuột (bám trực tiếp trên PC) hoặc kéo cảm ứng (di chuyển tương đối trên Mobile/iPad)
+  // Di chuyển chuột (trực tiếp trên PC) hoặc kéo cảm ứng (bám theo ngón tay kèm độ lệch trên Mobile/iPad)
   const handlePointerMove = (e) => {
     if (lockPointerToCenter) return;
     if (e.pointerType === 'touch') {
-      if (isPlacingQm) {
-        scheduleCursorUpdate(coordsFromClientPoint(e.clientX, e.clientY));
-        return;
-      }
       if (!touchDragRef.current.active || touchDragRef.current.pointerId !== e.pointerId) return;
-      if (!containerRef.current) return;
-
-      const dx = e.clientX - touchDragRef.current.lastX;
-      const dy = e.clientY - touchDragRef.current.lastY;
-      touchDragRef.current.lastX = e.clientX;
-      touchDragRef.current.lastY = e.clientY;
-
-      const containerRect = containerRef.current.getBoundingClientRect();
-      const curr = cursorPosRef.current;
-      const baseRawX = curr.rawX >= 0 ? curr.rawX : containerRect.width / 2;
-      const baseRawY = curr.rawY >= 0 ? curr.rawY : containerRect.height / 2;
-      const nextRawX = Math.max(0, Math.min(containerRect.width, baseRawX + dx));
-      const nextRawY = Math.max(0, Math.min(containerRect.height, baseRawY + dy));
-
-      scheduleCursorUpdate(coordsFromClientPoint(containerRect.left + nextRawX, containerRect.top + nextRawY));
+      scheduleCursorUpdate(getTouchOffsetCoords(e));
     } else {
       scheduleCursorUpdate(coordsFromClientPoint(e.clientX, e.clientY));
     }
@@ -2623,6 +2615,73 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                     </span>
                   </label>
 
+                  {/* 📱 ĐỘ LỆCH VỆT SÁNG KHI CHẠM (MOBILE / IPAD) */}
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/80 flex flex-col gap-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-sky-300 flex items-center gap-1.5">
+                        <span>📱</span> Lệch Vệt Sáng Khi Chạm:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => { setTouchOffsetX(0); setTouchOffsetY(-120); }}
+                        className="text-[10px] text-sky-400 hover:text-sky-200 underline cursor-pointer"
+                      >
+                        Mặc định (Trên 120px)
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-[10px] text-slate-300">
+                          <span>Lệch Ngang (X):</span>
+                          <NumberInput
+                            value={touchOffsetX}
+                            onChange={setTouchOffsetX}
+                            min={-300}
+                            max={300}
+                            step={5}
+                            suffix="px"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="-300"
+                          max="300"
+                          step="5"
+                          value={touchOffsetX}
+                          onChange={(e) => setTouchOffsetX(Number(e.target.value))}
+                          className="accent-sky-400 cursor-pointer h-1.5"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-[10px] text-slate-300">
+                          <span>Lệch Dọc (Y):</span>
+                          <NumberInput
+                            value={touchOffsetY}
+                            onChange={setTouchOffsetY}
+                            min={-300}
+                            max={300}
+                            step={5}
+                            suffix="px"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="-300"
+                          max="300"
+                          step="5"
+                          value={touchOffsetY}
+                          onChange={(e) => setTouchOffsetY(Number(e.target.value))}
+                          className="accent-sky-400 cursor-pointer h-1.5"
+                        />
+                      </div>
+                    </div>
+                    <span className="text-[10px] text-slate-400">
+                      Vệt sáng sẽ hiện lệch ra khỏi đầu ngón tay khi chạm trên Mobile / iPad (âm = lên trên / sang trái)
+                    </span>
+                  </div>
+
                   {/* Spotlight Type */}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-xs text-slate-400 font-medium">Kiểu Chiếu Đèn Pin:</label>
@@ -3753,6 +3812,73 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                       {lockPointerToCenter ? 'Khóa Tâm' : 'Tự do'}
                     </span>
                   </label>
+
+                  {/* 📱 ĐỘ LỆCH VỆT SÁNG KHI CHẠM (MOBILE / IPAD) */}
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/80 flex flex-col gap-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-sky-300 flex items-center gap-1.5">
+                        <span>📱</span> Lệch Vệt Sáng Khi Chạm:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => { setTouchOffsetX(0); setTouchOffsetY(-120); }}
+                        className="text-[10px] text-sky-400 hover:text-sky-200 underline cursor-pointer"
+                      >
+                        Mặc định (Trên 120px)
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-[10px] text-slate-300">
+                          <span>Lệch Ngang (X):</span>
+                          <NumberInput
+                            value={touchOffsetX}
+                            onChange={setTouchOffsetX}
+                            min={-300}
+                            max={300}
+                            step={5}
+                            suffix="px"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="-300"
+                          max="300"
+                          step="5"
+                          value={touchOffsetX}
+                          onChange={(e) => setTouchOffsetX(Number(e.target.value))}
+                          className="accent-sky-400 cursor-pointer h-1.5"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-[10px] text-slate-300">
+                          <span>Lệch Dọc (Y):</span>
+                          <NumberInput
+                            value={touchOffsetY}
+                            onChange={setTouchOffsetY}
+                            min={-300}
+                            max={300}
+                            step={5}
+                            suffix="px"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="-300"
+                          max="300"
+                          step="5"
+                          value={touchOffsetY}
+                          onChange={(e) => setTouchOffsetY(Number(e.target.value))}
+                          className="accent-sky-400 cursor-pointer h-1.5"
+                        />
+                      </div>
+                    </div>
+                    <span className="text-[10px] text-slate-400">
+                      Vệt sáng sẽ hiện lệch ra khỏi đầu ngón tay khi chạm trên Mobile / iPad (âm = lên trên / sang trái)
+                    </span>
+                  </div>
 
                   {/* CHỌN HÌNH DÁNG LỚP PHỦ */}
                   <div className="flex flex-col gap-1.5">
