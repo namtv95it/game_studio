@@ -9,6 +9,10 @@ import {
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import NumberInput from './NumberInput';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
+import sfxPaperFoldUrl from '../assets/sound/paper-fold.mp3';
+import sfxFoldMatchUrl from '../assets/sound/fold-match.mp3';
+import sfxPaperMoveUrl from '../assets/sound/paper-move.mp3';
+import sfxMergeCompleteUrl from '../assets/sound/merge-complete.mp3';
 
 /* Auto-discover all 3-in-1 hand sprite sheets in src/assets/hand/
    Frame order (left -> right): [0] tay bình thường | [1] tay di chuyển | [2] tay gấp */
@@ -38,7 +42,7 @@ const getHandSpriteBgPos = (stateKey) => {
   return '0% 50%';
 };
 
-/* ──────────────── WEB AUDIO API: PAPER & MERGE SFX ──────────────── */
+/* ──────────────── AUDIO SFX: CUSTOM MP3 EFFECTS (AUTO-TRIM SILENCE) ──────────────── */
 const getAudioCtx = () => {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return null;
@@ -51,95 +55,64 @@ const getAudioCtx = () => {
   return window._storyAudioCtx;
 };
 
-const playPaperFoldSfx = () => {
+const sfxBufferCache = {};
+const loadTrimmedSfx = (src) => {
+  if (sfxBufferCache[src]) return sfxBufferCache[src];
+  sfxBufferCache[src] = (async () => {
+    const ctx = getAudioCtx();
+    if (!ctx) return null;
+    const res = await fetch(src);
+    const arrBuf = await res.arrayBuffer();
+    const audioBuf = await ctx.decodeAudioData(arrBuf);
+    const threshold = 0.008;
+    let firstSample = audioBuf.length;
+    let lastSample = 0;
+    for (let ch = 0; ch < audioBuf.numberOfChannels; ch++) {
+      const data = audioBuf.getChannelData(ch);
+      for (let i = 0; i < data.length; i++) {
+        if (Math.abs(data[i]) > threshold) {
+          if (i < firstSample) firstSample = i;
+          if (i > lastSample) lastSample = i;
+        }
+      }
+    }
+    const padSamples = Math.floor(audioBuf.sampleRate * 0.005);
+    const startIdx = Math.max(0, firstSample - padSamples);
+    const endIdx = Math.min(audioBuf.length, lastSample + padSamples);
+    const offset = startIdx < endIdx ? startIdx / audioBuf.sampleRate : 0;
+    const duration = startIdx < endIdx ? (endIdx - startIdx) / audioBuf.sampleRate : audioBuf.duration;
+    return { audioBuf, offset, duration };
+  })().catch(() => null);
+  return sfxBufferCache[src];
+};
+
+// Preload & trim all 4 SFX buffers
+[sfxPaperFoldUrl, sfxFoldMatchUrl, sfxPaperMoveUrl, sfxMergeCompleteUrl].forEach((url) => {
+  loadTrimmedSfx(url);
+});
+
+const playSfxAudio = async (src, volume = 0.85) => {
   try {
     const ctx = getAudioCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const dur = 0.22;
-    const bufferSize = Math.floor(ctx.sampleRate * dur);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.55));
-    }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1850, now);
-    filter.frequency.exponentialRampToValueAtTime(3400, now + dur);
-    filter.Q.setValueAtTime(2.6, now);
-
+    const entry = await loadTrimmedSfx(src);
+    if (!entry) return;
+    const source = ctx.createBufferSource();
+    source.buffer = entry.audioBuf;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.22, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    noise.connect(filter);
-    filter.connect(gain);
+    gain.gain.value = volume;
+    source.connect(gain);
     gain.connect(ctx.destination);
-    noise.start(now);
+    source.start(0, entry.offset, entry.duration);
   } catch {
     // Ignore audio errors on restricted devices
   }
 };
 
-const playPaperUnfoldSfx = () => {
-  try {
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const dur = 0.16;
-    const bufferSize = Math.floor(ctx.sampleRate * dur);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
-    }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2500, now);
-    filter.frequency.exponentialRampToValueAtTime(750, now + dur);
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.18, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-    noise.start(now);
-  } catch {
-    // Ignore audio errors
-  }
-};
-
-const playMergeCompleteSfx = () => {
-  try {
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.001, now + idx * 0.07);
-      gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.07 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.5);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + idx * 0.07);
-      osc.stop(now + idx * 0.07 + 0.55);
-    });
-  } catch {
-    // Ignore audio errors
-  }
-};
+const playPaperFoldStartSfx = () => playSfxAudio(sfxPaperFoldUrl, 0.85);
+const playPaperFoldSfx = () => playSfxAudio(sfxFoldMatchUrl, 0.85);
+const playPaperUnfoldSfx = () => playSfxAudio(sfxPaperMoveUrl, 0.8);
+const playMergeCompleteSfx = () => playSfxAudio(sfxMergeCompleteUrl, 0.9);
 
 /* ──────────────── DEMO SVG STORY PANELS ──────────────── */
 const makeSvgUrl = (svgContent) =>
@@ -330,6 +303,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [showPaperBg, setShowPaperBg] = useState(initialMeta?.showPaperBg ?? true);
   const [showFoldCrease, setShowFoldCrease] = useState(initialMeta?.showFoldCrease ?? false);
   const [endingEffect, setEndingEffect] = useState(initialMeta?.endingEffect ?? false);
+  const [endingMotion, setEndingMotion] = useState(initialMeta?.endingMotion ?? 'pop'); // 'none' | 'pop' | 'pulse' | 'wiggle' | 'heartbeat' | 'float' | 'jello'
+  const [endingMotionSpeed, setEndingMotionSpeed] = useState(initialMeta?.endingMotionSpeed ?? 1.2);
+  const [endingMotionIntensity, setEndingMotionIntensity] = useState(initialMeta?.endingMotionIntensity ?? 1.0);
+  const [endingOverlay, setEndingOverlay] = useState(initialMeta?.endingOverlay ?? 'confetti'); // 'none' | 'confetti' | 'shine' | 'glow' | 'rainbow' | 'ripple' | 'hearts'
+  const [endingOverlaySpeed, setEndingOverlaySpeed] = useState(initialMeta?.endingOverlaySpeed ?? 1.4);
+  const [endingOverlayScale, setEndingOverlayScale] = useState(initialMeta?.endingOverlayScale ?? 1.0);
   const [enableSound, setEnableSound] = useState(initialMeta?.enableSound ?? true);
   const [autoPlayDelay, setAutoPlayDelay] = useState(initialMeta?.autoPlayDelay ?? 4);
   const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 63);
@@ -481,6 +460,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         showPaperBg,
         showFoldCrease,
         endingEffect,
+        endingMotion,
+        endingMotionSpeed,
+        endingMotionIntensity,
+        endingOverlay,
+        endingOverlaySpeed,
+        endingOverlayScale,
         enableSound,
         autoPlayDelay,
         paperWidthPct,
@@ -503,7 +488,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     }
   }, [
     paperTheme, panelAspect, showCaptions, showPaperBg, showFoldCrease,
-    endingEffect, enableSound, autoPlayDelay,
+    endingEffect, endingMotion, endingMotionSpeed, endingMotionIntensity,
+    endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, autoPlayDelay,
     paperWidthPct, panelGapPx, pcStageRotation,
     handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, panels
   ]);
@@ -524,9 +510,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       }
       const next = prev + 1;
       if (enableSound) {
-        playPaperFoldSfx();
-        if (next === panels.length - 1 && endingEffect) {
-          setTimeout(playMergeCompleteSfx, 220);
+        if (next === panels.length - 1) {
+          playMergeCompleteSfx();
+        } else {
+          playPaperFoldSfx();
         }
       }
       if (next >= panels.length - 1) {
@@ -791,6 +778,13 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     startSpacerRef.current = topSpacerPx;
     const startedOnTopHalf = Boolean(activeTopHalfRef.current && activeTopHalfRef.current.contains(e.target));
     const nextMode = startedOnTopHalf && !isAtEnd ? 'fold_down' : 'pull_up';
+    if (enableSound) {
+      if (nextMode === 'fold_down') {
+        playPaperFoldStartSfx();
+      } else {
+        playPaperUnfoldSfx();
+      }
+    }
     dragModeRef.current = nextMode;
     setActiveDragMode(nextMode);
     isDraggingRef.current = true;
@@ -1430,6 +1424,126 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     />
                   </div>
                 </div>
+
+                {endingEffect && (
+                  <div className="flex flex-col gap-2.5 bg-amber-500/10 border border-amber-400/30 rounded-xl p-2.5">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold text-amber-200 flex items-center gap-1.5">
+                        <Sparkles size={12} /> 1. Chuyển động ảnh cuối
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { id: 'none', label: 'Không' },
+                          { id: 'pop', label: '💥 Bật nảy' },
+                          { id: 'pulse', label: '🔍 Phóng to thu nhỏ' },
+                          { id: 'wiggle', label: '🎈 Lắc lượn' },
+                          { id: 'heartbeat', label: '💓 Nhịp tim' },
+                          { id: 'float', label: '☁️ Bồng bềnh' },
+                          { id: 'jello', label: '🍮 Thạch nhún' }
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setEndingMotion(opt.id)}
+                            className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-all ${
+                              endingMotion === opt.id
+                                ? 'bg-amber-500/25 border-amber-400 text-amber-100'
+                                : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-slate-500'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      {endingMotion !== 'none' && (
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <label className="flex flex-col gap-0.5 text-[10px] text-slate-300">
+                            <span>Tốc độ: <b className="text-amber-300">{endingMotionSpeed}s</b></span>
+                            <input
+                              type="range"
+                              min="0.4"
+                              max="3.0"
+                              step="0.1"
+                              value={endingMotionSpeed}
+                              onChange={(e) => setEndingMotionSpeed(Number(e.target.value))}
+                              className="accent-amber-400 cursor-pointer"
+                            />
+                          </label>
+                          <label className="flex flex-col gap-0.5 text-[10px] text-slate-300">
+                            <span>Phạm vi: <b className="text-amber-300">{endingMotionIntensity}x</b></span>
+                            <input
+                              type="range"
+                              min="0.5"
+                              max="2.5"
+                              step="0.1"
+                              value={endingMotionIntensity}
+                              onChange={(e) => setEndingMotionIntensity(Number(e.target.value))}
+                              className="accent-amber-400 cursor-pointer"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold text-amber-200 flex items-center gap-1.5">
+                        <Sparkles size={12} /> 2. Hiệu ứng trang trí
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { id: 'none', label: 'Không' },
+                          { id: 'confetti', label: '🎉 Pháo giấy' },
+                          { id: 'shine', label: '✨ Vệt sáng quét' },
+                          { id: 'glow', label: '🌟 Hào quang vàng' },
+                          { id: 'rainbow', label: '🌈 Viền cầu vồng' },
+                          { id: 'ripple', label: '💫 Sóng lan tỏa' },
+                          { id: 'hearts', label: '💖 Tim bay lên' }
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setEndingOverlay(opt.id)}
+                            className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-all ${
+                              endingOverlay === opt.id
+                                ? 'bg-amber-500/25 border-amber-400 text-amber-100'
+                                : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-slate-500'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      {endingOverlay !== 'none' && (
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <label className="flex flex-col gap-0.5 text-[10px] text-slate-300">
+                            <span>Tốc độ: <b className="text-sky-300">{endingOverlaySpeed}s</b></span>
+                            <input
+                              type="range"
+                              min="0.5"
+                              max="3.5"
+                              step="0.1"
+                              value={endingOverlaySpeed}
+                              onChange={(e) => setEndingOverlaySpeed(Number(e.target.value))}
+                              className="accent-sky-400 cursor-pointer"
+                            />
+                          </label>
+                          <label className="flex flex-col gap-0.5 text-[10px] text-slate-300">
+                            <span>Phạm vi: <b className="text-sky-300">{endingOverlayScale}x</b></span>
+                            <input
+                              type="range"
+                              min="0.5"
+                              max="2.5"
+                              step="0.1"
+                              value={endingOverlayScale}
+                              onChange={(e) => setEndingOverlayScale(Number(e.target.value))}
+                              className="accent-sky-400 cursor-pointer"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1859,7 +1973,26 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                         className={`relative w-full flex flex-col ${
                           isFinalSparkle ? 'ring-2 ring-amber-400 shadow-lg shadow-amber-400/30 rounded-lg' : ''
                         }`}
-                        style={{ transformStyle: 'preserve-3d' }}
+                        style={{
+                          transformStyle: 'preserve-3d',
+                          '--m-amp': endingMotionIntensity,
+                          '--o-amp': endingOverlayScale,
+                          animation: isFinalSparkle
+                            ? endingMotion === 'pop'
+                              ? `storyCardPop ${endingMotionSpeed}s cubic-bezier(0.22, 1, 0.36, 1) infinite`
+                              : endingMotion === 'pulse'
+                                ? `storyCardPulse ${endingMotionSpeed}s ease-in-out infinite`
+                                : endingMotion === 'wiggle'
+                                  ? `storyCardWiggle ${endingMotionSpeed}s ease-in-out infinite`
+                                  : endingMotion === 'heartbeat'
+                                    ? `storyCardHeartbeat ${endingMotionSpeed}s ease-in-out infinite`
+                                    : endingMotion === 'float'
+                                      ? `storyCardFloat ${endingMotionSpeed}s ease-in-out infinite`
+                                      : endingMotion === 'jello'
+                                        ? `storyCardJello ${endingMotionSpeed}s ease-in-out infinite`
+                                        : undefined
+                            : undefined
+                        }}
                       >
                         {/* TOP HALF FLAP (ONLY on the active image!):
                             Rotates 0deg -> -180deg around its bottom edge (middle seam).
@@ -2113,12 +2246,163 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                           </div>
                         </div>
 
-                        {/* Sparkles on final merged image */}
+                        {/* Ending effects on final merged image */}
                         {isFinalSparkle && (
-                          <div className="pointer-events-none absolute inset-0 flex items-start justify-between p-2.5 animate-pulse">
-                            <span className="text-xl drop-shadow">✨</span>
-                            <span className="text-xl drop-shadow">💛</span>
-                          </div>
+                          <>
+                            <style>{`
+                              @keyframes storyConfettiDrop {
+                                0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 1; }
+                                100% { transform: translate(calc(var(--tx) * var(--o-amp, 1)), calc(var(--ty) * var(--o-amp, 1))) scale(1) rotate(var(--rot)); opacity: 0; }
+                              }
+                              @keyframes storyShineSweep {
+                                0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+                                20% { opacity: 0.75; }
+                                80% { opacity: 0.75; }
+                                100% { transform: translateX(240%) skewX(-22deg); opacity: 0; }
+                              }
+                              @keyframes storyPopBounce {
+                                0%, 100% { box-shadow: 0 0 8px 2px rgba(251, 191, 36, 0.25); }
+                                50% { box-shadow: 0 0 calc(26px * var(--o-amp, 1)) calc(8px * var(--o-amp, 1)) rgba(251, 191, 36, 0.65); }
+                              }
+                              @keyframes storyCardPop {
+                                0%, 100% { transform: scale(1); }
+                                30% { transform: scale(calc(1 + 0.06 * var(--m-amp, 1))); }
+                                60% { transform: scale(calc(1 - 0.02 * var(--m-amp, 1))); }
+                              }
+                              @keyframes storyCardPulse {
+                                0%, 100% { transform: scale(1); }
+                                50% { transform: scale(calc(1 + 0.06 * var(--m-amp, 1))); }
+                              }
+                              @keyframes storyCardWiggle {
+                                0%, 100% { transform: rotate(0deg) scale(1); }
+                                25% { transform: rotate(calc(-2.5deg * var(--m-amp, 1))) scale(calc(1 + 0.03 * var(--m-amp, 1))); }
+                                50% { transform: rotate(0deg) scale(calc(1 + 0.045 * var(--m-amp, 1))); }
+                                75% { transform: rotate(calc(2.5deg * var(--m-amp, 1))) scale(calc(1 + 0.03 * var(--m-amp, 1))); }
+                              }
+                              @keyframes storyCardHeartbeat {
+                                0%, 100% { transform: scale(1); }
+                                15% { transform: scale(calc(1 + 0.075 * var(--m-amp, 1))); }
+                                30% { transform: scale(1.01); }
+                                45% { transform: scale(calc(1 + 0.055 * var(--m-amp, 1))); }
+                                65% { transform: scale(1); }
+                              }
+                              @keyframes storyCardFloat {
+                                0%, 100% { transform: translateY(0px) scale(1); }
+                                50% { transform: translateY(calc(-7px * var(--m-amp, 1))) scale(calc(1 + 0.025 * var(--m-amp, 1))); }
+                              }
+                              @keyframes storyCardJello {
+                                0%, 100% { transform: scale3d(1, 1, 1); }
+                                25% { transform: scale3d(calc(1 + 0.055 * var(--m-amp, 1)), calc(1 - 0.045 * var(--m-amp, 1)), 1); }
+                                50% { transform: scale3d(calc(1 - 0.035 * var(--m-amp, 1)), calc(1 + 0.045 * var(--m-amp, 1)), 1); }
+                                75% { transform: scale3d(calc(1 + 0.025 * var(--m-amp, 1)), calc(1 - 0.02 * var(--m-amp, 1)), 1); }
+                              }
+                              @keyframes storyRainbowBorder {
+                                0% { box-shadow: 0 0 calc(18px * var(--o-amp, 1)) calc(4px * var(--o-amp, 1)) rgba(244, 63, 94, 0.75); border-color: #f43f5e; }
+                                33% { box-shadow: 0 0 calc(20px * var(--o-amp, 1)) calc(5px * var(--o-amp, 1)) rgba(56, 189, 248, 0.75); border-color: #38bdf8; }
+                                66% { box-shadow: 0 0 calc(20px * var(--o-amp, 1)) calc(5px * var(--o-amp, 1)) rgba(168, 85, 247, 0.75); border-color: #a855f7; }
+                                100% { box-shadow: 0 0 calc(18px * var(--o-amp, 1)) calc(4px * var(--o-amp, 1)) rgba(244, 63, 94, 0.75); border-color: #f43f5e; }
+                              }
+                              @keyframes storyRippleOut {
+                                0% { transform: scale(0.96); opacity: 0.85; }
+                                100% { transform: scale(calc(1 + 0.22 * var(--o-amp, 1))); opacity: 0; }
+                              }
+                              @keyframes storyHeartRise {
+                                0% { transform: translateY(0) scale(0.5); opacity: 0; }
+                                20% { opacity: 1; }
+                                100% { transform: translateY(calc(-58px * var(--o-amp, 1))) scale(1.15); opacity: 0; }
+                              }
+                            `}</style>
+
+                            {endingOverlay === 'confetti' && (
+                              <div className="pointer-events-none absolute inset-0 overflow-visible z-30">
+                                {[
+                                  { left: '12%', top: '12%', tx: '-42px', ty: '-52px', rot: '220deg', color: '#f43f5e', delay: '0s' },
+                                  { left: '28%', top: '8%', tx: '-18px', ty: '-64px', rot: '-190deg', color: '#facc15', delay: '0.05s' },
+                                  { left: '50%', top: '6%', tx: '8px', ty: '-68px', rot: '260deg', color: '#38bdf8', delay: '0.02s' },
+                                  { left: '74%', top: '10%', tx: '34px', ty: '-56px', rot: '-240deg', color: '#4ade80', delay: '0.06s' },
+                                  { left: '88%', top: '16%', tx: '48px', ty: '-40px', rot: '180deg', color: '#a855f7', delay: '0.04s' },
+                                  { left: '10%', top: '84%', tx: '-46px', ty: '44px', rot: '-210deg', color: '#fb923c', delay: '0.08s' },
+                                  { left: '35%', top: '88%', tx: '-14px', ty: '54px', rot: '195deg', color: '#38bdf8', delay: '0.03s' },
+                                  { left: '68%', top: '88%', tx: '22px', ty: '52px', rot: '-175deg', color: '#f43f5e', delay: '0.07s' },
+                                  { left: '88%', top: '82%', tx: '44px', ty: '42px', rot: '230deg', color: '#facc15', delay: '0.05s' }
+                                ].map((c, ci) => (
+                                  <span
+                                    key={ci}
+                                    className="absolute w-2.5 h-2.5 rounded-sm"
+                                    style={{
+                                      left: c.left,
+                                      top: c.top,
+                                      backgroundColor: c.color,
+                                      '--tx': c.tx,
+                                      '--ty': c.ty,
+                                      '--rot': c.rot,
+                                      animation: `storyConfettiDrop ${endingOverlaySpeed}s cubic-bezier(0.2, 0.8, 0.2, 1) ${c.delay} infinite`
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                            )}
+
+                            {endingOverlay === 'shine' && (
+                              <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg z-30">
+                                <div
+                                  className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/75 to-transparent"
+                                  style={{ animation: `storyShineSweep ${endingOverlaySpeed}s ease-in-out infinite` }}
+                                />
+                              </div>
+                            )}
+
+                            {endingOverlay === 'glow' && (
+                              <div
+                                className="pointer-events-none absolute inset-0 rounded-lg z-30"
+                                style={{ animation: `storyPopBounce ${endingOverlaySpeed}s ease-in-out infinite` }}
+                              />
+                            )}
+
+                            {endingOverlay === 'rainbow' && (
+                              <div
+                                className="pointer-events-none absolute inset-0 rounded-lg border-2 z-30"
+                                style={{ animation: `storyRainbowBorder ${endingOverlaySpeed}s linear infinite` }}
+                              />
+                            )}
+
+                            {endingOverlay === 'ripple' && (
+                              <div className="pointer-events-none absolute inset-0 overflow-visible z-30">
+                                <div
+                                  className="absolute inset-0 rounded-lg border-2 border-amber-300"
+                                  style={{ animation: `storyRippleOut ${endingOverlaySpeed}s ease-out infinite` }}
+                                />
+                                <div
+                                  className="absolute inset-0 rounded-lg border-2 border-sky-300"
+                                  style={{ animation: `storyRippleOut ${endingOverlaySpeed}s ease-out ${endingOverlaySpeed / 2}s infinite` }}
+                                />
+                              </div>
+                            )}
+
+                            {endingOverlay === 'hearts' && (
+                              <div className="pointer-events-none absolute inset-0 overflow-visible z-30">
+                                {[
+                                  { left: '14%', top: '75%', delay: '0s', emoji: '💖' },
+                                  { left: '34%', top: '82%', delay: '0.35s', emoji: '❤️' },
+                                  { left: '56%', top: '78%', delay: '0.7s', emoji: '💕' },
+                                  { left: '78%', top: '80%', delay: '0.2s', emoji: '💖' },
+                                  { left: '88%', top: '70%', delay: '0.55s', emoji: '✨' }
+                                ].map((h, hi) => (
+                                  <span
+                                    key={hi}
+                                    className="absolute text-lg drop-shadow"
+                                    style={{
+                                      left: h.left,
+                                      top: h.top,
+                                      animation: `storyHeartRise ${endingOverlaySpeed}s ease-out ${h.delay} infinite`
+                                    }}
+                                  >
+                                    {h.emoji}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
 
