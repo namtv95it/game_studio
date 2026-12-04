@@ -1270,7 +1270,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             {/* FRONT FACE: Top Half of current image + paper backing */}
                             <div
                               className={`relative w-full overflow-hidden ${
-                                showPaperBg ? 'px-2.5 pt-2.5 rounded-t-xl shadow-md' : 'rounded-t-lg'
+                                showPaperBg
+                                  ? `px-2.5 pt-1 rounded-t-xl ${showFoldCrease ? 'shadow-md' : ''}`
+                                  : 'rounded-t-lg'
                               }`}
                               style={{
                                 backfaceVisibility: 'hidden',
@@ -1312,7 +1314,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             {nextPanel && (
                               <div
                                 className={`absolute inset-0 overflow-hidden ${
-                                  showPaperBg ? 'px-2.5 pt-2.5 rounded-t-xl shadow-md' : 'rounded-t-lg'
+                                  showPaperBg
+                                    ? `px-2.5 pt-1 rounded-t-xl ${showFoldCrease ? 'shadow-md' : ''}`
+                                    : 'rounded-t-lg'
                                 }`}
                                 style={{
                                   backfaceVisibility: 'hidden',
@@ -1364,8 +1368,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                           style={{
                             paddingTop: showPaperBg && isWaitingBelow ? `${isNextIncoming ? (1 - nextP) * panelGapPx : panelGapPx}px` : '0px',
                             paddingBottom: showPaperBg ? (isLastPanel ? '10px' : '4px') : '0px',
-                            borderTopLeftRadius: !showPaperBg && isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
-                            borderTopRightRadius: !showPaperBg && isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
+                            borderTopLeftRadius:
+                              isCurrentFull && p > 0.5
+                                ? showPaperBg ? '12px' : '8px'
+                                : !showPaperBg && isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
+                            borderTopRightRadius:
+                              isCurrentFull && p > 0.5
+                                ? showPaperBg ? '12px' : '8px'
+                                : !showPaperBg && isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
                             borderBottomLeftRadius: showPaperBg ? (isLastPanel ? '12px' : '0px') : '8px',
                             borderBottomRightRadius: showPaperBg ? (isLastPanel ? '12px' : '0px') : '8px',
                             ...(showPaperBg
@@ -1374,7 +1384,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                   borderLeft: `1px solid ${theme.border}`,
                                   borderRight: `1px solid ${theme.border}`,
                                   borderBottom: isLastPanel ? `1px solid ${theme.border}` : 'none',
-                                  borderTop: 'none',
+                                  borderTop: isCurrentFull && p > 0.5 ? `1px solid ${theme.border}` : 'none',
                                   backgroundImage:
                                     'repeating-linear-gradient(0deg, transparent, transparent 22px, rgba(0,0,0,0.025) 22px, rgba(0,0,0,0.025) 23px)'
                                 }
@@ -1382,7 +1392,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                           }}
                         >
                           {/* Subtle horizontal fold crease line between panels on the continuous paper strip */}
-                          {showPaperBg && isWaitingBelow && (
+                          {showPaperBg && isWaitingBelow && showFoldCrease && (
                             <div
                               className="w-full h-[1px] mb-1.5"
                               style={{
@@ -1395,8 +1405,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             className="relative w-full overflow-hidden"
                             style={{
                               aspectRatio: halfAspect,
-                              borderTopLeftRadius: isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
-                              borderTopRightRadius: isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
+                              borderTopLeftRadius:
+                                isCurrentFull && p > 0.5
+                                  ? '8px'
+                                  : isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
+                              borderTopRightRadius:
+                                isCurrentFull && p > 0.5
+                                  ? '8px'
+                                  : isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
                               borderBottomLeftRadius: '8px',
                               borderBottomRightRadius: '8px'
                             }}
@@ -1424,7 +1440,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             )}
 
                             {/* Subtle shadow at top of waiting half to look like folded paper */}
-                            {isWaitingBelow && (
+                            {isWaitingBelow && showFoldCrease && (
                               <div
                                 className="pointer-events-none absolute inset-x-0 top-0 h-3"
                                 style={{
