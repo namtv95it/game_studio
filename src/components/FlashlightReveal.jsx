@@ -381,7 +381,7 @@ const DEFAULT_SETTINGS = {
 };
 
 export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mode: propSetIs916Mode }) {
-    const getSavedSettings = () => {
+  const getSavedSettings = () => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (!saved) return {};
@@ -557,7 +557,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     setActiveSection(key);
   };
 
-    const handleResetSettings = () => {
+  const handleResetSettings = () => {
     clearFlashlightImage();
     setImageSrc(heroImg);
     setQuestionMarks([]);
@@ -630,7 +630,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     };
   }, [is916Mode]);
 
-// Tự động lưu cài đặt vào localStorage khi thay đổi (an toàn, không lưu blob url và chống tràn quota)
+  // Tự động lưu cài đặt vào localStorage khi thay đổi (an toàn, không lưu blob url và chống tràn quota)
   useEffect(() => {
     const safeImageSrc = (imageSrc && !imageSrc.startsWith('blob:')) ? imageSrc : null;
     const settingsPayload = {
@@ -798,7 +798,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   };
 
   const handleBeamFrameClear = async () => {
-    try { await removeLocalImage('flashlight_beam_frame'); } catch {}
+    try { await removeLocalImage('flashlight_beam_frame'); } catch { }
     // Quay lại Kính Lúp 1 mặc định
     const defaultPreset = KINH_LUP_FRAMES[0];
     if (defaultPreset) {
@@ -999,7 +999,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     triggerPresetFeedback(`✓ Đã xóa mục: ${presetName}`);
   };
 
-    // Load cover overlay image từ IndexedDB khi mount
+  // Load cover overlay image từ IndexedDB khi mount
   useEffect(() => {
     loadLocalImage('flashlight_cover_overlay').then(url => {
       if (url) {
@@ -1010,7 +1010,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     });
   }, []);
 
-    // Lắng nghe phím mũi tên bàn phím để dịch chuyển vị trí ảnh phủ (Cover Overlay)
+  // Lắng nghe phím mũi tên bàn phím để dịch chuyển vị trí ảnh phủ (Cover Overlay)
   useEffect(() => {
     const handleArrowKey = (e) => {
       const isCoverImageMode = (gameMode === 'cover' && coverBlendMode === 'image') || (gameMode === 'reveal' && shadowStyle === 'image');
@@ -1037,7 +1037,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     return () => window.removeEventListener('keydown', handleArrowKey);
   }, [gameMode, coverBlendMode, shadowStyle, coverOverlayImg]);
 
-    // Bắt phím ESC để thoát chế độ Ẩn Giao Diện (Quay về giữ nguyên Sidebar)
+  // Bắt phím ESC để thoát chế độ Ẩn Giao Diện (Quay về giữ nguyên Sidebar)
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' || e.code === 'Escape') {
@@ -1831,7 +1831,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           const effRy = isCustomDim ? (beamHeight || 160) / 2 : radius;
           renderBeamOverlayFrame(beamShape || 'circle', effRx, effRy);
         }
-      }    }
+      }
+    }
   };
 
   useLayoutEffect(() => {
@@ -1892,7 +1893,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   };
 
   const handleCoverOverlayClear = async () => {
-    try { await removeLocalImage('flashlight_cover_overlay'); } catch {}
+    try { await removeLocalImage('flashlight_cover_overlay'); } catch { }
     setCoverOverlayImg(null);
     setCoverOverlayScale(100);
     setCoverOverlayScaleX(100);
@@ -1919,11 +1920,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                 <span className="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
                 CHẾ ĐỘ TRÒ CHƠI:
               </span>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                gameMode === 'cover' 
-                  ? 'bg-purple-500/20 text-purple-300 border border-purple-400/50' 
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${gameMode === 'cover'
+                  ? 'bg-purple-500/20 text-purple-300 border border-purple-400/50'
                   : 'bg-sky-500/20 text-sky-300 border border-sky-400/50'
-              }`}>
+                }`}>
                 {gameMode === 'cover' ? 'Phủ Màu' : 'Soi Đèn'}
               </span>
             </div>
@@ -1937,11 +1937,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                     setActiveSection('flashlight');
                   }
                 }}
-                className={`py-2.5 px-2 rounded-xl border-2 text-xs font-bold flex flex-col items-center justify-center gap-1 text-center transition-all cursor-pointer shadow-sm ${
-                  gameMode === 'reveal'
+                className={`py-2.5 px-2 rounded-xl border-2 text-xs font-bold flex flex-col items-center justify-center gap-1 text-center transition-all cursor-pointer shadow-sm ${gameMode === 'reveal'
                     ? 'bg-gradient-to-b from-sky-500/30 to-sky-600/20 border-sky-400 text-sky-200 ring-2 ring-sky-400/40 shadow-sky-500/20'
                     : 'bg-slate-800/90 border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-500 hover:bg-slate-750'
-                }`}
+                  }`}
               >
                 <span className="text-lg">🔦</span>
                 <span className="leading-tight font-extrabold text-[12px]">Soi Đèn Sáng</span>
@@ -1956,11 +1955,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                     setActiveSection('coverSettings');
                   }
                 }}
-                className={`py-2.5 px-2 rounded-xl border-2 text-xs font-bold flex flex-col items-center justify-center gap-1 text-center transition-all cursor-pointer shadow-sm ${
-                  gameMode === 'cover'
+                className={`py-2.5 px-2 rounded-xl border-2 text-xs font-bold flex flex-col items-center justify-center gap-1 text-center transition-all cursor-pointer shadow-sm ${gameMode === 'cover'
                     ? 'bg-gradient-to-b from-purple-500/30 to-purple-600/20 border-purple-400 text-purple-200 ring-2 ring-purple-400/40 shadow-purple-500/20'
                     : 'bg-slate-800/90 border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-500 hover:bg-slate-750'
-                }`}
+                  }`}
               >
                 <span className="text-lg">🎨</span>
                 <span className="leading-tight font-extrabold text-[12px]">Phủ Màu Che Ảnh</span>
@@ -1976,11 +1974,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                 <button
                   type="button"
                   onClick={() => setActiveSection('flashlight')}
-                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                    activeSection === 'flashlight' || (!activeSection && gameMode === 'reveal')
+                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${activeSection === 'flashlight' || (!activeSection && gameMode === 'reveal')
                       ? 'bg-sky-500/25 border border-sky-400 text-sky-200 shadow-sm ring-1 ring-sky-400/50'
                       : 'text-slate-400 hover:text-white hover:bg-slate-850'
-                  }`}
+                    }`}
                   title="Cài đặt vệt sáng đèn pin, quầng sáng và khung kính lúp/khung ngang"
                 >
                   <span className="text-base">🔦</span>
@@ -1990,11 +1987,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                 <button
                   type="button"
                   onClick={() => setActiveSection('character')}
-                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                    activeSection === 'character'
+                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${activeSection === 'character'
                       ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200 shadow-sm ring-1 ring-emerald-400/50'
                       : 'text-slate-400 hover:text-white hover:bg-slate-850'
-                  }`}
+                    }`}
                   title="Tải ảnh nhân vật PNG, căn vừa khít 100% và so khớp"
                 >
                   <span className="text-base">👤</span>
@@ -2004,11 +2000,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                 <button
                   type="button"
                   onClick={() => setActiveSection('shadowStyle')}
-                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                    activeSection === 'shadowStyle'
+                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${activeSection === 'shadowStyle'
                       ? 'bg-purple-500/25 border border-purple-400 text-purple-200 shadow-sm ring-1 ring-purple-400/50'
                       : 'text-slate-400 hover:text-white hover:bg-slate-850'
-                  }`}
+                    }`}
                   title="Cài đặt bóng đen, màu sắc, họa tiết hoặc dùng ảnh phủ"
                 >
                   <span className="text-base">🎭</span>
@@ -2018,11 +2013,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                 <button
                   type="button"
                   onClick={() => setActiveSection('extras')}
-                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                    activeSection === 'extras' || activeSection === 'pointer' || activeSection === 'questionMarks'
+                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${activeSection === 'extras' || activeSection === 'pointer' || activeSection === 'questionMarks'
                       ? 'bg-amber-500/25 border border-amber-400 text-amber-200 shadow-sm ring-1 ring-amber-400/50'
                       : 'text-slate-400 hover:text-white hover:bg-slate-850'
-                  }`}
+                    }`}
                   title="Con trỏ bàn tay / emoji và dấu hỏi chấm (?)"
                 >
                   <span className="text-base">✨</span>
@@ -2034,11 +2028,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                 <button
                   type="button"
                   onClick={() => setActiveSection('coverSettings')}
-                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                    activeSection === 'coverSettings' || (!activeSection && gameMode === 'cover')
+                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${activeSection === 'coverSettings' || (!activeSection && gameMode === 'cover')
                       ? 'bg-purple-500/25 border border-purple-400 text-purple-200 shadow-sm ring-1 ring-purple-400/50'
                       : 'text-slate-400 hover:text-white hover:bg-slate-850'
-                  }`}
+                    }`}
                   title="Cài đặt hình khối, màu sắc và hiệu ứng lớp phủ che ảnh"
                 >
                   <span className="text-base">🎨</span>
@@ -2048,11 +2041,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                 <button
                   type="button"
                   onClick={() => setActiveSection('character')}
-                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                    activeSection === 'character'
+                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${activeSection === 'character'
                       ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200 shadow-sm ring-1 ring-emerald-400/50'
                       : 'text-slate-400 hover:text-white hover:bg-slate-850'
-                  }`}
+                    }`}
                   title="Tải ảnh nhân vật PNG, căn vừa khít 100% và so khớp"
                 >
                   <span className="text-base">👤</span>
@@ -2062,11 +2054,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                 <button
                   type="button"
                   onClick={() => setActiveSection('extras')}
-                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                    activeSection === 'extras' || activeSection === 'pointer' || activeSection === 'questionMarks'
+                  className={`py-2 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${activeSection === 'extras' || activeSection === 'pointer' || activeSection === 'questionMarks'
                       ? 'bg-amber-500/25 border border-amber-400 text-amber-200 shadow-sm ring-1 ring-amber-400/50'
                       : 'text-slate-400 hover:text-white hover:bg-slate-850'
-                  }`}
+                    }`}
                   title="Con trỏ bàn tay / emoji và dấu hỏi chấm (?)"
                 >
                   <span className="text-base">✨</span>
@@ -2088,234 +2079,232 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   {scale}% • X:{offsetX} • Y:{offsetY}
                 </span>
               </div>
-                {/* Upload 1 PNG Image with Drag & Drop */}
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs text-slate-300 font-bold flex items-center gap-1.5">
-                      <span>👤</span> Tải Ảnh Nhân Vật (PNG):
-                    </label>
-                    <span className="text-[10px] text-emerald-400 font-medium">Hỗ trợ kéo thả</span>
-                  </div>
-                  <label
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setIsDraggingChar(true);
-                    }}
-                    onDragEnter={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setIsDraggingChar(true);
-                    }}
-                    onDragLeave={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setIsDraggingChar(false);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setIsDraggingChar(false);
-                      const file = e.dataTransfer?.files?.[0];
-                      if (file && file.type.startsWith('image/')) {
-                        processCharacterFile(file);
-                      }
-                    }}
-                    className={`group relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl cursor-pointer border-2 border-dashed transition-all duration-200 select-none ${
-                      isDraggingChar
-                        ? 'border-emerald-400 bg-emerald-500/25 ring-4 ring-emerald-400/40 scale-[1.02] shadow-lg shadow-emerald-500/30'
-                        : 'border-slate-600 hover:border-emerald-400/70 bg-slate-800/90 hover:bg-slate-750 text-slate-200 shadow-sm'
-                    }`}
-                  >
-                    <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
-                    
-                    {isDraggingChar ? (
-                      <div className="flex flex-col items-center gap-1 py-1 text-emerald-300 animate-pulse">
-                        <Upload size={22} className="text-emerald-400 animate-bounce" />
-                        <span className="text-xs font-bold">✨ Thả ảnh vào đây để nạp Nhân Vật!</span>
-                        <span className="text-[10px] text-emerald-400/80">Tự động căn vừa khít 100% chuẩn</span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2.5 w-full">
-                        {imageSrc ? (
-                          <div className="w-10 h-10 rounded-lg bg-slate-950/80 border border-slate-700 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
-                            <img src={imageSrc} alt="Character" className="w-full h-full object-contain" />
-                          </div>
-                        ) : (
-                          <div className="w-10 h-10 rounded-lg bg-slate-700/60 border border-slate-600 flex items-center justify-center shrink-0">
-                            <Upload size={18} className="text-emerald-400" />
-                          </div>
-                        )}
-                        <div className="flex flex-col flex-1 min-w-0">
-                          <span className="text-xs font-bold text-white group-hover:text-emerald-300 transition-colors flex items-center gap-1.5 truncate">
-                            <Upload size={13} className="text-emerald-400 shrink-0" />
-                            {imageSrc ? 'Đổi Ảnh Nhân Vật Mới' : 'Tải Ảnh Nhân Vật (.PNG)'}
-                          </span>
-                          <span className="text-[10px] text-slate-400 group-hover:text-slate-300 truncate">
-                            Kéo thả ảnh vào đây hoặc bấm để chọn
-                          </span>
-                        </div>
-                      </div>
-                    )}
+              {/* Upload 1 PNG Image with Drag & Drop */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-slate-300 font-bold flex items-center gap-1.5">
+                    <span>👤</span> Tải Ảnh Nhân Vật (PNG):
                   </label>
+                  <span className="text-[10px] text-emerald-400 font-medium">Hỗ trợ kéo thả</span>
                 </div>
-
-                {/* Nút Khôi Phục Vị Trí Vừa Vặn 100% */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScale(100);
-                    setOffsetX(0);
-                    setOffsetY(0);
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsDraggingChar(true);
                   }}
-                  className="w-full py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-lg text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
-                  title="Tự động thu phóng vừa khít 100% toàn bộ nhân vật (đầu, chân, đuôi) không bị cắt"
-                >
-                  🎯 Căn Vừa Khít Toàn Bộ (100% Chuẩn)
-                </button>
-
-                {/* NÚT BẬT / TẮT HIỆN ẢNH GỐC ĐỂ CĂN CHỈNH */}
-                <div className="flex flex-col gap-1.5 p-2.5 bg-slate-950/70 rounded-xl border border-amber-500/30 shadow-sm">
-                  <button
-                    type="button"
-                    onClick={() => setShowOriginalImage(!showOriginalImage)}
-                    className={`w-full py-2 px-3 rounded-lg border flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer shadow-sm ${
-                      showOriginalImage
-                        ? 'bg-amber-500/25 text-amber-300 border-amber-400 ring-2 ring-amber-400/40 shadow-amber-500/20'
-                        : 'bg-slate-800 text-slate-300 border-slate-600 hover:text-white hover:bg-slate-700'
+                  onDragEnter={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsDraggingChar(true);
+                  }}
+                  onDragLeave={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsDraggingChar(false);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsDraggingChar(false);
+                    const file = e.dataTransfer?.files?.[0];
+                    if (file && file.type.startsWith('image/')) {
+                      processCharacterFile(file);
+                    }
+                  }}
+                  className={`group relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl cursor-pointer border-2 border-dashed transition-all duration-200 select-none ${isDraggingChar
+                      ? 'border-emerald-400 bg-emerald-500/25 ring-4 ring-emerald-400/40 scale-[1.02] shadow-lg shadow-emerald-500/30'
+                      : 'border-slate-600 hover:border-emerald-400/70 bg-slate-800/90 hover:bg-slate-750 text-slate-200 shadow-sm'
                     }`}
-                  >
-                    {showOriginalImage ? <EyeOff size={15} /> : <Eye size={15} />}
-                    <span>{showOriginalImage ? '👁️ Đang Hiện Ảnh Gốc (Bấm để Ẩn)' : '👁️ Hiện Ảnh Gốc Mọi Lúc (Để So Khớp)'}</span>
-                  </button>
+                >
+                  <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
 
-                  {showOriginalImage && (
-                    <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
-                      <div className="flex items-center justify-between text-[11px] text-slate-300">
-                        <span>Độ Rõ Ảnh Gốc Khi So Khớp:</span>
-                        <NumberInput
-                          value={originalImagePreviewOpacity}
-                          onChange={setOriginalImagePreviewOpacity}
-                          min={20}
-                          max={100}
-                          step={5}
-                          suffix="%"
-                          className="w-14"
-                        />
+                  {isDraggingChar ? (
+                    <div className="flex flex-col items-center gap-1 py-1 text-emerald-300 animate-pulse">
+                      <Upload size={22} className="text-emerald-400 animate-bounce" />
+                      <span className="text-xs font-bold">✨ Thả ảnh vào đây để nạp Nhân Vật!</span>
+                      <span className="text-[10px] text-emerald-400/80">Tự động căn vừa khít 100% chuẩn</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2.5 w-full">
+                      {imageSrc ? (
+                        <div className="w-10 h-10 rounded-lg bg-slate-950/80 border border-slate-700 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+                          <img src={imageSrc} alt="Character" className="w-full h-full object-contain" />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-slate-700/60 border border-slate-600 flex items-center justify-center shrink-0">
+                          <Upload size={18} className="text-emerald-400" />
+                        </div>
+                      )}
+                      <div className="flex flex-col flex-1 min-w-0">
+                        <span className="text-xs font-bold text-white group-hover:text-emerald-300 transition-colors flex items-center gap-1.5 truncate">
+                          <Upload size={13} className="text-emerald-400 shrink-0" />
+                          {imageSrc ? 'Đổi Ảnh Nhân Vật Mới' : 'Tải Ảnh Nhân Vật (.PNG)'}
+                        </span>
+                        <span className="text-[10px] text-slate-400 group-hover:text-slate-300 truncate">
+                          Kéo thả ảnh vào đây hoặc bấm để chọn
+                        </span>
                       </div>
-                      <input
-                        type="range"
-                        min="20"
-                        max="100"
-                        value={originalImagePreviewOpacity}
-                        onChange={(e) => setOriginalImagePreviewOpacity(Number(e.target.value))}
-                        className="accent-amber-400 cursor-pointer h-1.5"
-                      />
-                      <div className="flex justify-between text-[9px] text-slate-400">
-                        <span>20% (Mờ)</span><span>65% (Chuẩn)</span><span>100% (Rõ nét)</span>
-                      </div>
-                      <span className="text-[9px] text-amber-400/90 text-center font-medium bg-amber-500/10 p-1 rounded border border-amber-500/20">
-                        💡 Ảnh gốc đang hiện xuyên suốt để bạn dễ so khớp viền với lớp phủ. Tắt nút này khi chơi.
-                      </span>
                     </div>
                   )}
-                </div>
+                </label>
+              </div>
 
-                {/* Scale (Phóng to / Thu nhỏ không giới hạn) */}
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs text-slate-400 font-medium">Phóng To / Thu Nhỏ (Tự Do):</label>
-                    <div className="flex items-center gap-1">
+              {/* Nút Khôi Phục Vị Trí Vừa Vặn 100% */}
+              <button
+                type="button"
+                onClick={() => {
+                  setScale(100);
+                  setOffsetX(0);
+                  setOffsetY(0);
+                }}
+                className="w-full py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-lg text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                title="Tự động thu phóng vừa khít 100% toàn bộ nhân vật (đầu, chân, đuôi) không bị cắt"
+              >
+                🎯 Căn Vừa Khít Toàn Bộ (100% Chuẩn)
+              </button>
+
+              {/* NÚT BẬT / TẮT HIỆN ẢNH GỐC ĐỂ CĂN CHỈNH */}
+              <div className="flex flex-col gap-1.5 p-2.5 bg-slate-950/70 rounded-xl border border-amber-500/30 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setShowOriginalImage(!showOriginalImage)}
+                  className={`w-full py-2 px-3 rounded-lg border flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer shadow-sm ${showOriginalImage
+                      ? 'bg-amber-500/25 text-amber-300 border-amber-400 ring-2 ring-amber-400/40 shadow-amber-500/20'
+                      : 'bg-slate-800 text-slate-300 border-slate-600 hover:text-white hover:bg-slate-700'
+                    }`}
+                >
+                  {showOriginalImage ? <EyeOff size={15} /> : <Eye size={15} />}
+                  <span>{showOriginalImage ? '👁️ Đang Hiện Ảnh Gốc (Bấm để Ẩn)' : '👁️ Hiện Ảnh Gốc Mọi Lúc (Để So Khớp)'}</span>
+                </button>
+
+                {showOriginalImage && (
+                  <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
+                    <div className="flex items-center justify-between text-[11px] text-slate-300">
+                      <span>Độ Rõ Ảnh Gốc Khi So Khớp:</span>
                       <NumberInput
-                        min={10}
-                        max={500}
-                        value={scale}
-                        onChange={(val) => setScale(val)}
-                        className="w-14 px-1.5 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400 font-mono"
+                        value={originalImagePreviewOpacity}
+                        onChange={setOriginalImagePreviewOpacity}
+                        min={20}
+                        max={100}
+                        step={5}
+                        suffix="%"
+                        className="w-14"
                       />
-                      <span className="text-xs text-slate-400">%</span>
                     </div>
+                    <input
+                      type="range"
+                      min="20"
+                      max="100"
+                      value={originalImagePreviewOpacity}
+                      onChange={(e) => setOriginalImagePreviewOpacity(Number(e.target.value))}
+                      className="accent-amber-400 cursor-pointer h-1.5"
+                    />
+                    <div className="flex justify-between text-[9px] text-slate-400">
+                      <span>20% (Mờ)</span><span>65% (Chuẩn)</span><span>100% (Rõ nét)</span>
+                    </div>
+                    <span className="text-[9px] text-amber-400/90 text-center font-medium bg-amber-500/10 p-1 rounded border border-amber-500/20">
+                      💡 Ảnh gốc đang hiện xuyên suốt để bạn dễ so khớp viền với lớp phủ. Tắt nút này khi chơi.
+                    </span>
                   </div>
-                  <input
-                    type="range"
-                    min="30"
-                    max="250"
-                    value={scale}
-                    onChange={(e) => setScale(Number(e.target.value))}
-                    className="accent-sky-400 cursor-pointer h-1.5"
-                  />
-                  <div className="flex justify-between text-[10px] text-slate-400">
-                    <span>30% (Thu nhỏ)</span>
-                    <span className="text-emerald-400 font-semibold">100% (Vừa vặn)</span>
-                    <span>250% (Phóng cực đại)</span>
+                )}
+              </div>
+
+              {/* Scale (Phóng to / Thu nhỏ không giới hạn) */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-slate-400 font-medium">Phóng To / Thu Nhỏ (Tự Do):</label>
+                  <div className="flex items-center gap-1">
+                    <NumberInput
+                      min={10}
+                      max={500}
+                      value={scale}
+                      onChange={(val) => setScale(val)}
+                      className="w-14 px-1.5 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400 font-mono"
+                    />
+                    <span className="text-xs text-slate-400">%</span>
                   </div>
                 </div>
-
-                {/* Offset Y: Dịch chuyển Đầu ◄► Chân */}
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs text-slate-400 font-medium">
-                      Dịch Chuyển [Đầu ◄► Chân]:
-                    </label>
-                    <div className="flex items-center gap-1">
-                      <NumberInput
-                        min={-500}
-                        max={500}
-                        value={offsetY}
-                        onChange={(val) => setOffsetY(val)}
-                        className="w-14 px-1.5 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400 font-mono"
-                      />
-                      <span className="text-xs text-slate-400">px</span>
-                    </div>
-                  </div>
-                  <input
-                    type="range"
-                    min="-400"
-                    max="400"
-                    value={offsetY}
-                    onChange={(e) => setOffsetY(Number(e.target.value))}
-                    className="accent-sky-400 cursor-pointer h-1.5"
-                  />
-                  <div className="flex justify-between text-[10px] text-slate-400">
-                    <span>◄ Về phía Đầu</span>
-                    <span>0 (Giữa)</span>
-                    <span>Về phía Chân ►</span>
-                  </div>
-                </div>
-
-                {/* Offset X: Dịch chuyển Lên ▲▼ Xuống */}
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs text-slate-400 font-medium">
-                      Dịch Chuyển [Lên ▲▼ Xuống]:
-                    </label>
-                    <div className="flex items-center gap-1">
-                      <NumberInput
-                        min={-400}
-                        max={400}
-                        value={offsetX}
-                        onChange={(val) => setOffsetX(val)}
-                        className="w-14 px-1.5 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400 font-mono"
-                      />
-                      <span className="text-xs text-slate-400">px</span>
-                    </div>
-                  </div>
-                  <input
-                    type="range"
-                    min="-300"
-                    max="300"
-                    value={offsetX}
-                    onChange={(e) => setOffsetX(Number(e.target.value))}
-                    className="accent-sky-400 cursor-pointer h-1.5"
-                  />
-                  <div className="flex justify-between text-[10px] text-slate-400">
-                    <span>▲ Dịch Lên</span>
-                    <span>0 (Giữa)</span>
-                    <span>Dịch Xuống ▼</span>
-                  </div>
+                <input
+                  type="range"
+                  min="30"
+                  max="250"
+                  value={scale}
+                  onChange={(e) => setScale(Number(e.target.value))}
+                  className="accent-sky-400 cursor-pointer h-1.5"
+                />
+                <div className="flex justify-between text-[10px] text-slate-400">
+                  <span>30% (Thu nhỏ)</span>
+                  <span className="text-emerald-400 font-semibold">100% (Vừa vặn)</span>
+                  <span>250% (Phóng cực đại)</span>
                 </div>
               </div>
-            )}
+
+              {/* Offset Y: Dịch chuyển Đầu ◄► Chân */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-slate-400 font-medium">
+                    Dịch Chuyển [Đầu ◄► Chân]:
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <NumberInput
+                      min={-500}
+                      max={500}
+                      value={offsetY}
+                      onChange={(val) => setOffsetY(val)}
+                      className="w-14 px-1.5 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400 font-mono"
+                    />
+                    <span className="text-xs text-slate-400">px</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min="-400"
+                  max="400"
+                  value={offsetY}
+                  onChange={(e) => setOffsetY(Number(e.target.value))}
+                  className="accent-sky-400 cursor-pointer h-1.5"
+                />
+                <div className="flex justify-between text-[10px] text-slate-400">
+                  <span>◄ Về phía Đầu</span>
+                  <span>0 (Giữa)</span>
+                  <span>Về phía Chân ►</span>
+                </div>
+              </div>
+
+              {/* Offset X: Dịch chuyển Lên ▲▼ Xuống */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-slate-400 font-medium">
+                    Dịch Chuyển [Lên ▲▼ Xuống]:
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <NumberInput
+                      min={-400}
+                      max={400}
+                      value={offsetX}
+                      onChange={(val) => setOffsetX(val)}
+                      className="w-14 px-1.5 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400 font-mono"
+                    />
+                    <span className="text-xs text-slate-400">px</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min="-300"
+                  max="300"
+                  value={offsetX}
+                  onChange={(e) => setOffsetX(Number(e.target.value))}
+                  className="accent-sky-400 cursor-pointer h-1.5"
+                />
+                <div className="flex justify-between text-[10px] text-slate-400">
+                  <span>▲ Dịch Lên</span>
+                  <span>0 (Giữa)</span>
+                  <span>Dịch Xuống ▼</span>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* TAB: VỆT SÁNG & KHUNG ĐÈN (REVEAL MODE) */}
           {gameMode === 'reveal' && (activeSection === 'flashlight' || (!activeSection && gameMode === 'reveal')) && (
@@ -2329,1004 +2318,1404 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   {(beamShape === 'custom' || useBeamDimensions) ? `${beamWidth}×${beamHeight}px` : `${radius}px`} • {spotlightType === 'circle' ? (SPOTLIGHT_SHAPES.find(s => s.id === beamShape)?.name || 'Tròn') : 'Nón'}
                 </span>
               </div>
-                  {/* === KHỐI QUẢN LÝ MẪU CẤU HÌNH VỆT SÁNG & ĐÈN PIN (PRESETS) === */}
-                  <div className="flex flex-col gap-2.5 p-3 rounded-2xl bg-slate-950/40 border border-slate-800/80 shadow-xs backdrop-blur-xs">
-                    {/* Header: Tiêu đề gọn gàng & Nút lưu mẫu sang trọng */}
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-800/80">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0">
-                          <Bookmark size={13} />
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-slate-100 tracking-wide">Mẫu Vệt Sáng</span>
-                          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-slate-800 text-sky-300 border border-slate-700/80 font-semibold">
-                            {beamPresets.length}
-                          </span>
-                        </div>
-                      </div>
+              {/* === KHỐI QUẢN LÝ MẪU CẤU HÌNH VỆT SÁNG & ĐÈN PIN (PRESETS) === */}
+              <div className="flex flex-col gap-2.5 p-3 rounded-2xl bg-slate-950/40 border border-slate-800/80 shadow-xs backdrop-blur-xs">
+                {/* Header: Tiêu đề gọn gàng & Nút lưu mẫu sang trọng */}
+                <div className="flex items-center justify-between pb-2 border-b border-slate-800/80">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0">
+                      <Bookmark size={13} />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-slate-100 tracking-wide">Mẫu Vệt Sáng</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-slate-800 text-sky-300 border border-slate-700/80 font-semibold">
+                        {beamPresets.length}
+                      </span>
+                    </div>
+                  </div>
 
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddingPreset(!isAddingPreset);
+                      setNewPresetName('');
+                    }}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shadow-xs ${isAddingPreset
+                        ? 'bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700'
+                        : 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-sky-500/20'
+                      }`}
+                    title="Lưu các thông số vệt sáng & đèn pin hiện tại thành mẫu mới"
+                  >
+                    {isAddingPreset ? <X size={12} /> : <Plus size={12} strokeWidth={2.5} />}
+                    <span>{isAddingPreset ? 'Đóng' : 'Lưu Mẫu'}</span>
+                  </button>
+                </div>
+
+                {/* Banner thông báo kết quả (Feedback toast) */}
+                {presetFeedbackMsg && (
+                  <div className="px-2.5 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-xs flex items-center justify-between shadow-xs">
+                    <span className="font-medium text-[11px] truncate">{presetFeedbackMsg}</span>
+                    <button type="button" onClick={() => setPresetFeedbackMsg('')} className="text-emerald-400 hover:text-white cursor-pointer ml-1 shrink-0">
+                      <X size={12} />
+                    </button>
+                  </div>
+                )}
+
+                {/* Form thêm mới mục lưu */}
+                {isAddingPreset && (
+                  <form onSubmit={handleAddBeamPreset} className="p-2.5 rounded-xl bg-slate-900 border border-sky-500/40 flex flex-col gap-2 shadow-inner">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-medium text-slate-200">Đặt tên mẫu mới:</span>
+                      <span className="text-[10px] text-slate-400 italic">(Lưu cài đặt hiện tại)</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        autoFocus
+                        placeholder="VD: Kính lúp đỏ to, Khung banner..."
+                        value={newPresetName}
+                        onChange={(e) => setNewPresetName(e.target.value)}
+                        className="flex-1 px-2.5 py-1.5 bg-slate-800/90 border border-slate-700 focus:border-sky-400 rounded-lg text-xs text-white placeholder-slate-500 outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1 shadow-sm shrink-0"
+                      >
+                        <Save size={12} />
+                        <span>Lưu</span>
+                      </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setIsAddingPreset(!isAddingPreset);
-                          setNewPresetName('');
-                        }}
-                        className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shadow-xs ${
-                          isAddingPreset
-                            ? 'bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700'
-                            : 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-sky-500/20'
-                        }`}
-                        title="Lưu các thông số vệt sáng & đèn pin hiện tại thành mẫu mới"
+                        onClick={() => setIsAddingPreset(false)}
+                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
                       >
-                        {isAddingPreset ? <X size={12} /> : <Plus size={12} strokeWidth={2.5} />}
-                        <span>{isAddingPreset ? 'Đóng' : 'Lưu Mẫu'}</span>
+                        <X size={13} />
                       </button>
                     </div>
+                  </form>
+                )}
 
-                    {/* Banner thông báo kết quả (Feedback toast) */}
-                    {presetFeedbackMsg && (
-                      <div className="px-2.5 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-xs flex items-center justify-between shadow-xs">
-                        <span className="font-medium text-[11px] truncate">{presetFeedbackMsg}</span>
-                        <button type="button" onClick={() => setPresetFeedbackMsg('')} className="text-emerald-400 hover:text-white cursor-pointer ml-1 shrink-0">
-                          <X size={12} />
-                        </button>
-                      </div>
-                    )}
+                {/* Danh sách các mục cài đặt đã lưu (Interactive Studio Tiles) */}
+                <div
+                  className="flex flex-col gap-1.5 max-h-64 overflow-y-auto pr-1"
+                  style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(100, 116, 139, 0.4) transparent' }}
+                >
+                  {beamPresets.map((preset) => {
+                    const isSelected = selectedPresetId === preset.id;
+                    const isEditing = editingPresetId === preset.id;
+                    const cfg = preset.config || {};
+                    const isCone = cfg.spotlightType === 'cone';
+                    const isCustomDim = cfg.beamShape === 'custom' || cfg.useBeamDimensions;
 
-                    {/* Form thêm mới mục lưu */}
-                    {isAddingPreset && (
-                      <form onSubmit={handleAddBeamPreset} className="p-2.5 rounded-xl bg-slate-900 border border-sky-500/40 flex flex-col gap-2 shadow-inner">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-medium text-slate-200">Đặt tên mẫu mới:</span>
-                          <span className="text-[10px] text-slate-400 italic">(Lưu cài đặt hiện tại)</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            autoFocus
-                            placeholder="VD: Kính lúp đỏ to, Khung banner..."
-                            value={newPresetName}
-                            onChange={(e) => setNewPresetName(e.target.value)}
-                            className="flex-1 px-2.5 py-1.5 bg-slate-800/90 border border-slate-700 focus:border-sky-400 rounded-lg text-xs text-white placeholder-slate-500 outline-none"
-                          />
-                          <button
-                            type="submit"
-                            className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1 shadow-sm shrink-0"
-                          >
-                            <Save size={12} />
-                            <span>Lưu</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setIsAddingPreset(false)}
-                            className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
-                          >
-                            <X size={13} />
-                          </button>
-                        </div>
-                      </form>
-                    )}
+                    // Xác định icon và nhãn phân loại trực quan
+                    let previewIcon = '🔦';
+                    let frameLabel = 'Không viền';
+                    if (cfg.beamBorderMode === 'image') {
+                      if (cfg.selectedBeamFrameCategory === 'khung-ngang') {
+                        previewIcon = '🖼️';
+                        frameLabel = 'Khung Ngang';
+                      } else {
+                        previewIcon = '🔍';
+                        frameLabel = 'Kính Lúp';
+                      }
+                    } else if (cfg.beamBorderMode === 'custom') {
+                      previewIcon = '✨';
+                      frameLabel = 'Viền Glow';
+                    } else if (cfg.beamShape === 'heart') previewIcon = '💖';
+                    else if (cfg.beamShape === 'star') previewIcon = '⭐';
+                    else if (cfg.beamShape === 'cloud') previewIcon = '☁️';
+                    else if (cfg.beamShape === 'square') previewIcon = '⬛';
 
-                    {/* Danh sách các mục cài đặt đã lưu (Interactive Studio Tiles) */}
-                    <div
-                      className="flex flex-col gap-1.5 max-h-64 overflow-y-auto pr-1"
-                      style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(100, 116, 139, 0.4) transparent' }}
-                    >
-                      {beamPresets.map((preset) => {
-                        const isSelected = selectedPresetId === preset.id;
-                        const isEditing = editingPresetId === preset.id;
-                        const cfg = preset.config || {};
-                        const isCone = cfg.spotlightType === 'cone';
-                        const isCustomDim = cfg.beamShape === 'custom' || cfg.useBeamDimensions;
+                    const dimLabel = isCone
+                      ? 'Kiểu nón'
+                      : (isCustomDim ? `${cfg.beamWidth}×${cfg.beamHeight}px` : `${cfg.radius}px`);
 
-                        // Xác định icon và nhãn phân loại trực quan
-                        let previewIcon = '🔦';
-                        let frameLabel = 'Không viền';
-                        if (cfg.beamBorderMode === 'image') {
-                          if (cfg.selectedBeamFrameCategory === 'khung-ngang') {
-                            previewIcon = '🖼️';
-                            frameLabel = 'Khung Ngang';
-                          } else {
-                            previewIcon = '🔍';
-                            frameLabel = 'Kính Lúp';
-                          }
-                        } else if (cfg.beamBorderMode === 'custom') {
-                          previewIcon = '✨';
-                          frameLabel = 'Viền Glow';
-                        } else if (cfg.beamShape === 'heart') previewIcon = '💖';
-                        else if (cfg.beamShape === 'star') previewIcon = '⭐';
-                        else if (cfg.beamShape === 'cloud') previewIcon = '☁️';
-                        else if (cfg.beamShape === 'square') previewIcon = '⬛';
-
-                        const dimLabel = isCone
-                          ? 'Kiểu nón'
-                          : (isCustomDim ? `${cfg.beamWidth}×${cfg.beamHeight}px` : `${cfg.radius}px`);
-
-                        return (
-                          <div
-                            key={preset.id}
-                            onClick={() => {
-                              if (!isEditing) handleApplyBeamPreset(preset);
-                            }}
-                            className={`group relative flex items-center gap-2.5 p-2 rounded-xl transition-all cursor-pointer ${
-                              isSelected
-                                ? 'bg-gradient-to-r from-sky-950/60 via-slate-900/90 to-slate-900/80 border border-sky-400/80 shadow-md shadow-sky-950/40 ring-1 ring-sky-400/30'
-                                : 'bg-slate-900/40 hover:bg-slate-800/60 border border-slate-800/80 hover:border-slate-700/90'
-                            }`}
-                          >
-                            {isEditing ? (
-                              <div className="flex items-center gap-1.5 w-full py-0.5" onClick={(e) => e.stopPropagation()}>
-                                <input
-                                  type="text"
-                                  autoFocus
-                                  value={editingPresetName}
-                                  onChange={(e) => setEditingPresetName(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') handleSaveRename(preset.id);
-                                    if (e.key === 'Escape') setEditingPresetId(null);
-                                  }}
-                                  className="flex-1 px-2.5 py-1 bg-slate-800 border border-sky-400 rounded-lg text-xs text-white outline-none"
+                    return (
+                      <div
+                        key={preset.id}
+                        onClick={() => {
+                          if (!isEditing) handleApplyBeamPreset(preset);
+                        }}
+                        className={`group relative flex items-center gap-2.5 p-2 rounded-xl transition-all cursor-pointer ${isSelected
+                            ? 'bg-gradient-to-r from-sky-950/60 via-slate-900/90 to-slate-900/80 border border-sky-400/80 shadow-md shadow-sky-950/40 ring-1 ring-sky-400/30'
+                            : 'bg-slate-900/40 hover:bg-slate-800/60 border border-slate-800/80 hover:border-slate-700/90'
+                          }`}
+                      >
+                        {isEditing ? (
+                          <div className="flex items-center gap-1.5 w-full py-0.5" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              autoFocus
+                              value={editingPresetName}
+                              onChange={(e) => setEditingPresetName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleSaveRename(preset.id);
+                                if (e.key === 'Escape') setEditingPresetId(null);
+                              }}
+                              className="flex-1 px-2.5 py-1 bg-slate-800 border border-sky-400 rounded-lg text-xs text-white outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveRename(preset.id)}
+                              className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow-xs"
+                              title="Lưu tên"
+                            >
+                              <Check size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingPresetId(null)}
+                              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                              title="Hủy"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            {/* Visual Thumbnail Preview */}
+                            <div className="relative w-8 h-8 rounded-lg bg-slate-950/90 border border-slate-800 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                              {/* Quầng sáng ambient preview */}
+                              {cfg.enableBeamBg && (
+                                <div
+                                  className="absolute inset-1 rounded-full opacity-70 blur-[3px]"
+                                  style={{ backgroundColor: cfg.beamBgColor || '#fef08a' }}
                                 />
+                              )}
+                              <span className="relative text-xs select-none z-10">{previewIcon}</span>
+                              {isSelected && (
+                                <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-sky-500 rounded-full flex items-center justify-center text-white shadow-xs z-20">
+                                  <Check size={8} strokeWidth={3} />
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Thông tin mẫu: Tên rộng rãi + Thông số tinh tế */}
+                            <div className="flex-1 min-w-0 flex flex-col justify-center">
+                              <div className="flex items-center gap-1.5">
+                                <span className={`text-xs font-semibold truncate transition-colors ${isSelected ? 'text-sky-300 font-bold' : 'text-slate-200 group-hover:text-white'
+                                  }`}>
+                                  {preset.name}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-0.5 truncate select-none">
+                                <span className="font-mono text-slate-300">{dimLabel}</span>
+                                <span className="text-slate-600">•</span>
+                                <span>{frameLabel}</span>
+                                {cfg.enableBeamBg && (
+                                  <>
+                                    <span className="text-slate-600">•</span>
+                                    <span className="flex items-center gap-1">
+                                      <span
+                                        className="w-1.5 h-1.5 rounded-full inline-block border border-white/30"
+                                        style={{ backgroundColor: cfg.beamBgColor || '#fef08a' }}
+                                      />
+                                      Quầng sáng
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Nhóm nút hành động bên phải */}
+                            <div
+                              className="flex items-center gap-0.5 shrink-0"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {/* Trạng thái hiển thị */}
+                              {isSelected ? (
+                                <span className="text-[9px] font-bold text-sky-400 bg-sky-500/15 border border-sky-400/30 px-1.5 py-0.5 rounded-md mr-0.5 uppercase tracking-wider group-hover:hidden">
+                                  Đang dùng
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-medium text-slate-500 group-hover:text-sky-300 group-hover:hidden pr-1 transition-colors">
+                                  Áp dụng
+                                </span>
+                              )}
+
+                              {/* Cụm 3 nút phụ (Ghi đè, Đổi tên, Xóa) */}
+                              <div className={`items-center gap-0.5 ${isSelected ? 'flex' : 'hidden group-hover:flex'}`}>
+                                {/* Nút Lưu Đè */}
                                 <button
                                   type="button"
-                                  onClick={() => handleSaveRename(preset.id)}
-                                  className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow-xs"
-                                  title="Lưu tên"
+                                  onClick={() => handleOverwriteBeamPreset(preset.id)}
+                                  className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-amber-300 hover:bg-amber-500/20 transition-all cursor-pointer"
+                                  title={`Lưu đè cấu hình hiện tại vào "${preset.name}"`}
                                 >
-                                  <Check size={12} />
+                                  <RefreshCw size={11} />
                                 </button>
+
+                                {/* Nút Đổi Tên */}
                                 <button
                                   type="button"
-                                  onClick={() => setEditingPresetId(null)}
-                                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
-                                  title="Hủy"
+                                  onClick={() => handleStartRename(preset)}
+                                  className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-sky-300 hover:bg-sky-500/20 transition-all cursor-pointer"
+                                  title="Sửa tên mẫu"
                                 >
-                                  <X size={12} />
+                                  <Pencil size={11} />
+                                </button>
+
+                                {/* Nút Xóa */}
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteBeamPreset(preset.id, preset.name)}
+                                  className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-rose-400 hover:bg-rose-500/20 transition-all cursor-pointer"
+                                  title="Xóa mẫu này"
+                                >
+                                  <Trash2 size={11} />
                                 </button>
                               </div>
-                            ) : (
-                              <>
-                                {/* Visual Thumbnail Preview */}
-                                <div className="relative w-8 h-8 rounded-lg bg-slate-950/90 border border-slate-800 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
-                                  {/* Quầng sáng ambient preview */}
-                                  {cfg.enableBeamBg && (
-                                    <div
-                                      className="absolute inset-1 rounded-full opacity-70 blur-[3px]"
-                                      style={{ backgroundColor: cfg.beamBgColor || '#fef08a' }}
-                                    />
-                                  )}
-                                  <span className="relative text-xs select-none z-10">{previewIcon}</span>
-                                  {isSelected && (
-                                    <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-sky-500 rounded-full flex items-center justify-center text-white shadow-xs z-20">
-                                      <Check size={8} strokeWidth={3} />
-                                    </div>
-                                  )}
-                                </div>
-
-                                {/* Thông tin mẫu: Tên rộng rãi + Thông số tinh tế */}
-                                <div className="flex-1 min-w-0 flex flex-col justify-center">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className={`text-xs font-semibold truncate transition-colors ${
-                                      isSelected ? 'text-sky-300 font-bold' : 'text-slate-200 group-hover:text-white'
-                                    }`}>
-                                      {preset.name}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-0.5 truncate select-none">
-                                    <span className="font-mono text-slate-300">{dimLabel}</span>
-                                    <span className="text-slate-600">•</span>
-                                    <span>{frameLabel}</span>
-                                    {cfg.enableBeamBg && (
-                                      <>
-                                        <span className="text-slate-600">•</span>
-                                        <span className="flex items-center gap-1">
-                                          <span
-                                            className="w-1.5 h-1.5 rounded-full inline-block border border-white/30"
-                                            style={{ backgroundColor: cfg.beamBgColor || '#fef08a' }}
-                                          />
-                                          Quầng sáng
-                                        </span>
-                                      </>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {/* Nhóm nút hành động bên phải */}
-                                <div
-                                  className="flex items-center gap-0.5 shrink-0"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  {/* Trạng thái hiển thị */}
-                                  {isSelected ? (
-                                    <span className="text-[9px] font-bold text-sky-400 bg-sky-500/15 border border-sky-400/30 px-1.5 py-0.5 rounded-md mr-0.5 uppercase tracking-wider group-hover:hidden">
-                                      Đang dùng
-                                    </span>
-                                  ) : (
-                                    <span className="text-[10px] font-medium text-slate-500 group-hover:text-sky-300 group-hover:hidden pr-1 transition-colors">
-                                      Áp dụng
-                                    </span>
-                                  )}
-
-                                  {/* Cụm 3 nút phụ (Ghi đè, Đổi tên, Xóa) */}
-                                  <div className={`items-center gap-0.5 ${isSelected ? 'flex' : 'hidden group-hover:flex'}`}>
-                                    {/* Nút Lưu Đè */}
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOverwriteBeamPreset(preset.id)}
-                                      className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-amber-300 hover:bg-amber-500/20 transition-all cursor-pointer"
-                                      title={`Lưu đè cấu hình hiện tại vào "${preset.name}"`}
-                                    >
-                                      <RefreshCw size={11} />
-                                    </button>
-
-                                    {/* Nút Đổi Tên */}
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStartRename(preset)}
-                                      className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-sky-300 hover:bg-sky-500/20 transition-all cursor-pointer"
-                                      title="Sửa tên mẫu"
-                                    >
-                                      <Pencil size={11} />
-                                    </button>
-
-                                    {/* Nút Xóa */}
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteBeamPreset(preset.id, preset.name)}
-                                      className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-rose-400 hover:bg-rose-500/20 transition-all cursor-pointer"
-                                      title="Xóa mẫu này"
-                                    >
-                                      <Trash2 size={11} />
-                                    </button>
-                                  </div>
-                                </div>
-                              </>
-                            )}
-                          </div>
-                        );
-                      })}
-                      {beamPresets.length === 0 && (
-                        <div className="p-3 text-center text-xs text-slate-500 italic rounded-lg bg-slate-900/40 border border-dashed border-slate-800">
-                          Chưa có mẫu nào. Bấm "+ Lưu Mẫu" để lưu cài đặt hiện tại.
-                        </div>
-                      )}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {beamPresets.length === 0 && (
+                    <div className="p-3 text-center text-xs text-slate-500 italic rounded-lg bg-slate-900/40 border border-dashed border-slate-800">
+                      Chưa có mẫu nào. Bấm "+ Lưu Mẫu" để lưu cài đặt hiện tại.
                     </div>
-                  </div>
+                  )}
+                </div>
+              </div>
 
-                  {/* 📌 CHECKBOX CỐ ĐỊNH CON TRỎ / ĐÈN PIN VÀO TÂM */}
-                  <label className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
-                    lockPointerToCenter
-                      ? 'bg-amber-500/15 border-amber-500/60 text-amber-200 shadow-sm ring-1 ring-amber-500/30'
-                      : 'bg-slate-950/60 border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-500'
+              {/* 📌 CHECKBOX CỐ ĐỊNH CON TRỎ / ĐÈN PIN VÀO TÂM */}
+              <label className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${lockPointerToCenter
+                  ? 'bg-amber-500/15 border-amber-500/60 text-amber-200 shadow-sm ring-1 ring-amber-500/30'
+                  : 'bg-slate-950/60 border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-500'
+                }`}>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={lockPointerToCenter}
+                    onChange={(e) => setLockPointerToCenter(e.target.checked)}
+                    className="accent-amber-400 cursor-pointer w-4 h-4 rounded"
+                  />
+                  <div className="flex flex-col">
+                    <span className="text-xs font-bold flex items-center gap-1.5 text-amber-300">
+                      <span>📌</span> Cố định đèn pin vào tâm
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      Khóa đèn ở giữa sân khấu để dễ kéo thanh trượt căn chỉnh
+                    </span>
+                  </div>
+                </div>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded font-mono ${lockPointerToCenter ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-400'
                   }`}>
-                    <div className="flex items-center gap-2.5">
+                  {lockPointerToCenter ? 'Khóa Tâm' : 'Tự do'}
+                </span>
+              </label>
+
+              {/* 📱 ĐỘ LỆCH VỆT SÁNG KHI CHẠM (MOBILE / IPAD) */}
+              <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/80 flex flex-col gap-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-sky-300 flex items-center gap-1.5">
+                    <span>📱</span> Lệch Vệt Sáng Khi Chạm:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { setTouchOffsetX(0); setTouchOffsetY(-120); }}
+                    className="text-[10px] text-sky-400 hover:text-sky-200 underline cursor-pointer"
+                  >
+                    Mặc định (Trên 120px)
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-[10px] text-slate-300">
+                      <span>Lệch Ngang (X):</span>
+                      <NumberInput
+                        value={touchOffsetX}
+                        onChange={setTouchOffsetX}
+                        min={-300}
+                        max={300}
+                        step={5}
+                        suffix="px"
+                        className="w-16"
+                      />
+                    </div>
+                    <input
+                      type="range"
+                      min="-300"
+                      max="300"
+                      step="5"
+                      value={touchOffsetX}
+                      onChange={(e) => setTouchOffsetX(Number(e.target.value))}
+                      className="accent-sky-400 cursor-pointer h-1.5"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-[10px] text-slate-300">
+                      <span>Lệch Dọc (Y):</span>
+                      <NumberInput
+                        value={touchOffsetY}
+                        onChange={setTouchOffsetY}
+                        min={-300}
+                        max={300}
+                        step={5}
+                        suffix="px"
+                        className="w-16"
+                      />
+                    </div>
+                    <input
+                      type="range"
+                      min="-300"
+                      max="300"
+                      step="5"
+                      value={touchOffsetY}
+                      onChange={(e) => setTouchOffsetY(Number(e.target.value))}
+                      className="accent-sky-400 cursor-pointer h-1.5"
+                    />
+                  </div>
+                </div>
+                <span className="text-[10px] text-slate-400">
+                  Vệt sáng sẽ hiện lệch ra khỏi đầu ngón tay khi chạm trên Mobile / iPad (âm = lên trên / sang trái)
+                </span>
+              </div>
+
+              {/* Spotlight Type */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs text-slate-400 font-medium">Kiểu Chiếu Đèn Pin:</label>
+                <select
+                  value={spotlightType}
+                  onChange={(e) => setSpotlightType(e.target.value)}
+                  className="p-2 bg-slate-700/90 text-white rounded-lg border border-slate-600 focus:border-sky-400 text-xs outline-none cursor-pointer"
+                >
+                  <option value="circle">🔵 Vệt Sáng Chiếu Rọi (Sắc Nét)</option>
+                  <option value="cone">📐 Vệt Nón Chiếu Chéo (Sắc Nét)</option>
+                </select>
+              </div>
+
+              {/* Chọn Hình Dạng Vệt Sáng khi chọn Kiểu Chiếu Rọi */}
+              {spotlightType === 'circle' && (
+                <div className="flex flex-col gap-1.5 p-2.5 bg-slate-950/40 rounded-xl border border-sky-500/20">
+                  <label className="text-xs text-sky-300 font-medium">Hình Dạng Vệt Sáng Đèn Pin:</label>
+                  <div className="grid grid-cols-6 gap-1">
+                    {SPOTLIGHT_SHAPES.map((shape) => (
+                      <button
+                        key={shape.id}
+                        type="button"
+                        onClick={() => {
+                          setBeamShape(shape.id);
+                          if (shape.id === 'custom') {
+                            setUseBeamDimensions(true);
+                            if (!beamWidth || !beamHeight) {
+                              setBeamWidth(radius * 2 || 160);
+                              setBeamHeight(radius * 2 || 160);
+                            }
+                          }
+                        }}
+                        className={`flex flex-col items-center justify-center p-1.5 rounded-lg border transition-all cursor-pointer ${beamShape === shape.id
+                            ? 'bg-sky-500/25 border-sky-400 text-sky-200 shadow-sm ring-1 ring-sky-400'
+                            : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
+                          }`}
+                        title={shape.name}
+                      >
+                        <span className="text-base">{shape.icon}</span>
+                        <span className="text-[9px] mt-0.5 font-medium truncate w-full text-center">{shape.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* KÍCH THƯỚC VỆT SÁNG (BÁN KÍNH HOẶC TỰ SET RỘNG x CAO RIÊNG) */}
+              {spotlightType === 'circle' && (
+                <div className="flex flex-col gap-2.5 p-2.5 bg-slate-950/40 rounded-xl border border-sky-500/20">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs text-sky-300 font-semibold flex items-center gap-1.5">
+                      <span>📏 Kích Thước Vệt Sáng:</span>
+                    </label>
+                    {/* Checkbox chuyển đổi: Kích thước đều / Rộng & Cao riêng */}
+                    <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
                       <input
                         type="checkbox"
-                        checked={lockPointerToCenter}
-                        onChange={(e) => setLockPointerToCenter(e.target.checked)}
-                        className="accent-amber-400 cursor-pointer w-4 h-4 rounded"
+                        checked={useBeamDimensions || beamShape === 'custom'}
+                        onChange={(e) => {
+                          const enabled = e.target.checked;
+                          setUseBeamDimensions(enabled);
+                          if (enabled) {
+                            if (!beamWidth || !beamHeight) {
+                              setBeamWidth(radius * 2 || 160);
+                              setBeamHeight(radius * 2 || 160);
+                            }
+                          } else {
+                            if (beamShape === 'custom') {
+                              setBeamShape('square');
+                            }
+                          }
+                        }}
+                        className="accent-sky-400 cursor-pointer w-3.5 h-3.5 rounded"
                       />
-                      <div className="flex flex-col">
-                        <span className="text-xs font-bold flex items-center gap-1.5 text-amber-300">
-                          <span>📌</span> Cố định đèn pin vào tâm
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          Khóa đèn ở giữa sân khấu để dễ kéo thanh trượt căn chỉnh
-                        </span>
-                      </div>
-                    </div>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded font-mono ${
-                      lockPointerToCenter ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-400'
-                    }`}>
-                      {lockPointerToCenter ? 'Khóa Tâm' : 'Tự do'}
-                    </span>
-                  </label>
-
-                  {/* 📱 ĐỘ LỆCH VỆT SÁNG KHI CHẠM (MOBILE / IPAD) */}
-                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/80 flex flex-col gap-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-sky-300 flex items-center gap-1.5">
-                        <span>📱</span> Lệch Vệt Sáng Khi Chạm:
+                      <span className={(useBeamDimensions || beamShape === 'custom') ? 'text-sky-300 font-bold' : 'text-slate-400'}>
+                        Rộng & Cao riêng
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => { setTouchOffsetX(0); setTouchOffsetY(-120); }}
-                        className="text-[10px] text-sky-400 hover:text-sky-200 underline cursor-pointer"
-                      >
-                        Mặc định (Trên 120px)
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center justify-between text-[10px] text-slate-300">
-                          <span>Lệch Ngang (X):</span>
-                          <NumberInput
-                            value={touchOffsetX}
-                            onChange={setTouchOffsetX}
-                            min={-300}
-                            max={300}
-                            step={5}
-                            suffix="px"
-                            className="w-16"
-                          />
-                        </div>
-                        <input
-                          type="range"
-                          min="-300"
-                          max="300"
-                          step="5"
-                          value={touchOffsetX}
-                          onChange={(e) => setTouchOffsetX(Number(e.target.value))}
-                          className="accent-sky-400 cursor-pointer h-1.5"
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center justify-between text-[10px] text-slate-300">
-                          <span>Lệch Dọc (Y):</span>
-                          <NumberInput
-                            value={touchOffsetY}
-                            onChange={setTouchOffsetY}
-                            min={-300}
-                            max={300}
-                            step={5}
-                            suffix="px"
-                            className="w-16"
-                          />
-                        </div>
-                        <input
-                          type="range"
-                          min="-300"
-                          max="300"
-                          step="5"
-                          value={touchOffsetY}
-                          onChange={(e) => setTouchOffsetY(Number(e.target.value))}
-                          className="accent-sky-400 cursor-pointer h-1.5"
-                        />
-                      </div>
-                    </div>
-                    <span className="text-[10px] text-slate-400">
-                      Vệt sáng sẽ hiện lệch ra khỏi đầu ngón tay khi chạm trên Mobile / iPad (âm = lên trên / sang trái)
-                    </span>
+                    </label>
                   </div>
 
-                  {/* Spotlight Type */}
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs text-slate-400 font-medium">Kiểu Chiếu Đèn Pin:</label>
-                    <select
-                      value={spotlightType}
-                      onChange={(e) => setSpotlightType(e.target.value)}
-                      className="p-2 bg-slate-700/90 text-white rounded-lg border border-slate-600 focus:border-sky-400 text-xs outline-none cursor-pointer"
-                    >
-                      <option value="circle">🔵 Vệt Sáng Chiếu Rọi (Sắc Nét)</option>
-                      <option value="cone">📐 Vệt Nón Chiếu Chéo (Sắc Nét)</option>
-                    </select>
-                  </div>
-
-                  {/* Chọn Hình Dạng Vệt Sáng khi chọn Kiểu Chiếu Rọi */}
-                  {spotlightType === 'circle' && (
-                    <div className="flex flex-col gap-1.5 p-2.5 bg-slate-950/40 rounded-xl border border-sky-500/20">
-                      <label className="text-xs text-sky-300 font-medium">Hình Dạng Vệt Sáng Đèn Pin:</label>
-                      <div className="grid grid-cols-6 gap-1">
-                        {SPOTLIGHT_SHAPES.map((shape) => (
+                  {!(useBeamDimensions || beamShape === 'custom') ? (
+                    /* CHẾ ĐỘ 1: KÍCH THƯỚC ĐỒNG ĐỀU (BÁN KÍNH) */
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-slate-400 font-medium">Bán kính (R):</span>
+                        <div className="flex items-center gap-1">
                           <button
-                            key={shape.id}
                             type="button"
-                            onClick={() => {
-                              setBeamShape(shape.id);
-                              if (shape.id === 'custom') {
-                                setUseBeamDimensions(true);
-                                if (!beamWidth || !beamHeight) {
-                                  setBeamWidth(radius * 2 || 160);
-                                  setBeamHeight(radius * 2 || 160);
-                                }
-                              }
-                            }}
-                            className={`flex flex-col items-center justify-center p-1.5 rounded-lg border transition-all cursor-pointer ${
-                              beamShape === shape.id
-                                ? 'bg-sky-500/25 border-sky-400 text-sky-200 shadow-sm ring-1 ring-sky-400'
-                                : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
-                            }`}
-                            title={shape.name}
+                            onClick={() => setRadius((prev) => Math.max(10, prev - 10))}
+                            className="w-6 h-6 flex items-center justify-center bg-slate-750 hover:bg-slate-700 active:bg-slate-650 text-slate-200 hover:text-white rounded border border-slate-600 font-bold text-xs transition-colors cursor-pointer"
+                            title="Giảm 10px"
                           >
-                            <span className="text-base">{shape.icon}</span>
-                            <span className="text-[9px] mt-0.5 font-medium truncate w-full text-center">{shape.name}</span>
+                            -
+                          </button>
+                          <NumberInput
+                            min={10}
+                            max={500}
+                            value={radius}
+                            onChange={(val) => setRadius(val)}
+                            className="w-14 px-1.5 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-sky-400 font-mono font-bold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setRadius((prev) => Math.min(500, prev + 10))}
+                            className="w-6 h-6 flex items-center justify-center bg-slate-750 hover:bg-slate-700 active:bg-slate-650 text-slate-200 hover:text-white rounded border border-slate-600 font-bold text-xs transition-colors cursor-pointer"
+                            title="Tăng 10px"
+                          >
+                            +
+                          </button>
+                          <span className="text-[11px] text-slate-400 ml-0.5 font-mono">px</span>
+                        </div>
+                      </div>
+                      <input
+                        type="range"
+                        min="20"
+                        max="300"
+                        value={radius}
+                        onChange={(e) => setRadius(Number(e.target.value))}
+                        className="accent-sky-400 cursor-pointer h-1.5"
+                      />
+                      <div className="flex items-center gap-1 pt-0.5">
+                        {[
+                          { label: 'Nhỏ (50)', val: 50 },
+                          { label: 'Vừa (80)', val: 80 },
+                          { label: 'Lớn (120)', val: 120 },
+                          { label: 'Cực đại (180)', val: 180 }
+                        ].map((preset) => (
+                          <button
+                            key={preset.val}
+                            type="button"
+                            onClick={() => setRadius(preset.val)}
+                            className={`flex-1 py-1 text-[10px] rounded border transition-colors cursor-pointer ${radius === preset.val
+                                ? 'bg-sky-500/30 border-sky-400 text-sky-200 font-bold shadow'
+                                : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
+                              }`}
+                          >
+                            {preset.label}
                           </button>
                         ))}
                       </div>
                     </div>
-                  )}
-
-                  {/* KÍCH THƯỚC VỆT SÁNG (BÁN KÍNH HOẶC TỰ SET RỘNG x CAO RIÊNG) */}
-                  {spotlightType === 'circle' && (
-                    <div className="flex flex-col gap-2.5 p-2.5 bg-slate-950/40 rounded-xl border border-sky-500/20">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs text-sky-300 font-semibold flex items-center gap-1.5">
-                          <span>📏 Kích Thước Vệt Sáng:</span>
-                        </label>
-                        {/* Checkbox chuyển đổi: Kích thước đều / Rộng & Cao riêng */}
-                        <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={useBeamDimensions || beamShape === 'custom'}
-                            onChange={(e) => {
-                              const enabled = e.target.checked;
-                              setUseBeamDimensions(enabled);
-                              if (enabled) {
-                                if (!beamWidth || !beamHeight) {
-                                  setBeamWidth(radius * 2 || 160);
-                                  setBeamHeight(radius * 2 || 160);
-                                }
-                              } else {
-                                if (beamShape === 'custom') {
-                                  setBeamShape('square');
-                                }
-                              }
-                            }}
-                            className="accent-sky-400 cursor-pointer w-3.5 h-3.5 rounded"
-                          />
-                          <span className={(useBeamDimensions || beamShape === 'custom') ? 'text-sky-300 font-bold' : 'text-slate-400'}>
-                            Rộng & Cao riêng
-                          </span>
-                        </label>
-                      </div>
-
-                      {!(useBeamDimensions || beamShape === 'custom') ? (
-                        /* CHẾ ĐỘ 1: KÍCH THƯỚC ĐỒNG ĐỀU (BÁN KÍNH) */
-                        <div className="flex flex-col gap-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] text-slate-400 font-medium">Bán kính (R):</span>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setRadius((prev) => Math.max(10, prev - 10))}
-                                className="w-6 h-6 flex items-center justify-center bg-slate-750 hover:bg-slate-700 active:bg-slate-650 text-slate-200 hover:text-white rounded border border-slate-600 font-bold text-xs transition-colors cursor-pointer"
-                                title="Giảm 10px"
-                              >
-                                -
-                              </button>
-                              <NumberInput
-                                min={10}
-                                max={500}
-                                value={radius}
-                                onChange={(val) => setRadius(val)}
-                                className="w-14 px-1.5 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-sky-400 font-mono font-bold"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setRadius((prev) => Math.min(500, prev + 10))}
-                                className="w-6 h-6 flex items-center justify-center bg-slate-750 hover:bg-slate-700 active:bg-slate-650 text-slate-200 hover:text-white rounded border border-slate-600 font-bold text-xs transition-colors cursor-pointer"
-                                title="Tăng 10px"
-                              >
-                                +
-                              </button>
-                              <span className="text-[11px] text-slate-400 ml-0.5 font-mono">px</span>
-                            </div>
-                          </div>
-                          <input
-                            type="range"
-                            min="20"
-                            max="300"
-                            value={radius}
-                            onChange={(e) => setRadius(Number(e.target.value))}
-                            className="accent-sky-400 cursor-pointer h-1.5"
-                          />
-                          <div className="flex items-center gap-1 pt-0.5">
-                            {[
-                              { label: 'Nhỏ (50)', val: 50 },
-                              { label: 'Vừa (80)', val: 80 },
-                              { label: 'Lớn (120)', val: 120 },
-                              { label: 'Cực đại (180)', val: 180 }
-                            ].map((preset) => (
-                              <button
-                                key={preset.val}
-                                type="button"
-                                onClick={() => setRadius(preset.val)}
-                                className={`flex-1 py-1 text-[10px] rounded border transition-colors cursor-pointer ${
-                                  radius === preset.val
-                                    ? 'bg-sky-500/30 border-sky-400 text-sky-200 font-bold shadow'
-                                    : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
-                                }`}
-                              >
-                                {preset.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      ) : (
-                        /* CHẾ ĐỘ 2: TÙY CHỌN TỰ SET CHIỀU RỘNG & CHIỀU CAO RIÊNG */
-                        <div className="flex flex-col gap-2.5 pt-1">
-                          {/* Chiều rộng (Width) */}
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-xs text-slate-300">
-                              <span className="text-[11px] text-slate-400">Chiều Rộng (W):</span>
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => setBeamWidth((prev) => Math.max(20, prev - 10))}
-                                  className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
-                                  title="Giảm 10px"
-                                >
-                                  -
-                                </button>
-                                <NumberInput
-                                  min={20}
-                                  max={800}
-                                  value={beamWidth}
-                                  onChange={(val) => setBeamWidth(val)}
-                                  className="w-14 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-sky-400 font-mono font-bold"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => setBeamWidth((prev) => Math.min(800, prev + 10))}
-                                  className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
-                                  title="Tăng 10px"
-                                >
-                                  +
-                                </button>
-                                <span className="text-[10px] text-slate-400 font-mono">px</span>
-                              </div>
-                            </div>
-                            <input
-                              type="range"
-                              min="20"
-                              max="600"
-                              value={beamWidth}
-                              onChange={(e) => setBeamWidth(Number(e.target.value))}
-                              className="accent-sky-400 cursor-pointer h-1.5"
-                            />
-                          </div>
-
-                          {/* Chiều cao (Height) */}
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-xs text-slate-300">
-                              <span className="text-[11px] text-slate-400">Chiều Cao (H):</span>
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => setBeamHeight((prev) => Math.max(20, prev - 10))}
-                                  className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
-                                  title="Giảm 10px"
-                                >
-                                  -
-                                </button>
-                                <NumberInput
-                                  min={20}
-                                  max={800}
-                                  value={beamHeight}
-                                  onChange={(val) => setBeamHeight(val)}
-                                  className="w-14 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-sky-400 font-mono font-bold"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => setBeamHeight((prev) => Math.min(800, prev + 10))}
-                                  className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
-                                  title="Tăng 10px"
-                                >
-                                  +
-                                </button>
-                                <span className="text-[10px] text-slate-400 font-mono">px</span>
-                              </div>
-                            </div>
-                            <input
-                              type="range"
-                              min="20"
-                              max="600"
-                              value={beamHeight}
-                              onChange={(e) => setBeamHeight(Number(e.target.value))}
-                              className="accent-sky-400 cursor-pointer h-1.5"
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Cone options */}
-                  {spotlightType === 'cone' && (
-                    <div className="flex flex-col gap-2.5 p-2.5 bg-slate-950/40 rounded-xl border border-sky-500/20">
-                      {/* Hướng Chiếu Beam Angle */}
+                  ) : (
+                    /* CHẾ ĐỘ 2: TÙY CHỌN TỰ SET CHIỀU RỘNG & CHIỀU CAO RIÊNG */
+                    <div className="flex flex-col gap-2.5 pt-1">
+                      {/* Chiều rộng (Width) */}
                       <div className="flex flex-col gap-1">
-                        <div className="flex items-center justify-between text-xs text-slate-400">
-                          <span>Hướng Chiếu:</span>
-                          <div className="flex items-center gap-1 font-mono text-white text-xs">
-                            <NumberInput
-                              min={-180}
-                              max={180}
-                              value={beamAngle}
-                              onChange={(val) => setBeamAngle(val)}
-                              className="w-12 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400"
-                            />
-                            <span>°</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {[-135, -90, -45, 0, 45, 90, 135].map((deg) => (
+                        <div className="flex items-center justify-between text-xs text-slate-300">
+                          <span className="text-[11px] text-slate-400">Chiều Rộng (W):</span>
+                          <div className="flex items-center gap-1">
                             <button
-                              key={deg}
                               type="button"
-                              onClick={() => setBeamAngle(deg)}
-                              className={`flex-1 py-0.5 text-[10px] rounded border transition-colors cursor-pointer ${
-                                beamAngle === deg
-                                  ? 'bg-sky-500/30 border-sky-400 text-sky-200 font-bold'
-                                  : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
-                              }`}
+                              onClick={() => setBeamWidth((prev) => Math.max(20, prev - 10))}
+                              className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
+                              title="Giảm 10px"
                             >
-                              {deg}°
+                              -
                             </button>
-                          ))}
+                            <NumberInput
+                              min={20}
+                              max={800}
+                              value={beamWidth}
+                              onChange={(val) => setBeamWidth(val)}
+                              className="w-14 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-sky-400 font-mono font-bold"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setBeamWidth((prev) => Math.min(800, prev + 10))}
+                              className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
+                              title="Tăng 10px"
+                            >
+                              +
+                            </button>
+                            <span className="text-[10px] text-slate-400 font-mono">px</span>
+                          </div>
                         </div>
                         <input
                           type="range"
-                          min="-180"
-                          max="180"
-                          value={beamAngle}
-                          onChange={(e) => setBeamAngle(Number(e.target.value))}
+                          min="20"
+                          max="600"
+                          value={beamWidth}
+                          onChange={(e) => setBeamWidth(Number(e.target.value))}
                           className="accent-sky-400 cursor-pointer h-1.5"
                         />
                       </div>
 
-                      {/* Độ Mở (Góc Loe) */}
-                      <div className="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
-                        <div className="flex items-center justify-between text-xs text-slate-400">
-                          <span className="font-medium text-sky-300">Độ Mở (Góc Loe):</span>
-                          <div className="flex items-center gap-1 font-mono text-white text-xs">
-                            <NumberInput
-                              min={0}
-                              max={120}
-                              value={coneSpread}
-                              onChange={(val) => setConeSpread(val)}
-                              className="w-12 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400"
-                            />
-                            <span>°</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {[
-                            { label: '0° Song song', val: 0 },
-                            { label: '4° Gần song song', val: 4 },
-                            { label: '15° Hẹp', val: 15 },
-                            { label: '35° Vừa', val: 35 }
-                          ].map((item) => (
+                      {/* Chiều cao (Height) */}
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-xs text-slate-300">
+                          <span className="text-[11px] text-slate-400">Chiều Cao (H):</span>
+                          <div className="flex items-center gap-1">
                             <button
-                              key={item.label}
                               type="button"
-                              onClick={() => setConeSpread(item.val)}
-                              className={`flex-1 py-1 text-[10px] rounded border transition-colors cursor-pointer ${
-                                coneSpread === item.val
-                                  ? 'bg-sky-500/30 border-sky-400 text-sky-200 font-bold shadow'
-                                  : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
-                              }`}
+                              onClick={() => setBeamHeight((prev) => Math.max(20, prev - 10))}
+                              className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
+                              title="Giảm 10px"
                             >
-                              {item.label}
+                              -
                             </button>
-                          ))}
+                            <NumberInput
+                              min={20}
+                              max={800}
+                              value={beamHeight}
+                              onChange={(val) => setBeamHeight(val)}
+                              className="w-14 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-sky-400 font-mono font-bold"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setBeamHeight((prev) => Math.min(800, prev + 10))}
+                              className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
+                              title="Tăng 10px"
+                            >
+                              +
+                            </button>
+                            <span className="text-[10px] text-slate-400 font-mono">px</span>
+                          </div>
                         </div>
                         <input
                           type="range"
-                          min="0"
-                          max="90"
-                          value={coneSpread}
-                          onChange={(e) => setConeSpread(Number(e.target.value))}
-                          className="accent-sky-400 cursor-pointer h-1.5"
-                        />
-                      </div>
-
-                      {/* Bề Rộng Gốc Đèn */}
-                      <div className="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
-                        <div className="flex items-center justify-between text-xs text-slate-400">
-                          <span className="font-medium text-sky-300">Bề Rộng Gốc Đèn (Không Nhọn):</span>
-                          <div className="flex items-center gap-1 font-mono text-white text-xs">
-                            <NumberInput
-                              min={0}
-                              max={300}
-                              value={beamStartWidth}
-                              onChange={(val) => setBeamStartWidth(val)}
-                              className="w-12 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400"
-                            />
-                            <span>px</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {[
-                            { label: '0px (Nhọn)', val: 0 },
-                            { label: '35px (Vừa)', val: 35 },
-                            { label: '55px (Chuẩn)', val: 55 },
-                            { label: '85px (To)', val: 85 }
-                          ].map((item) => (
-                            <button
-                              key={item.label}
-                              type="button"
-                              onClick={() => setBeamStartWidth(item.val)}
-                              className={`flex-1 py-1 text-[10px] rounded border transition-colors cursor-pointer ${
-                                beamStartWidth === item.val
-                                  ? 'bg-sky-500/30 border-sky-400 text-sky-200 font-bold shadow'
-                                  : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
-                              }`}
-                            >
-                              {item.label}
-                            </button>
-                          ))}
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="200"
-                          value={beamStartWidth}
-                          onChange={(e) => setBeamStartWidth(Number(e.target.value))}
+                          min="20"
+                          max="600"
+                          value={beamHeight}
+                          onChange={(e) => setBeamHeight(Number(e.target.value))}
                           className="accent-sky-400 cursor-pointer h-1.5"
                         />
                       </div>
                     </div>
                   )}
+                </div>
+              )}
 
-                  {/* MÀU QUẦNG SÁNG ĐÈN PIN */}
-                  <div className="flex flex-col gap-2 p-2.5 bg-slate-950/40 rounded-xl border border-sky-500/20">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs text-sky-300 font-bold flex items-center gap-1.5">
-                        <span>Màu Quầng Sáng Đèn:</span>
-                      </label>
-                      <label className="flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={enableBeamBg}
-                          onChange={(e) => setEnableBeamBg(e.target.checked)}
-                          className="accent-sky-400 cursor-pointer"
+              {/* Cone options */}
+              {spotlightType === 'cone' && (
+                <div className="flex flex-col gap-2.5 p-2.5 bg-slate-950/40 rounded-xl border border-sky-500/20">
+                  {/* Hướng Chiếu Beam Angle */}
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-xs text-slate-400">
+                      <span>Hướng Chiếu:</span>
+                      <div className="flex items-center gap-1 font-mono text-white text-xs">
+                        <NumberInput
+                          min={-180}
+                          max={180}
+                          value={beamAngle}
+                          onChange={(val) => setBeamAngle(val)}
+                          className="w-12 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400"
                         />
-                        <span>Đổi màu</span>
-                      </label>
-                    </div>
-
-                    {enableBeamBg && (
-                      <div className="flex flex-col gap-2 pt-1 border-t border-slate-800">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-slate-400">Màu ánh đèn:</span>
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="color"
-                              value={beamBgColor}
-                              onChange={(e) => setBeamBgColor(e.target.value)}
-                              className="w-6 h-6 rounded border border-slate-600 cursor-pointer bg-transparent p-0"
-                            />
-                            <span className="text-xs font-mono text-white uppercase">{beamBgColor}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center justify-between text-[11px] text-slate-400">
-                            <span>Độ đậm ánh sáng:</span>
-                            <span className="text-white font-mono">{beamOpacity}%</span>
-                          </div>
-                          <input
-                            type="range"
-                            min="10"
-                            max="100"
-                            value={beamOpacity}
-                            onChange={(e) => setBeamOpacity(Number(e.target.value))}
-                            className="accent-sky-400 cursor-pointer h-1.5"
-                          />
-                        </div>
-
-                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                          {[
-                            { label: 'Đỏ', color: '#ff0033' },
-                            { label: 'Cam', color: '#ff6600' },
-                            { label: 'Vàng', color: '#ffee00' },
-                            { label: 'Lục', color: '#00e640' },
-                            { label: 'Lam', color: '#00a8ff' },
-                            { label: 'Tím', color: '#9c27b0' },
-                            { label: 'Hồng Neon', color: '#ff007f' },
-                            { label: 'Trắng Sáng', color: '#ffffff' }
-                          ].map((preset) => (
-                            <button
-                              key={preset.color}
-                              type="button"
-                              onClick={() => setBeamBgColor(preset.color)}
-                              className={`w-5 h-5 rounded-full border transition-transform hover:scale-125 cursor-pointer shadow-sm ${
-                                beamBgColor.toLowerCase() === preset.color.toLowerCase()
-                                  ? 'ring-2 ring-sky-400 scale-110 border-white'
-                                  : 'border-slate-700 opacity-90 hover:opacity-100'
-                              }`}
-                              style={{ backgroundColor: preset.color }}
-                              title={preset.label}
-                            />
-                          ))}
-                        </div>
+                        <span>°</span>
                       </div>
-                    )}
-                  </div>
-
-                  {/* KHUNG VIỀN VỆT SÁNG (BORDER CSS HOẶC KHUNG ẢNH PNG) */}
-                  <div className="flex flex-col gap-3 p-3 bg-slate-950/50 rounded-xl border border-sky-500/30">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
-                        <span>🖼️</span> Khung Viền Vệt Sáng:
-                      </label>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {beamBorderMode === 'none' ? 'Tắt' : beamBorderMode === 'image' ? 'Khung PNG' : 'Viền CSS'}
-                      </span>
                     </div>
-
-                    {/* 3 Nút chọn kiểu khung viền: Không viền | Viền CSS | Khung PNG */}
-                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-900 rounded-lg border border-slate-700">
-                      {[
-                        { id: 'none', label: '🚫 Không viền' },
-                        { id: 'custom', label: '✨ Viền CSS' },
-                        { id: 'image', label: '🖼️ Khung PNG' }
-                      ].map((mode) => (
+                    <div className="flex items-center gap-1">
+                      {[-135, -90, -45, 0, 45, 90, 135].map((deg) => (
                         <button
-                          key={mode.id}
+                          key={deg}
                           type="button"
-                          onClick={() => {
-                            setBeamBorderMode(mode.id);
-                            if (mode.id === 'image' && !beamFrameImg) {
-                              const def = KINH_LUP_FRAMES[0];
-                              if (def) handleSelectBeamFramePreset(def);
-                            }
-                          }}
-                          className={`py-1.5 px-1 rounded-md text-[11px] font-medium text-center transition-all cursor-pointer ${
-                            beamBorderMode === mode.id
-                              ? 'bg-sky-500/30 border border-sky-400 text-sky-200 font-bold shadow-sm'
-                              : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                          }`}
+                          onClick={() => setBeamAngle(deg)}
+                          className={`flex-1 py-0.5 text-[10px] rounded border transition-colors cursor-pointer ${beamAngle === deg
+                              ? 'bg-sky-500/30 border-sky-400 text-sky-200 font-bold'
+                              : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                            }`}
                         >
-                          {mode.label}
+                          {deg}°
                         </button>
                       ))}
                     </div>
+                    <input
+                      type="range"
+                      min="-180"
+                      max="180"
+                      value={beamAngle}
+                      onChange={(e) => setBeamAngle(Number(e.target.value))}
+                      className="accent-sky-400 cursor-pointer h-1.5"
+                    />
+                  </div>
 
-                    {/* === CÁC TÙY CHỌN CHO VIỀN CSS === */}
-                    {beamBorderMode === 'custom' && (
-                      <div className="flex flex-col gap-2.5 pt-1">
-                        {/* Kiểu viền: Liền | Nét đứt | Phát sáng | Viền đôi */}
-                        <div className="flex flex-col gap-1">
-                          <span className="text-[11px] text-slate-300 font-medium">Kiểu đường viền:</span>
-                          <div className="grid grid-cols-4 gap-1">
-                            {[
-                              { id: 'solid', label: 'Liền nét' },
-                              { id: 'dashed', label: 'Nét đứt' },
-                              { id: 'glow', label: 'Phát sáng' },
-                              { id: 'double', label: 'Viền đôi' }
-                            ].map((style) => (
-                              <button
-                                key={style.id}
-                                type="button"
-                                onClick={() => setBeamBorderStyle(style.id)}
-                                className={`py-1 px-1 rounded text-[10px] border transition-colors cursor-pointer ${
-                                  beamBorderStyle === style.id
-                                    ? 'bg-sky-500/30 border-sky-400 text-sky-200 font-bold'
-                                    : 'bg-slate-850 border-slate-700 text-slate-400 hover:text-white'
+                  {/* Độ Mở (Góc Loe) */}
+                  <div className="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
+                    <div className="flex items-center justify-between text-xs text-slate-400">
+                      <span className="font-medium text-sky-300">Độ Mở (Góc Loe):</span>
+                      <div className="flex items-center gap-1 font-mono text-white text-xs">
+                        <NumberInput
+                          min={0}
+                          max={120}
+                          value={coneSpread}
+                          onChange={(val) => setConeSpread(val)}
+                          className="w-12 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400"
+                        />
+                        <span>°</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {[
+                        { label: '0° Song song', val: 0 },
+                        { label: '4° Gần song song', val: 4 },
+                        { label: '15° Hẹp', val: 15 },
+                        { label: '35° Vừa', val: 35 }
+                      ].map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={() => setConeSpread(item.val)}
+                          className={`flex-1 py-1 text-[10px] rounded border transition-colors cursor-pointer ${coneSpread === item.val
+                              ? 'bg-sky-500/30 border-sky-400 text-sky-200 font-bold shadow'
+                              : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                            }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="90"
+                      value={coneSpread}
+                      onChange={(e) => setConeSpread(Number(e.target.value))}
+                      className="accent-sky-400 cursor-pointer h-1.5"
+                    />
+                  </div>
+
+                  {/* Bề Rộng Gốc Đèn */}
+                  <div className="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
+                    <div className="flex items-center justify-between text-xs text-slate-400">
+                      <span className="font-medium text-sky-300">Bề Rộng Gốc Đèn (Không Nhọn):</span>
+                      <div className="flex items-center gap-1 font-mono text-white text-xs">
+                        <NumberInput
+                          min={0}
+                          max={300}
+                          value={beamStartWidth}
+                          onChange={(val) => setBeamStartWidth(val)}
+                          className="w-12 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-right border border-slate-600 focus:outline-none focus:border-sky-400"
+                        />
+                        <span>px</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {[
+                        { label: '0px (Nhọn)', val: 0 },
+                        { label: '35px (Vừa)', val: 35 },
+                        { label: '55px (Chuẩn)', val: 55 },
+                        { label: '85px (To)', val: 85 }
+                      ].map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={() => setBeamStartWidth(item.val)}
+                          className={`flex-1 py-1 text-[10px] rounded border transition-colors cursor-pointer ${beamStartWidth === item.val
+                              ? 'bg-sky-500/30 border-sky-400 text-sky-200 font-bold shadow'
+                              : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                            }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="200"
+                      value={beamStartWidth}
+                      onChange={(e) => setBeamStartWidth(Number(e.target.value))}
+                      className="accent-sky-400 cursor-pointer h-1.5"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* MÀU QUẦNG SÁNG ĐÈN PIN */}
+              <div className="flex flex-col gap-2 p-2.5 bg-slate-950/40 rounded-xl border border-sky-500/20">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-sky-300 font-bold flex items-center gap-1.5">
+                    <span>Màu Quầng Sáng Đèn:</span>
+                  </label>
+                  <label className="flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={enableBeamBg}
+                      onChange={(e) => setEnableBeamBg(e.target.checked)}
+                      className="accent-sky-400 cursor-pointer"
+                    />
+                    <span>Đổi màu</span>
+                  </label>
+                </div>
+
+                {enableBeamBg && (
+                  <div className="flex flex-col gap-2 pt-1 border-t border-slate-800">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-400">Màu ánh đèn:</span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          value={beamBgColor}
+                          onChange={(e) => setBeamBgColor(e.target.value)}
+                          className="w-6 h-6 rounded border border-slate-600 cursor-pointer bg-transparent p-0"
+                        />
+                        <span className="text-xs font-mono text-white uppercase">{beamBgColor}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
+                        <span>Độ đậm ánh sáng:</span>
+                        <span className="text-white font-mono">{beamOpacity}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="10"
+                        max="100"
+                        value={beamOpacity}
+                        onChange={(e) => setBeamOpacity(Number(e.target.value))}
+                        className="accent-sky-400 cursor-pointer h-1.5"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                      {[
+                        { label: 'Đỏ', color: '#ff0033' },
+                        { label: 'Cam', color: '#ff6600' },
+                        { label: 'Vàng', color: '#ffee00' },
+                        { label: 'Lục', color: '#00e640' },
+                        { label: 'Lam', color: '#00a8ff' },
+                        { label: 'Tím', color: '#9c27b0' },
+                        { label: 'Hồng Neon', color: '#ff007f' },
+                        { label: 'Trắng Sáng', color: '#ffffff' }
+                      ].map((preset) => (
+                        <button
+                          key={preset.color}
+                          type="button"
+                          onClick={() => setBeamBgColor(preset.color)}
+                          className={`w-5 h-5 rounded-full border transition-transform hover:scale-125 cursor-pointer shadow-sm ${beamBgColor.toLowerCase() === preset.color.toLowerCase()
+                              ? 'ring-2 ring-sky-400 scale-110 border-white'
+                              : 'border-slate-700 opacity-90 hover:opacity-100'
+                            }`}
+                          style={{ backgroundColor: preset.color }}
+                          title={preset.label}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* KHUNG VIỀN VỆT SÁNG (BORDER CSS HOẶC KHUNG ẢNH PNG) */}
+              <div className="flex flex-col gap-3 p-3 bg-slate-950/50 rounded-xl border border-sky-500/30">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                    <span>🖼️</span> Khung Viền Vệt Sáng:
+                  </label>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {beamBorderMode === 'none' ? 'Tắt' : beamBorderMode === 'image' ? 'Khung PNG' : 'Viền CSS'}
+                  </span>
+                </div>
+
+                {/* 3 Nút chọn kiểu khung viền: Không viền | Viền CSS | Khung PNG */}
+                <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-900 rounded-lg border border-slate-700">
+                  {[
+                    { id: 'none', label: '🚫 Không viền' },
+                    { id: 'custom', label: '✨ Viền CSS' },
+                    { id: 'image', label: '🖼️ Khung PNG' }
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => {
+                        setBeamBorderMode(mode.id);
+                        if (mode.id === 'image' && !beamFrameImg) {
+                          const def = KINH_LUP_FRAMES[0];
+                          if (def) handleSelectBeamFramePreset(def);
+                        }
+                      }}
+                      className={`py-1.5 px-1 rounded-md text-[11px] font-medium text-center transition-all cursor-pointer ${beamBorderMode === mode.id
+                          ? 'bg-sky-500/30 border border-sky-400 text-sky-200 font-bold shadow-sm'
+                          : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                        }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* === CÁC TÙY CHỌN CHO VIỀN CSS === */}
+                {beamBorderMode === 'custom' && (
+                  <div className="flex flex-col gap-2.5 pt-1">
+                    {/* Kiểu viền: Liền | Nét đứt | Phát sáng | Viền đôi */}
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] text-slate-300 font-medium">Kiểu đường viền:</span>
+                      <div className="grid grid-cols-4 gap-1">
+                        {[
+                          { id: 'solid', label: 'Liền nét' },
+                          { id: 'dashed', label: 'Nét đứt' },
+                          { id: 'glow', label: 'Phát sáng' },
+                          { id: 'double', label: 'Viền đôi' }
+                        ].map((style) => (
+                          <button
+                            key={style.id}
+                            type="button"
+                            onClick={() => setBeamBorderStyle(style.id)}
+                            className={`py-1 px-1 rounded text-[10px] border transition-colors cursor-pointer ${beamBorderStyle === style.id
+                                ? 'bg-sky-500/30 border-sky-400 text-sky-200 font-bold'
+                                : 'bg-slate-850 border-slate-700 text-slate-400 hover:text-white'
+                              }`}
+                          >
+                            {style.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Màu viền */}
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between text-xs text-slate-300">
+                        <span>Màu viền:</span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={beamBorderColor}
+                            onChange={(e) => setBeamBorderColor(e.target.value)}
+                            className="w-5 h-5 rounded cursor-pointer border border-slate-600 bg-transparent p-0"
+                          />
+                          <span className="text-[11px] font-mono text-white">{beamBorderColor}</span>
+                        </div>
+                      </div>
+                      {/* Presets màu viền đẹp mắt */}
+                      <div className="flex items-center gap-1.5 pt-0.5">
+                        {[
+                          { label: 'Trắng', color: '#ffffff' },
+                          { label: 'Vàng', color: '#facc15' },
+                          { label: 'Cyan', color: '#06b6d4' },
+                          { label: 'Xanh Lá', color: '#22c55e' },
+                          { label: 'Đỏ', color: '#ef4444' },
+                          { label: 'Tím', color: '#a855f7' },
+                          { label: 'Hồng', color: '#ec4899' }
+                        ].map((p) => (
+                          <button
+                            key={p.color}
+                            type="button"
+                            onClick={() => setBeamBorderColor(p.color)}
+                            className="w-4 h-4 rounded-full border border-slate-600 hover:scale-110 transition-transform cursor-pointer shadow-sm"
+                            style={{ backgroundColor: p.color }}
+                            title={p.label}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Độ dày viền */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-xs text-slate-300">
+                        <span>Độ Dày Viền:</span>
+                        <NumberInput
+                          value={beamBorderWidth}
+                          onChange={setBeamBorderWidth}
+                          min={1} max={40} step={1}
+                          suffix="px"
+                          className="w-16"
+                        />
+                      </div>
+                      <input
+                        type="range"
+                        min="1"
+                        max="40"
+                        value={beamBorderWidth}
+                        onChange={(e) => setBeamBorderWidth(Number(e.target.value))}
+                        className="accent-sky-400 cursor-pointer h-1.5"
+                      />
+                    </div>
+
+                    {/* Kích thước viền (Scale) */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-xs text-slate-300">
+                        <span>Kích Thước Khung Viền:</span>
+                        <NumberInput
+                          value={beamBorderScale}
+                          onChange={setBeamBorderScale}
+                          min={50} max={200} step={1}
+                          suffix="%"
+                          className="w-16"
+                        />
+                      </div>
+                      <input
+                        type="range"
+                        min="50"
+                        max="200"
+                        value={beamBorderScale}
+                        onChange={(e) => setBeamBorderScale(Number(e.target.value))}
+                        className="accent-sky-400 cursor-pointer h-1.5"
+                      />
+                      <div className="flex justify-between text-[9px] text-slate-400">
+                        <span>50%</span><span>100% (Chuẩn)</span><span>200%</span>
+                      </div>
+                    </div>
+
+                    {/* Vị trí ngang viền X */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-xs text-slate-300">
+                        <span>Vị Trí Ngang Viền (X):</span>
+                        <NumberInput
+                          value={beamBorderOffsetX}
+                          onChange={setBeamBorderOffsetX}
+                          min={-200} max={200} step={1}
+                          suffix="px"
+                          className="w-16"
+                        />
+                      </div>
+                      <input
+                        type="range"
+                        min="-200"
+                        max="200"
+                        value={beamBorderOffsetX}
+                        onChange={(e) => setBeamBorderOffsetX(Number(e.target.value))}
+                        className="accent-sky-400 cursor-pointer h-1.5"
+                      />
+                    </div>
+
+                    {/* Vị trí dọc viền Y */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-xs text-slate-300">
+                        <span>Vị Trí Dọc Viền (Y):</span>
+                        <NumberInput
+                          value={beamBorderOffsetY}
+                          onChange={setBeamBorderOffsetY}
+                          min={-200} max={200} step={1}
+                          suffix="px"
+                          className="w-16"
+                        />
+                      </div>
+                      <input
+                        type="range"
+                        min="-200"
+                        max="200"
+                        value={beamBorderOffsetY}
+                        onChange={(e) => setBeamBorderOffsetY(Number(e.target.value))}
+                        className="accent-sky-400 cursor-pointer h-1.5"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBeamBorderScale(100);
+                        setBeamBorderOffsetX(0);
+                        setBeamBorderOffsetY(0);
+                      }}
+                      className="py-1 px-2 text-[10px] rounded border border-slate-600 text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer text-center"
+                    >
+                      🔄 Đặt lại khung viền về tâm
+                    </button>
+                  </div>
+                )}
+
+                {/* === CÁC TÙY CHỌN CHO KHUNG ẢNH PNG === */}
+                {beamBorderMode === 'image' && (
+                  <div className="flex flex-col gap-2.5 pt-1">
+                    {/* 2 Mục mẫu mặc định: Kính Lúp & Khung Ngang */}
+                    <div className="flex flex-col gap-2 p-2 bg-slate-950/60 rounded-xl border border-sky-500/30">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
+                          <span>🗂️</span> Danh Mục Khung PNG:
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {selectedBeamFrameCategory === 'khung-ngang'
+                            ? `Khung Ngang (${KHUNG_NGANG_FRAMES.length})`
+                            : `Kính Lúp (${KINH_LUP_FRAMES.length})`}
+                        </span>
+                      </div>
+
+                      {/* 2 Tab chọn mục mặc định: Kính Lúp & Khung Ngang */}
+                      <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-900 rounded-lg border border-slate-700">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedBeamFrameCategory('kinh-lup');
+                            if (!selectedBeamFrameId?.startsWith('kinh-lup')) {
+                              handleSelectBeamFramePreset(KINH_LUP_FRAMES[0]);
+                            }
+                          }}
+                          className={`py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${selectedBeamFrameCategory === 'kinh-lup'
+                              ? 'bg-sky-600 text-white font-bold shadow-md ring-1 ring-sky-300/40'
+                              : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                            }`}
+                        >
+                          <span>🔍</span> Kính Lúp ({KINH_LUP_FRAMES.length})
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedBeamFrameCategory('khung-ngang');
+                            if (!selectedBeamFrameId?.startsWith('khung-ngang')) {
+                              handleSelectBeamFramePreset(KHUNG_NGANG_FRAMES[0]);
+                            }
+                          }}
+                          className={`py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${selectedBeamFrameCategory === 'khung-ngang'
+                              ? 'bg-sky-600 text-white font-bold shadow-md ring-1 ring-sky-300/40'
+                              : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                            }`}
+                        >
+                          <span>🖼️</span> Khung Ngang ({KHUNG_NGANG_FRAMES.length})
+                        </button>
+                      </div>
+
+                      {/* Lưới các mẫu khung trong danh mục */}
+                      <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto p-1.5 bg-slate-900/60 rounded-lg border border-slate-800/80 custom-scrollbar">
+                        {(selectedBeamFrameCategory === 'khung-ngang' ? KHUNG_NGANG_FRAMES : KINH_LUP_FRAMES).map((frame) => {
+                          const isSelected = selectedBeamFrameId === frame.id;
+                          return (
+                            <button
+                              key={frame.id}
+                              type="button"
+                              onClick={() => handleSelectBeamFramePreset(frame)}
+                              className={`relative flex flex-col items-center gap-1 p-1.5 rounded-lg border transition-all cursor-pointer group ${isSelected
+                                  ? 'bg-sky-950/80 border-sky-400 ring-2 ring-sky-400/50 shadow-md'
+                                  : 'bg-slate-850/80 border-slate-700/80 hover:border-sky-500/50 hover:bg-slate-800'
                                 }`}
-                              >
-                                {style.label}
-                              </button>
-                            ))}
-                          </div>
+                              title={frame.name}
+                            >
+                              <div className="w-12 h-12 flex items-center justify-center rounded bg-slate-950/70 p-1 border border-slate-800/60 group-hover:scale-105 transition-transform overflow-hidden">
+                                <img
+                                  src={frame.thumbUrl || frame.src}
+                                  alt={frame.name}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="max-w-full max-h-full object-contain pointer-events-none drop-shadow"
+                                />
+                              </div>
+                              <span className={`text-[10px] truncate w-full text-center ${isSelected ? 'text-sky-300 font-bold' : 'text-slate-400 group-hover:text-slate-200'
+                                }`}>
+                                {frame.name}
+                              </span>
+                              {isSelected && (
+                                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_6px_#38bdf8]" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Tùy chọn tải khung PNG riêng từ máy */}
+                      <div className="flex gap-2 items-center pt-1 border-t border-slate-800">
+                        <label className="flex-1 py-1.5 px-2 rounded-lg border border-dashed border-sky-500/40 text-center text-[11px] text-sky-300 cursor-pointer hover:bg-sky-500/10 transition-colors flex items-center justify-center gap-1.5">
+                          <span>📂</span> Hoặc tải khung PNG từ máy...
+                          <input type="file" accept="image/png,image/*" className="hidden" onChange={handleBeamFrameUpload} />
+                        </label>
+                        {selectedBeamFrameId === 'custom' && beamFrameImg && (
+                          <button
+                            type="button"
+                            onClick={handleBeamFrameClear}
+                            className="p-1 px-2 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 text-[10px] cursor-pointer"
+                            title="Bỏ khung tự tải, về kính lúp mặc định"
+                          >
+                            Về mặc định
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {beamFrameImg ? (
+                      <>
+                        {/* Chuyển đổi giữa Tỉ lệ đồng đều (%) và Rộng & Cao riêng (px) */}
+                        <div className="flex items-center justify-between pt-1">
+                          <label className="flex items-center gap-2 cursor-pointer text-xs select-none">
+                            <input
+                              type="checkbox"
+                              checked={useBeamFrameDimensions}
+                              onChange={(e) => {
+                                const enabled = e.target.checked;
+                                setUseBeamFrameDimensions(enabled);
+                                if (enabled && (!beamFrameWidth || !beamFrameHeight)) {
+                                  const imgW = beamFrameImg.naturalWidth || beamFrameImg.width || 260;
+                                  const imgH = beamFrameImg.naturalHeight || beamFrameImg.height || 260;
+                                  const aspect = imgW / imgH;
+                                  let w = 260;
+                                  let h = Math.round(260 / aspect);
+                                  if (aspect >= 2.0) {
+                                    w = 380;
+                                    h = Math.round(380 / aspect);
+                                  } else if (aspect < 1.0) {
+                                    h = 280;
+                                    w = Math.round(280 * aspect);
+                                  }
+                                  setBeamFrameWidth(w);
+                                  setBeamFrameHeight(h);
+                                }
+                              }}
+                              className="w-3.5 h-3.5 accent-sky-500 rounded cursor-pointer"
+                            />
+                            <span className={useBeamFrameDimensions ? 'text-sky-300 font-bold' : 'text-slate-400'}>
+                              Rộng & Cao riêng của khung ảnh
+                            </span>
+                          </label>
                         </div>
 
-                        {/* Màu viền */}
-                        <div className="flex flex-col gap-1.5">
-                          <div className="flex items-center justify-between text-xs text-slate-300">
-                            <span>Màu viền:</span>
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                type="color"
-                                value={beamBorderColor}
-                                onChange={(e) => setBeamBorderColor(e.target.value)}
-                                className="w-5 h-5 rounded cursor-pointer border border-slate-600 bg-transparent p-0"
+                        {!useBeamFrameDimensions ? (
+                          /* Kích thước khung ảnh theo % độc lập */
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center justify-between text-xs text-slate-300">
+                              <span>Kích Thước Khung Ảnh:</span>
+                              <NumberInput
+                                value={beamFrameScale}
+                                onChange={setBeamFrameScale}
+                                min={20} max={400} step={1}
+                                suffix="%"
+                                className="w-16"
                               />
-                              <span className="text-[11px] font-mono text-white">{beamBorderColor}</span>
+                            </div>
+                            <input
+                              type="range"
+                              min="20"
+                              max="400"
+                              value={beamFrameScale}
+                              onChange={(e) => setBeamFrameScale(Number(e.target.value))}
+                              className="accent-sky-400 cursor-pointer h-1.5"
+                            />
+                            <div className="flex justify-between text-[9px] text-slate-400">
+                              <span>20%</span><span>100% (Chuẩn ảnh gốc)</span><span>400%</span>
                             </div>
                           </div>
-                          {/* Presets màu viền đẹp mắt */}
-                          <div className="flex items-center gap-1.5 pt-0.5">
-                            {[
-                              { label: 'Trắng', color: '#ffffff' },
-                              { label: 'Vàng', color: '#facc15' },
-                              { label: 'Cyan', color: '#06b6d4' },
-                              { label: 'Xanh Lá', color: '#22c55e' },
-                              { label: 'Đỏ', color: '#ef4444' },
-                              { label: 'Tím', color: '#a855f7' },
-                              { label: 'Hồng', color: '#ec4899' }
-                            ].map((p) => (
-                              <button
-                                key={p.color}
-                                type="button"
-                                onClick={() => setBeamBorderColor(p.color)}
-                                className="w-4 h-4 rounded-full border border-slate-600 hover:scale-110 transition-transform cursor-pointer shadow-sm"
-                                style={{ backgroundColor: p.color }}
-                                title={p.label}
+                        ) : (
+                          /* Nhập chiều rộng & chiều cao riêng cho khung */
+                          <div className="flex flex-col gap-2">
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center justify-between text-xs text-slate-300">
+                                <span>Chiều Rộng Khung (W):</span>
+                                <NumberInput
+                                  value={beamFrameWidth}
+                                  onChange={setBeamFrameWidth}
+                                  min={30} max={800} step={2}
+                                  suffix="px"
+                                  className="w-16"
+                                />
+                              </div>
+                              <input
+                                type="range"
+                                min="30"
+                                max="800"
+                                value={beamFrameWidth}
+                                onChange={(e) => setBeamFrameWidth(Number(e.target.value))}
+                                className="accent-sky-400 cursor-pointer h-1.5"
                               />
-                            ))}
+                            </div>
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center justify-between text-xs text-slate-300">
+                                <span>Chiều Cao Khung (H):</span>
+                                <NumberInput
+                                  value={beamFrameHeight}
+                                  onChange={setBeamFrameHeight}
+                                  min={30} max={800} step={2}
+                                  suffix="px"
+                                  className="w-16"
+                                />
+                              </div>
+                              <input
+                                type="range"
+                                min="30"
+                                max="800"
+                                value={beamFrameHeight}
+                                onChange={(e) => setBeamFrameHeight(Number(e.target.value))}
+                                className="accent-sky-400 cursor-pointer h-1.5"
+                              />
+                            </div>
                           </div>
-                        </div>
+                        )}
 
-                        {/* Độ dày viền */}
+                        {/* Vị trí ngang khung X */}
                         <div className="flex flex-col gap-1">
                           <div className="flex items-center justify-between text-xs text-slate-300">
-                            <span>Độ Dày Viền:</span>
+                            <span>Vị Trí Ngang Khung (X):</span>
                             <NumberInput
-                              value={beamBorderWidth}
-                              onChange={setBeamBorderWidth}
-                              min={1} max={40} step={1}
+                              value={beamFrameOffsetX}
+                              onChange={setBeamFrameOffsetX}
+                              min={-400} max={400} step={1}
                               suffix="px"
                               className="w-16"
                             />
                           </div>
                           <input
                             type="range"
-                            min="1"
-                            max="40"
-                            value={beamBorderWidth}
-                            onChange={(e) => setBeamBorderWidth(Number(e.target.value))}
+                            min="-400"
+                            max="400"
+                            value={beamFrameOffsetX}
+                            onChange={(e) => setBeamFrameOffsetX(Number(e.target.value))}
                             className="accent-sky-400 cursor-pointer h-1.5"
                           />
                         </div>
 
-                        {/* Kích thước viền (Scale) */}
+                        {/* Vị trí dọc khung Y */}
                         <div className="flex flex-col gap-1">
                           <div className="flex items-center justify-between text-xs text-slate-300">
-                            <span>Kích Thước Khung Viền:</span>
+                            <span>Vị Trí Dọc Khung (Y):</span>
                             <NumberInput
-                              value={beamBorderScale}
-                              onChange={setBeamBorderScale}
-                              min={50} max={200} step={1}
+                              value={beamFrameOffsetY}
+                              onChange={setBeamFrameOffsetY}
+                              min={-400} max={400} step={1}
+                              suffix="px"
+                              className="w-16"
+                            />
+                          </div>
+                          <input
+                            type="range"
+                            min="-400"
+                            max="400"
+                            value={beamFrameOffsetY}
+                            onChange={(e) => setBeamFrameOffsetY(Number(e.target.value))}
+                            className="accent-sky-400 cursor-pointer h-1.5"
+                          />
+                        </div>
+
+                        {/* D-Pad điều hướng vị trí khung ảnh */}
+                        <div className="flex flex-col gap-2 p-2 bg-slate-950/60 rounded-xl border border-sky-500/30">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
+                              <span>🕹️</span> Dịch Khung Ảnh:
+                            </span>
+                            <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded border border-slate-700">
+                              {[1, 5, 10, 20].map((step) => (
+                                <button
+                                  key={step}
+                                  type="button"
+                                  onClick={() => setOverlayMoveStep(step)}
+                                  className={`px-1.5 py-0.5 text-[9px] font-mono rounded transition-colors cursor-pointer ${overlayMoveStep === step
+                                      ? 'bg-sky-600 text-white font-bold shadow'
+                                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                                    }`}
+                                >
+                                  {step}px
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-center py-0.5">
+                            <div className="grid grid-cols-3 gap-1.5 w-36">
+                              <div />
+                              <button
+                                type="button"
+                                onClick={() => setBeamFrameOffsetY((prev) => Math.max(-400, prev - overlayMoveStep))}
+                                className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                                title={`Dịch Lên ${overlayMoveStep}px`}
+                              >
+                                <span className="text-sm font-bold">▲</span>
+                              </button>
+                              <div />
+
+                              <button
+                                type="button"
+                                onClick={() => setBeamFrameOffsetX((prev) => Math.max(-400, prev - overlayMoveStep))}
+                                className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                                title={`Dịch Trái ${overlayMoveStep}px`}
+                              >
+                                <span className="text-sm font-bold">◄</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => { setBeamFrameOffsetX(0); setBeamFrameOffsetY(0); }}
+                                className="h-8 flex flex-col items-center justify-center rounded-lg bg-slate-850 hover:bg-slate-750 border border-slate-700 text-slate-400 hover:text-white active:scale-95 transition-all cursor-pointer"
+                                title="Khớp tâm vệt sáng (0, 0)"
+                              >
+                                <RotateCcw size={12} />
+                                <span className="text-[8px] mt-0.5 font-mono">0,0</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setBeamFrameOffsetX((prev) => Math.min(400, prev + overlayMoveStep))}
+                                className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                                title={`Dịch Phải ${overlayMoveStep}px`}
+                              >
+                                <span className="text-sm font-bold">►</span>
+                              </button>
+
+                              <div />
+                              <button
+                                type="button"
+                                onClick={() => setBeamFrameOffsetY((prev) => Math.min(400, prev + overlayMoveStep))}
+                                className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                                title={`Dịch Xuống ${overlayMoveStep}px`}
+                              >
+                                <span className="text-sm font-bold">▼</span>
+                              </button>
+                              <div />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Xoay khung ảnh */}
+                        <div className="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800">
+                          <div className="flex items-center justify-between text-xs text-slate-300">
+                            <span>🔄 Xoay Khung Ảnh:</span>
+                            <NumberInput
+                              value={beamFrameRotation}
+                              onChange={setBeamFrameRotation}
+                              min={-180} max={180} step={1}
+                              suffix="°"
+                              className="w-16"
+                            />
+                          </div>
+                          <div className="grid grid-cols-4 gap-1">
+                            {[
+                              { label: '-90°', val: -90 },
+                              { label: '0°', val: 0 },
+                              { label: '+90°', val: 90 },
+                              { label: '180°', val: 180 }
+                            ].map((opt) => (
+                              <button
+                                key={opt.val}
+                                type="button"
+                                onClick={() => setBeamFrameRotation(opt.val)}
+                                className={`py-1 text-[10px] font-semibold rounded border transition-colors cursor-pointer ${beamFrameRotation === opt.val
+                                    ? 'bg-sky-600 text-white border-sky-400 shadow-xs'
+                                    : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
+                                  }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            type="range"
+                            min="-180"
+                            max="180"
+                            value={beamFrameRotation}
+                            onChange={(e) => setBeamFrameRotation(Number(e.target.value))}
+                            className="accent-sky-400 cursor-pointer h-1.5"
+                          />
+                        </div>
+
+                        {/* Độ đậm khung ảnh */}
+                        <div className="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
+                          <div className="flex items-center justify-between text-xs text-slate-300">
+                            <span>Độ Đậm Khung Ảnh (Opacity):</span>
+                            <NumberInput
+                              value={beamFrameOpacity}
+                              onChange={setBeamFrameOpacity}
+                              min={10} max={100} step={1}
                               suffix="%"
                               className="w-16"
                             />
                           </div>
                           <input
                             type="range"
-                            min="50"
-                            max="200"
-                            value={beamBorderScale}
-                            onChange={(e) => setBeamBorderScale(Number(e.target.value))}
-                            className="accent-sky-400 cursor-pointer h-1.5"
-                          />
-                          <div className="flex justify-between text-[9px] text-slate-400">
-                            <span>50%</span><span>100% (Chuẩn)</span><span>200%</span>
-                          </div>
-                        </div>
-
-                        {/* Vị trí ngang viền X */}
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center justify-between text-xs text-slate-300">
-                            <span>Vị Trí Ngang Viền (X):</span>
-                            <NumberInput
-                              value={beamBorderOffsetX}
-                              onChange={setBeamBorderOffsetX}
-                              min={-200} max={200} step={1}
-                              suffix="px"
-                              className="w-16"
-                            />
-                          </div>
-                          <input
-                            type="range"
-                            min="-200"
-                            max="200"
-                            value={beamBorderOffsetX}
-                            onChange={(e) => setBeamBorderOffsetX(Number(e.target.value))}
-                            className="accent-sky-400 cursor-pointer h-1.5"
-                          />
-                        </div>
-
-                        {/* Vị trí dọc viền Y */}
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center justify-between text-xs text-slate-300">
-                            <span>Vị Trí Dọc Viền (Y):</span>
-                            <NumberInput
-                              value={beamBorderOffsetY}
-                              onChange={setBeamBorderOffsetY}
-                              min={-200} max={200} step={1}
-                              suffix="px"
-                              className="w-16"
-                            />
-                          </div>
-                          <input
-                            type="range"
-                            min="-200"
-                            max="200"
-                            value={beamBorderOffsetY}
-                            onChange={(e) => setBeamBorderOffsetY(Number(e.target.value))}
+                            min="10"
+                            max="100"
+                            value={beamFrameOpacity}
+                            onChange={(e) => setBeamFrameOpacity(Number(e.target.value))}
                             className="accent-sky-400 cursor-pointer h-1.5"
                           />
                         </div>
@@ -3334,446 +3723,27 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                         <button
                           type="button"
                           onClick={() => {
-                            setBeamBorderScale(100);
-                            setBeamBorderOffsetX(0);
-                            setBeamBorderOffsetY(0);
+                            setBeamFrameScale(100);
+                            setUseBeamFrameDimensions(false);
+                            setBeamFrameOffsetX(0);
+                            setBeamFrameOffsetY(0);
+                            setBeamFrameRotation(0);
                           }}
                           className="py-1 px-2 text-[10px] rounded border border-slate-600 text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer text-center"
                         >
-                          🔄 Đặt lại khung viền về tâm
+                          🔄 Đặt lại khung ảnh về tâm
                         </button>
-                      </div>
-                    )}
-
-                    {/* === CÁC TÙY CHỌN CHO KHUNG ẢNH PNG === */}
-                    {beamBorderMode === 'image' && (
-                      <div className="flex flex-col gap-2.5 pt-1">
-                        {/* 2 Mục mẫu mặc định: Kính Lúp & Khung Ngang */}
-                        <div className="flex flex-col gap-2 p-2 bg-slate-950/60 rounded-xl border border-sky-500/30">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
-                              <span>🗂️</span> Danh Mục Khung PNG:
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              {selectedBeamFrameCategory === 'khung-ngang'
-                                ? `Khung Ngang (${KHUNG_NGANG_FRAMES.length})`
-                                : `Kính Lúp (${KINH_LUP_FRAMES.length})`}
-                            </span>
-                          </div>
-
-                          {/* 2 Tab chọn mục mặc định: Kính Lúp & Khung Ngang */}
-                          <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-900 rounded-lg border border-slate-700">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedBeamFrameCategory('kinh-lup');
-                                if (!selectedBeamFrameId?.startsWith('kinh-lup')) {
-                                  handleSelectBeamFramePreset(KINH_LUP_FRAMES[0]);
-                                }
-                              }}
-                              className={`py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                selectedBeamFrameCategory === 'kinh-lup'
-                                  ? 'bg-sky-600 text-white font-bold shadow-md ring-1 ring-sky-300/40'
-                                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                              }`}
-                            >
-                              <span>🔍</span> Kính Lúp ({KINH_LUP_FRAMES.length})
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedBeamFrameCategory('khung-ngang');
-                                if (!selectedBeamFrameId?.startsWith('khung-ngang')) {
-                                  handleSelectBeamFramePreset(KHUNG_NGANG_FRAMES[0]);
-                                }
-                              }}
-                              className={`py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                selectedBeamFrameCategory === 'khung-ngang'
-                                  ? 'bg-sky-600 text-white font-bold shadow-md ring-1 ring-sky-300/40'
-                                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                              }`}
-                            >
-                              <span>🖼️</span> Khung Ngang ({KHUNG_NGANG_FRAMES.length})
-                            </button>
-                          </div>
-
-                          {/* Lưới các mẫu khung trong danh mục */}
-                          <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto p-1.5 bg-slate-900/60 rounded-lg border border-slate-800/80 custom-scrollbar">
-                            {(selectedBeamFrameCategory === 'khung-ngang' ? KHUNG_NGANG_FRAMES : KINH_LUP_FRAMES).map((frame) => {
-                              const isSelected = selectedBeamFrameId === frame.id;
-                              return (
-                                <button
-                                  key={frame.id}
-                                  type="button"
-                                  onClick={() => handleSelectBeamFramePreset(frame)}
-                                  className={`relative flex flex-col items-center gap-1 p-1.5 rounded-lg border transition-all cursor-pointer group ${
-                                    isSelected
-                                      ? 'bg-sky-950/80 border-sky-400 ring-2 ring-sky-400/50 shadow-md'
-                                      : 'bg-slate-850/80 border-slate-700/80 hover:border-sky-500/50 hover:bg-slate-800'
-                                  }`}
-                                  title={frame.name}
-                                >
-                                  <div className="w-12 h-12 flex items-center justify-center rounded bg-slate-950/70 p-1 border border-slate-800/60 group-hover:scale-105 transition-transform overflow-hidden">
-                                    <img
-                                      src={frame.thumbUrl || frame.src}
-                                      alt={frame.name}
-                                      loading="lazy"
-                                      decoding="async"
-                                      className="max-w-full max-h-full object-contain pointer-events-none drop-shadow"
-                                    />
-                                  </div>
-                                  <span className={`text-[10px] truncate w-full text-center ${
-                                    isSelected ? 'text-sky-300 font-bold' : 'text-slate-400 group-hover:text-slate-200'
-                                  }`}>
-                                    {frame.name}
-                                  </span>
-                                  {isSelected && (
-                                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_6px_#38bdf8]" />
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {/* Tùy chọn tải khung PNG riêng từ máy */}
-                          <div className="flex gap-2 items-center pt-1 border-t border-slate-800">
-                            <label className="flex-1 py-1.5 px-2 rounded-lg border border-dashed border-sky-500/40 text-center text-[11px] text-sky-300 cursor-pointer hover:bg-sky-500/10 transition-colors flex items-center justify-center gap-1.5">
-                              <span>📂</span> Hoặc tải khung PNG từ máy...
-                              <input type="file" accept="image/png,image/*" className="hidden" onChange={handleBeamFrameUpload} />
-                            </label>
-                            {selectedBeamFrameId === 'custom' && beamFrameImg && (
-                              <button
-                                type="button"
-                                onClick={handleBeamFrameClear}
-                                className="p-1 px-2 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 text-[10px] cursor-pointer"
-                                title="Bỏ khung tự tải, về kính lúp mặc định"
-                              >
-                                Về mặc định
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {beamFrameImg ? (
-                          <>
-                            {/* Chuyển đổi giữa Tỉ lệ đồng đều (%) và Rộng & Cao riêng (px) */}
-                            <div className="flex items-center justify-between pt-1">
-                              <label className="flex items-center gap-2 cursor-pointer text-xs select-none">
-                                <input
-                                  type="checkbox"
-                                  checked={useBeamFrameDimensions}
-                                  onChange={(e) => {
-                                    const enabled = e.target.checked;
-                                    setUseBeamFrameDimensions(enabled);
-                                    if (enabled && (!beamFrameWidth || !beamFrameHeight)) {
-                                      const imgW = beamFrameImg.naturalWidth || beamFrameImg.width || 260;
-                                      const imgH = beamFrameImg.naturalHeight || beamFrameImg.height || 260;
-                                      const aspect = imgW / imgH;
-                                      let w = 260;
-                                      let h = Math.round(260 / aspect);
-                                      if (aspect >= 2.0) {
-                                        w = 380;
-                                        h = Math.round(380 / aspect);
-                                      } else if (aspect < 1.0) {
-                                        h = 280;
-                                        w = Math.round(280 * aspect);
-                                      }
-                                      setBeamFrameWidth(w);
-                                      setBeamFrameHeight(h);
-                                    }
-                                  }}
-                                  className="w-3.5 h-3.5 accent-sky-500 rounded cursor-pointer"
-                                />
-                                <span className={useBeamFrameDimensions ? 'text-sky-300 font-bold' : 'text-slate-400'}>
-                                  Rộng & Cao riêng của khung ảnh
-                                </span>
-                              </label>
-                            </div>
-
-                            {!useBeamFrameDimensions ? (
-                              /* Kích thước khung ảnh theo % độc lập */
-                              <div className="flex flex-col gap-1">
-                                <div className="flex items-center justify-between text-xs text-slate-300">
-                                  <span>Kích Thước Khung Ảnh:</span>
-                                  <NumberInput
-                                    value={beamFrameScale}
-                                    onChange={setBeamFrameScale}
-                                    min={20} max={400} step={1}
-                                    suffix="%"
-                                    className="w-16"
-                                  />
-                                </div>
-                                <input
-                                  type="range"
-                                  min="20"
-                                  max="400"
-                                  value={beamFrameScale}
-                                  onChange={(e) => setBeamFrameScale(Number(e.target.value))}
-                                  className="accent-sky-400 cursor-pointer h-1.5"
-                                />
-                                <div className="flex justify-between text-[9px] text-slate-400">
-                                  <span>20%</span><span>100% (Chuẩn ảnh gốc)</span><span>400%</span>
-                                </div>
-                              </div>
-                            ) : (
-                              /* Nhập chiều rộng & chiều cao riêng cho khung */
-                              <div className="flex flex-col gap-2">
-                                <div className="flex flex-col gap-1">
-                                  <div className="flex items-center justify-between text-xs text-slate-300">
-                                    <span>Chiều Rộng Khung (W):</span>
-                                    <NumberInput
-                                      value={beamFrameWidth}
-                                      onChange={setBeamFrameWidth}
-                                      min={30} max={800} step={2}
-                                      suffix="px"
-                                      className="w-16"
-                                    />
-                                  </div>
-                                  <input
-                                    type="range"
-                                    min="30"
-                                    max="800"
-                                    value={beamFrameWidth}
-                                    onChange={(e) => setBeamFrameWidth(Number(e.target.value))}
-                                    className="accent-sky-400 cursor-pointer h-1.5"
-                                  />
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                  <div className="flex items-center justify-between text-xs text-slate-300">
-                                    <span>Chiều Cao Khung (H):</span>
-                                    <NumberInput
-                                      value={beamFrameHeight}
-                                      onChange={setBeamFrameHeight}
-                                      min={30} max={800} step={2}
-                                      suffix="px"
-                                      className="w-16"
-                                    />
-                                  </div>
-                                  <input
-                                    type="range"
-                                    min="30"
-                                    max="800"
-                                    value={beamFrameHeight}
-                                    onChange={(e) => setBeamFrameHeight(Number(e.target.value))}
-                                    className="accent-sky-400 cursor-pointer h-1.5"
-                                  />
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Vị trí ngang khung X */}
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center justify-between text-xs text-slate-300">
-                                <span>Vị Trí Ngang Khung (X):</span>
-                                <NumberInput
-                                  value={beamFrameOffsetX}
-                                  onChange={setBeamFrameOffsetX}
-                                  min={-400} max={400} step={1}
-                                  suffix="px"
-                                  className="w-16"
-                                />
-                              </div>
-                              <input
-                                type="range"
-                                min="-400"
-                                max="400"
-                                value={beamFrameOffsetX}
-                                onChange={(e) => setBeamFrameOffsetX(Number(e.target.value))}
-                                className="accent-sky-400 cursor-pointer h-1.5"
-                              />
-                            </div>
-
-                            {/* Vị trí dọc khung Y */}
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center justify-between text-xs text-slate-300">
-                                <span>Vị Trí Dọc Khung (Y):</span>
-                                <NumberInput
-                                  value={beamFrameOffsetY}
-                                  onChange={setBeamFrameOffsetY}
-                                  min={-400} max={400} step={1}
-                                  suffix="px"
-                                  className="w-16"
-                                />
-                              </div>
-                              <input
-                                type="range"
-                                min="-400"
-                                max="400"
-                                value={beamFrameOffsetY}
-                                onChange={(e) => setBeamFrameOffsetY(Number(e.target.value))}
-                                className="accent-sky-400 cursor-pointer h-1.5"
-                              />
-                            </div>
-
-                            {/* D-Pad điều hướng vị trí khung ảnh */}
-                            <div className="flex flex-col gap-2 p-2 bg-slate-950/60 rounded-xl border border-sky-500/30">
-                              <div className="flex items-center justify-between">
-                                <span className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
-                                  <span>🕹️</span> Dịch Khung Ảnh:
-                                </span>
-                                <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded border border-slate-700">
-                                  {[1, 5, 10, 20].map((step) => (
-                                    <button
-                                      key={step}
-                                      type="button"
-                                      onClick={() => setOverlayMoveStep(step)}
-                                      className={`px-1.5 py-0.5 text-[9px] font-mono rounded transition-colors cursor-pointer ${
-                                        overlayMoveStep === step
-                                          ? 'bg-sky-600 text-white font-bold shadow'
-                                          : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                                      }`}
-                                    >
-                                      {step}px
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-
-                              <div className="flex items-center justify-center py-0.5">
-                                <div className="grid grid-cols-3 gap-1.5 w-36">
-                                  <div />
-                                  <button
-                                    type="button"
-                                    onClick={() => setBeamFrameOffsetY((prev) => Math.max(-400, prev - overlayMoveStep))}
-                                    className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                    title={`Dịch Lên ${overlayMoveStep}px`}
-                                  >
-                                    <span className="text-sm font-bold">▲</span>
-                                  </button>
-                                  <div />
-
-                                  <button
-                                    type="button"
-                                    onClick={() => setBeamFrameOffsetX((prev) => Math.max(-400, prev - overlayMoveStep))}
-                                    className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                    title={`Dịch Trái ${overlayMoveStep}px`}
-                                  >
-                                    <span className="text-sm font-bold">◄</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => { setBeamFrameOffsetX(0); setBeamFrameOffsetY(0); }}
-                                    className="h-8 flex flex-col items-center justify-center rounded-lg bg-slate-850 hover:bg-slate-750 border border-slate-700 text-slate-400 hover:text-white active:scale-95 transition-all cursor-pointer"
-                                    title="Khớp tâm vệt sáng (0, 0)"
-                                  >
-                                    <RotateCcw size={12} />
-                                    <span className="text-[8px] mt-0.5 font-mono">0,0</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => setBeamFrameOffsetX((prev) => Math.min(400, prev + overlayMoveStep))}
-                                    className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                    title={`Dịch Phải ${overlayMoveStep}px`}
-                                  >
-                                    <span className="text-sm font-bold">►</span>
-                                  </button>
-
-                                  <div />
-                                  <button
-                                    type="button"
-                                    onClick={() => setBeamFrameOffsetY((prev) => Math.min(400, prev + overlayMoveStep))}
-                                    className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                    title={`Dịch Xuống ${overlayMoveStep}px`}
-                                  >
-                                    <span className="text-sm font-bold">▼</span>
-                                  </button>
-                                  <div />
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Xoay khung ảnh */}
-                            <div className="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800">
-                              <div className="flex items-center justify-between text-xs text-slate-300">
-                                <span>🔄 Xoay Khung Ảnh:</span>
-                                <NumberInput
-                                  value={beamFrameRotation}
-                                  onChange={setBeamFrameRotation}
-                                  min={-180} max={180} step={1}
-                                  suffix="°"
-                                  className="w-16"
-                                />
-                              </div>
-                              <div className="grid grid-cols-4 gap-1">
-                                {[
-                                  { label: '-90°', val: -90 },
-                                  { label: '0°', val: 0 },
-                                  { label: '+90°', val: 90 },
-                                  { label: '180°', val: 180 }
-                                ].map((opt) => (
-                                  <button
-                                    key={opt.val}
-                                    type="button"
-                                    onClick={() => setBeamFrameRotation(opt.val)}
-                                    className={`py-1 text-[10px] font-semibold rounded border transition-colors cursor-pointer ${
-                                      beamFrameRotation === opt.val
-                                        ? 'bg-sky-600 text-white border-sky-400 shadow-xs'
-                                        : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
-                                    }`}
-                                  >
-                                    {opt.label}
-                                  </button>
-                                ))}
-                              </div>
-                              <input
-                                type="range"
-                                min="-180"
-                                max="180"
-                                value={beamFrameRotation}
-                                onChange={(e) => setBeamFrameRotation(Number(e.target.value))}
-                                className="accent-sky-400 cursor-pointer h-1.5"
-                              />
-                            </div>
-
-                            {/* Độ đậm khung ảnh */}
-                            <div className="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
-                              <div className="flex items-center justify-between text-xs text-slate-300">
-                                <span>Độ Đậm Khung Ảnh (Opacity):</span>
-                                <NumberInput
-                                  value={beamFrameOpacity}
-                                  onChange={setBeamFrameOpacity}
-                                  min={10} max={100} step={1}
-                                  suffix="%"
-                                  className="w-16"
-                                />
-                              </div>
-                              <input
-                                type="range"
-                                min="10"
-                                max="100"
-                                value={beamFrameOpacity}
-                                onChange={(e) => setBeamFrameOpacity(Number(e.target.value))}
-                                className="accent-sky-400 cursor-pointer h-1.5"
-                              />
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setBeamFrameScale(100);
-                                setUseBeamFrameDimensions(false);
-                                setBeamFrameOffsetX(0);
-                                setBeamFrameOffsetY(0);
-                                setBeamFrameRotation(0);
-                              }}
-                              className="py-1 px-2 text-[10px] rounded border border-slate-600 text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer text-center"
-                            >
-                              🔄 Đặt lại khung ảnh về tâm
-                            </button>
-                          </>
-                        ) : (
-                          <div className="p-3 rounded-lg border border-dashed border-slate-700 text-center text-xs text-slate-400">
-                            💡 Chưa có ảnh khung PNG. Hãy tải lên ảnh viền kính lúp, đèn pin, hoặc khung viền tùy chọn.
-                          </div>
-                        )}
+                      </>
+                    ) : (
+                      <div className="p-3 rounded-lg border border-dashed border-slate-700 text-center text-xs text-slate-400">
+                        💡 Chưa có ảnh khung PNG. Hãy tải lên ảnh viền kính lúp, đèn pin, hoặc khung viền tùy chọn.
                       </div>
                     )}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
+            </div>
+          )}
 
           {/* TAB: CÀI ĐẶT LỚP PHỦ CHE MÀU (COVER MODE) */}
           {gameMode === 'cover' && (activeSection === 'coverSettings' || (!activeSection && gameMode === 'cover')) && (
@@ -3793,840 +3763,830 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   </span>
                 </div>
               </div>
-                  {/* 📌 CHECKBOX CỐ ĐỊNH VỊ TRÍ LỚP PHỦ VÀO TÂM */}
-                  <label className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
-                    lockPointerToCenter
-                      ? 'bg-amber-500/15 border-amber-500/60 text-amber-200 shadow-sm ring-1 ring-amber-500/30'
-                      : 'bg-slate-950/60 border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-500'
-                  }`}>
-                    <div className="flex items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={lockPointerToCenter}
-                        onChange={(e) => setLockPointerToCenter(e.target.checked)}
-                        className="accent-amber-400 cursor-pointer w-4 h-4 rounded"
-                      />
-                      <div className="flex flex-col">
-                        <span className="text-xs font-bold flex items-center gap-1.5 text-amber-300">
-                          <span>📌</span> Cố định lớp phủ vào tâm
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          Khóa lớp phủ ở giữa để dễ xem và tinh chỉnh
-                        </span>
-                      </div>
-                    </div>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded font-mono ${
-                      lockPointerToCenter ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-400'
-                    }`}>
-                      {lockPointerToCenter ? 'Khóa Tâm' : 'Tự do'}
+              {/* 📌 CHECKBOX CỐ ĐỊNH VỊ TRÍ LỚP PHỦ VÀO TÂM */}
+              <label className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${lockPointerToCenter
+                  ? 'bg-amber-500/15 border-amber-500/60 text-amber-200 shadow-sm ring-1 ring-amber-500/30'
+                  : 'bg-slate-950/60 border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-500'
+                }`}>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={lockPointerToCenter}
+                    onChange={(e) => setLockPointerToCenter(e.target.checked)}
+                    className="accent-amber-400 cursor-pointer w-4 h-4 rounded"
+                  />
+                  <div className="flex flex-col">
+                    <span className="text-xs font-bold flex items-center gap-1.5 text-amber-300">
+                      <span>📌</span> Cố định lớp phủ vào tâm
                     </span>
-                  </label>
-
-                  {/* 📱 ĐỘ LỆCH VỆT SÁNG KHI CHẠM (MOBILE / IPAD) */}
-                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/80 flex flex-col gap-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-sky-300 flex items-center gap-1.5">
-                        <span>📱</span> Lệch Vệt Sáng Khi Chạm:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => { setTouchOffsetX(0); setTouchOffsetY(-120); }}
-                        className="text-[10px] text-sky-400 hover:text-sky-200 underline cursor-pointer"
-                      >
-                        Mặc định (Trên 120px)
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center justify-between text-[10px] text-slate-300">
-                          <span>Lệch Ngang (X):</span>
-                          <NumberInput
-                            value={touchOffsetX}
-                            onChange={setTouchOffsetX}
-                            min={-300}
-                            max={300}
-                            step={5}
-                            suffix="px"
-                            className="w-16"
-                          />
-                        </div>
-                        <input
-                          type="range"
-                          min="-300"
-                          max="300"
-                          step="5"
-                          value={touchOffsetX}
-                          onChange={(e) => setTouchOffsetX(Number(e.target.value))}
-                          className="accent-sky-400 cursor-pointer h-1.5"
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center justify-between text-[10px] text-slate-300">
-                          <span>Lệch Dọc (Y):</span>
-                          <NumberInput
-                            value={touchOffsetY}
-                            onChange={setTouchOffsetY}
-                            min={-300}
-                            max={300}
-                            step={5}
-                            suffix="px"
-                            className="w-16"
-                          />
-                        </div>
-                        <input
-                          type="range"
-                          min="-300"
-                          max="300"
-                          step="5"
-                          value={touchOffsetY}
-                          onChange={(e) => setTouchOffsetY(Number(e.target.value))}
-                          className="accent-sky-400 cursor-pointer h-1.5"
-                        />
-                      </div>
-                    </div>
                     <span className="text-[10px] text-slate-400">
-                      Vệt sáng sẽ hiện lệch ra khỏi đầu ngón tay khi chạm trên Mobile / iPad (âm = lên trên / sang trái)
+                      Khóa lớp phủ ở giữa để dễ xem và tinh chỉnh
                     </span>
                   </div>
+                </div>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded font-mono ${lockPointerToCenter ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-400'
+                  }`}>
+                  {lockPointerToCenter ? 'Khóa Tâm' : 'Tự do'}
+                </span>
+              </label>
 
-                  {/* CHỌN HÌNH DÁNG LỚP PHỦ */}
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs text-purple-300 font-semibold">Hình Dáng Lớp Phủ:</label>
-                    <div className="grid grid-cols-6 gap-1">
-                      {SPOTLIGHT_SHAPES.map((shape) => (
-                        <button
-                          key={shape.id}
-                          type="button"
-                          onClick={() => {
-                            setCoverShape(shape.id);
-                            if (shape.id === 'custom') {
-                              setUseCoverDimensions(true);
-                              if (!coverWidth || !coverHeight) {
-                                setCoverWidth(radius * 2 || 160);
-                                setCoverHeight(radius * 2 || 160);
-                              }
-                            }
-                          }}
-                          className={`flex flex-col items-center justify-center p-1.5 rounded-lg border transition-all cursor-pointer ${
-                            coverShape === shape.id
-                              ? 'bg-purple-500/25 border-purple-400 text-purple-200 shadow-sm ring-1 ring-purple-400'
-                              : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
-                          }`}
-                          title={shape.name}
-                        >
-                          <span className="text-base">{shape.icon}</span>
-                          <span className="text-[9px] mt-0.5 font-medium truncate w-full text-center">{shape.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* KÍCH THƯỚC LỚP PHỦ (BÁN KÍNH HOẶC RỘNG x CAO) */}
-                  <div className="flex flex-col gap-2.5 p-2.5 bg-slate-950/40 rounded-xl border border-purple-500/20">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs text-purple-300 font-semibold flex items-center gap-1.5">
-                        <span>📏 Kích Thước Lớp Phủ:</span>
-                      </label>
-                      {/* Checkbox chuyển đổi: Kích thước đều / Rộng & Cao riêng */}
-                      <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={useCoverDimensions}
-                          onChange={(e) => {
-                            const enabled = e.target.checked;
-                            setUseCoverDimensions(enabled);
-                            if (enabled && (!coverWidth || !coverHeight)) {
-                              setCoverWidth(radius * 2);
-                              setCoverHeight(radius * 2);
-                            }
-                          }}
-                          className="accent-purple-400 cursor-pointer w-3.5 h-3.5 rounded"
-                        />
-                        <span className={useCoverDimensions ? 'text-purple-300 font-bold' : 'text-slate-400'}>
-                          Rộng & Cao riêng
-                        </span>
-                      </label>
-                    </div>
-
-                    {!useCoverDimensions ? (
-                      /* CHẾ ĐỘ 1: KÍCH THƯỚC ĐỒNG ĐỀU (BÁN KÍNH) VỚI Ô NHẬP & NÚT TĂNG GIẢM NHANH */
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-slate-400 font-medium">Bán kính (R):</span>
-                          
-                          {/* Bộ điều khiển: Nút giảm (-) | Ô nhập số | Nút tăng (+) */}
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setRadius((prev) => Math.max(10, prev - 10))}
-                              className="w-6 h-6 flex items-center justify-center bg-slate-750 hover:bg-slate-700 active:bg-slate-650 text-slate-200 hover:text-white rounded border border-slate-600 font-bold text-xs transition-colors cursor-pointer"
-                              title="Giảm 10px"
-                            >
-                              -
-                            </button>
-                            <NumberInput
-                              min={10}
-                              max={600}
-                              value={radius}
-                              onChange={(val) => setRadius(val)}
-                              className="w-14 px-1.5 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-purple-400 font-mono font-bold"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setRadius((prev) => Math.min(500, prev + 10))}
-                              className="w-6 h-6 flex items-center justify-center bg-slate-750 hover:bg-slate-700 active:bg-slate-650 text-slate-200 hover:text-white rounded border border-slate-600 font-bold text-xs transition-colors cursor-pointer"
-                              title="Tăng 10px"
-                            >
-                              +
-                            </button>
-                            <span className="text-[11px] text-slate-400 ml-0.5 font-mono">px</span>
-                          </div>
-                        </div>
-
-                        {/* Thanh trượt kéo thả */}
-                        <input
-                          type="range"
-                          min="10"
-                          max="300"
-                          value={radius}
-                          onChange={(e) => setRadius(Number(e.target.value))}
-                          className="accent-purple-400 cursor-pointer h-1.5"
-                        />
-
-                        {/* Nút bấm nhanh các mức kích thước phổ biến */}
-                        <div className="flex items-center gap-1 pt-0.5">
-                          {[
-                            { label: 'Nhỏ (50)', val: 50 },
-                            { label: 'Vừa (80)', val: 80 },
-                            { label: 'Lớn (120)', val: 120 },
-                            { label: 'Cực đại (180)', val: 180 }
-                          ].map((preset) => (
-                            <button
-                              key={preset.val}
-                              type="button"
-                              onClick={() => setRadius(preset.val)}
-                              className={`flex-1 py-1 text-[10px] rounded border transition-colors cursor-pointer ${
-                                radius === preset.val
-                                  ? 'bg-purple-500/30 border-purple-400 text-purple-200 font-bold shadow'
-                                  : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
-                              }`}
-                            >
-                              {preset.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      /* CHẾ ĐỘ 2: TÙY CHỌN NHẬP CHIỀU CAO & CHIỀU RỘNG ĐỘC LẬP */
-                      <div className="flex flex-col gap-2.5 pt-1">
-                        {/* Chiều rộng (Width) */}
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center justify-between text-xs text-slate-300">
-                            <span className="text-[11px] text-slate-400">Chiều Rộng (W):</span>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setCoverWidth((prev) => Math.max(20, prev - 20))}
-                                className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
-                                title="Giảm 20px"
-                              >
-                                -
-                              </button>
-                              <NumberInput
-                                min={20}
-                                max={800}
-                                value={coverWidth}
-                                onChange={(val) => setCoverWidth(val)}
-                                className="w-14 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-purple-400 font-mono font-bold"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setCoverWidth((prev) => Math.min(800, prev + 20))}
-                                className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
-                                title="Tăng 20px"
-                              >
-                                +
-                              </button>
-                              <span className="text-[10px] text-slate-400 font-mono">px</span>
-                            </div>
-                          </div>
-                          <input
-                            type="range"
-                            min="20"
-                            max="600"
-                            value={coverWidth}
-                            onChange={(e) => setCoverWidth(Number(e.target.value))}
-                            className="accent-purple-400 cursor-pointer h-1.5"
-                          />
-                        </div>
-
-                        {/* Chiều cao (Height) */}
-                        <div className="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
-                          <div className="flex items-center justify-between text-xs text-slate-300">
-                            <span className="text-[11px] text-slate-400">Chiều Cao (H):</span>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setCoverHeight((prev) => Math.max(20, prev - 20))}
-                                className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
-                                title="Giảm 20px"
-                              >
-                                -
-                              </button>
-                              <NumberInput
-                                min={20}
-                                max={800}
-                                value={coverHeight}
-                                onChange={(val) => setCoverHeight(val)}
-                                className="w-14 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-purple-400 font-mono font-bold"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setCoverHeight((prev) => Math.min(800, prev + 20))}
-                                className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
-                                title="Tăng 20px"
-                              >
-                                +
-                              </button>
-                              <span className="text-[10px] text-slate-400 font-mono">px</span>
-                            </div>
-                          </div>
-                          <input
-                            type="range"
-                            min="20"
-                            max="600"
-                            value={coverHeight}
-                            onChange={(e) => setCoverHeight(Number(e.target.value))}
-                            className="accent-purple-400 cursor-pointer h-1.5"
-                          />
-                        </div>
-
-                        {/* Tỉ lệ nhanh cho Rộng x Cao */}
-                        <div className="flex items-center gap-1 pt-0.5">
-                          {[
-                            { label: 'Vuông (160x160)', w: 160, h: 160 },
-                            { label: 'Ngang (240x140)', w: 240, h: 140 },
-                            { label: 'Dọc (140x240)', w: 140, h: 240 },
-                            { label: 'To (300x300)', w: 300, h: 300 }
-                          ].map((item) => (
-                            <button
-                              key={item.label}
-                              type="button"
-                              onClick={() => {
-                                setCoverWidth(item.w);
-                                setCoverHeight(item.h);
-                              }}
-                              className={`flex-1 py-1 text-[9px] rounded border transition-colors cursor-pointer ${
-                                coverWidth === item.w && coverHeight === item.h
-                                  ? 'bg-purple-500/30 border-purple-400 text-purple-200 font-bold shadow'
-                                  : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
-                              }`}
-                            >
-                              {item.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* CHỌN MÀU LỚP PHỦ */}
-                  <div className="flex flex-col gap-2 pt-2 border-t border-slate-800">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-purple-300">Màu Sắc Lớp Phủ Che:</span>
-                      <div className="flex items-center gap-1.5 bg-slate-950 px-2 py-1 rounded-lg border border-slate-700">
-                        <input
-                          type="color"
-                          value={coverColor}
-                          onChange={(e) => setCoverColor(e.target.value)}
-                          className="w-5 h-5 rounded border border-slate-600 cursor-pointer bg-transparent p-0"
-                        />
-                        <span className="text-xs font-mono text-purple-300 uppercase font-bold">{coverColor}</span>
-                      </div>
-                    </div>
-
-                    {/* Preset màu gợi ý */}
-                    <div className="grid grid-cols-4 gap-1.5 pt-1">
-                      {[
-                        { label: 'Đen Tuyệt Đối', color: '#000000' },
-                        { label: 'Than Chì', color: '#1e293b' },
-                        { label: 'Xanh Đêm', color: '#0f172a' },
-                        { label: 'Đỏ Thẫm', color: '#881337' },
-                        { label: 'Tím Đậm', color: '#4c1d95' },
-                        { label: 'Xanh Rêu', color: '#064e3b' },
-                        { label: 'Vàng Nghệ', color: '#d97706' },
-                        { label: 'Trắng Sáng', color: '#ffffff' }
-                      ].map((item) => (
-                        <button
-                          key={item.color}
-                          type="button"
-                          onClick={() => setCoverColor(item.color)}
-                          className={`flex items-center gap-1.5 p-1 rounded-md border text-left transition-all cursor-pointer ${
-                            coverColor.toLowerCase() === item.color.toLowerCase()
-                              ? 'bg-purple-950/80 border-purple-400 text-white ring-1 ring-purple-400'
-                              : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
-                          }`}
-                        >
-                          <div
-                            className="w-3.5 h-3.5 rounded border border-slate-600 shrink-0"
-                            style={{ backgroundColor: item.color }}
-                          />
-                          <span className="text-[10px] font-medium truncate">{item.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* KIỂU PHỦ / NHUỘM MÀU ẢNH */}
-                  <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800/80">
-                    <label className="text-xs font-semibold text-purple-300 flex items-center justify-between">
-                      <span>Hiệu Ứng Lớp Phủ Lên Ảnh:</span>
-                      <span className="text-[10px] text-slate-400 font-normal">
-                        {coverBlendMode === 'color' ? 'Nhuộm màu' : coverBlendMode === 'tint-multiply' ? 'Nhuộm đậm' : coverBlendMode === 'image' ? 'Ảnh Phủ' : 'Che Đặc'}
-                      </span>
-                    </label>
-                    <div className="grid grid-cols-3 gap-1">
-                      {[
-                        { id: 'color', label: '🎨 Nhuộm Màu', desc: 'Đổi màu ảnh giữ nét' },
-                        { id: 'tint-multiply', label: '🌘 Nhuộm Đậm', desc: 'Đậm nét chi tiết' },
-                        { id: 'solid', label: '⬛ Che Đặc', desc: 'Phủ kín 100%' },
-                        { id: 'image', label: '🖼️ Ảnh Phủ', desc: 'Dùng ảnh phủ lên' }
-                      ].map((mode) => (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() => setCoverBlendMode(mode.id)}
-                          className={`py-1.5 px-1 rounded-lg border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
-                            coverBlendMode === mode.id
-                              ? 'bg-purple-500/25 border-purple-400 text-purple-200 ring-1 ring-purple-400 font-bold shadow-sm'
-                              : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
-                          }`}
-                        >
-                          <span className="text-[11px] leading-tight">{mode.label}</span>
-                          <span className="text-[8px] opacity-70 mt-0.5">{mode.desc}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* ẢNH PHỦ LÊN UI */}
-                  {coverBlendMode === 'image' && (
-                    <div className="flex flex-col gap-2 pt-2 border-t border-slate-800/80">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
-                          <span>🖼️</span> Ảnh Nền Phủ Lên (Cover Image):
-                        </label>
-                        <span className="text-[10px] text-purple-400 font-medium">Hỗ trợ kéo thả</span>
-                      </div>
-                      <div className="flex gap-2 items-center">
-                        <label
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setIsDraggingOverlayCover(true);
-                          }}
-                          onDragEnter={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setIsDraggingOverlayCover(true);
-                          }}
-                          onDragLeave={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setIsDraggingOverlayCover(false);
-                          }}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setIsDraggingOverlayCover(false);
-                            const file = e.dataTransfer?.files?.[0];
-                            if (file && file.type.startsWith('image/')) {
-                              processCoverOverlayFile(file);
-                            }
-                          }}
-                          className={`flex-1 p-2.5 rounded-xl border-2 border-dashed transition-all cursor-pointer flex items-center gap-2.5 select-none ${
-                            isDraggingOverlayCover
-                              ? 'border-purple-400 bg-purple-500/25 ring-4 ring-purple-400/40 scale-[1.02] shadow-lg shadow-purple-500/30 text-purple-200'
-                              : 'border-purple-500/40 hover:border-purple-400 bg-purple-950/20 hover:bg-purple-950/40 text-purple-300'
-                          }`}
-                        >
-                          <input type="file" accept="image/*" className="hidden" onChange={handleCoverOverlayUpload} />
-                          {isDraggingOverlayCover ? (
-                            <div className="w-full text-center text-xs font-bold text-purple-200 py-1 flex items-center justify-center gap-1.5 animate-pulse">
-                              <Upload size={16} className="animate-bounce" />
-                              <span>✨ Thả ảnh vào đây để nạp Lớp Phủ!</span>
-                            </div>
-                          ) : (
-                            <>
-                              {coverOverlayImg ? (
-                                <div className="w-8 h-8 rounded-lg bg-slate-950 border border-purple-500/30 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
-                                  <img src={coverOverlayImg.src} alt="Cover Overlay" className="w-full h-full object-contain" />
-                                </div>
-                              ) : (
-                                <div className="w-8 h-8 rounded-lg bg-purple-900/30 border border-purple-500/30 flex items-center justify-center shrink-0">
-                                  <Upload size={15} className="text-purple-400" />
-                                </div>
-                              )}
-                              <div className="flex flex-col flex-1 min-w-0">
-                                <span className="text-xs font-bold text-purple-200 truncate">
-                                  {coverOverlayImg ? 'Thay Ảnh Nền Phủ' : 'Chọn / Kéo Thả Ảnh Phủ'}
-                                </span>
-                                <span className="text-[10px] text-slate-400 truncate">
-                                  Kéo thả ảnh từ máy tính hoặc bấm chọn
-                                </span>
-                              </div>
-                            </>
-                          )}
-                        </label>
-                        {coverOverlayImg && (
-                          <button
-                            type="button"
-                            onClick={handleCoverOverlayClear}
-                            className="p-2.5 rounded-xl border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 text-xs cursor-pointer transition-colors shadow-sm shrink-0"
-                            title="Xóa ảnh phủ"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        )}
-                      </div>
-                      {coverOverlayImg && (
-                        <>
-                          {/* Tự động giữ tỉ lệ gốc của ảnh phủ */}
-                          <div className="flex items-center justify-between bg-purple-950/40 p-2 rounded-lg border border-purple-500/20">
-                            <label className="text-[11px] text-purple-200 flex items-center gap-1.5 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={coverOverlayKeepAspect}
-                                onChange={(e) => setCoverOverlayKeepAspect(e.target.checked)}
-                                className="accent-purple-500 rounded"
-                              />
-                              <span>🔒 Giữ tỉ lệ gốc ảnh phủ (Không bị bẹp ngang/dọc)</span>
-                            </label>
-                          </div>
-
-                          {/* Kích thước tổng thể */}
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-xs text-slate-300">
-                              <span>Kích Thước Tổng Thể:</span>
-                              <NumberInput
-                                value={coverOverlayScale}
-                                onChange={setCoverOverlayScale}
-                                min={20} max={300} step={1}
-                                suffix="%"
-                                className="w-16"
-                              />
-                            </div>
-                            <input
-                              type="range"
-                              min="20"
-                              max="300"
-                              value={coverOverlayScale}
-                              onChange={(e) => setCoverOverlayScale(Number(e.target.value))}
-                              className="accent-purple-400 cursor-pointer h-1.5"
-                            />
-                            <div className="flex justify-between text-[9px] text-slate-400">
-                              <span>20%</span><span>100% (chuẩn)</span><span>300%</span>
-                            </div>
-                          </div>
-
-                          {/* Chỉnh Rộng & Cao riêng biệt */}
-                          <div className="flex items-center justify-between pt-1">
-                            <label className="text-xs text-slate-300 flex items-center gap-2 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={coverOverlayUseCustomDim}
-                                onChange={(e) => setCoverOverlayUseCustomDim(e.target.checked)}
-                                className="accent-purple-500 rounded"
-                              />
-                              <span className="font-semibold text-purple-300">📐 Chỉnh Rộng & Cao riêng</span>
-                            </label>
-                            {coverOverlayUseCustomDim && (
-                              <button
-                                type="button"
-                                onClick={() => { setCoverOverlayScaleX(100); setCoverOverlayScaleY(100); }}
-                                className="text-[10px] text-purple-400 hover:text-purple-200 underline cursor-pointer"
-                              >
-                                Khôi phục 100%
-                              </button>
-                            )}
-                          </div>
-
-                          {coverOverlayUseCustomDim && (
-                            <div className="flex flex-col gap-2 p-2.5 bg-slate-950/60 rounded-xl border border-purple-500/30">
-                              {/* Chiều Rộng (W) */}
-                              <div className="flex flex-col gap-1">
-                                <div className="flex items-center justify-between text-xs text-slate-300">
-                                  <span className="text-purple-200 font-medium">↔️ Chiều Rộng (W):</span>
-                                  <div className="flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => setCoverOverlayScaleX(prev => Math.max(20, prev - 5))}
-                                      className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-purple-300 rounded border border-slate-700 cursor-pointer"
-                                      title="Giảm 5% rộng"
-                                    >
-                                      -5%
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setCoverOverlayScaleX(prev => Math.min(300, prev + 5))}
-                                      className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-purple-300 rounded border border-slate-700 cursor-pointer"
-                                      title="Tăng 5% rộng"
-                                    >
-                                      +5%
-                                    </button>
-                                    <NumberInput
-                                      value={coverOverlayScaleX}
-                                      onChange={setCoverOverlayScaleX}
-                                      min={20} max={300} step={1}
-                                      suffix="%"
-                                      className="w-16"
-                                    />
-                                  </div>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="20"
-                                  max="300"
-                                  value={coverOverlayScaleX}
-                                  onChange={(e) => setCoverOverlayScaleX(Number(e.target.value))}
-                                  className="accent-purple-400 cursor-pointer h-1.5"
-                                />
-                                <div className="flex justify-between text-[9px] text-slate-400">
-                                  <span>20% (hẹp)</span><span>100%</span><span>300% (rộng)</span>
-                                </div>
-                              </div>
-
-                              {/* Chiều Cao (H) */}
-                              <div className="flex flex-col gap-1 pt-1 border-t border-slate-800">
-                                <div className="flex items-center justify-between text-xs text-slate-300">
-                                  <span className="text-purple-200 font-medium">↕️ Chiều Cao (H):</span>
-                                  <div className="flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => setCoverOverlayScaleY(prev => Math.max(20, prev - 5))}
-                                      className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-purple-300 rounded border border-slate-700 cursor-pointer"
-                                      title="Giảm 5% cao"
-                                    >
-                                      -5%
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setCoverOverlayScaleY(prev => Math.min(300, prev + 5))}
-                                      className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-purple-300 rounded border border-slate-700 cursor-pointer"
-                                      title="Tăng 5% cao"
-                                    >
-                                      +5%
-                                    </button>
-                                    <NumberInput
-                                      value={coverOverlayScaleY}
-                                      onChange={setCoverOverlayScaleY}
-                                      min={20} max={300} step={1}
-                                      suffix="%"
-                                      className="w-16"
-                                    />
-                                  </div>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="20"
-                                  max="300"
-                                  value={coverOverlayScaleY}
-                                  onChange={(e) => setCoverOverlayScaleY(Number(e.target.value))}
-                                  className="accent-purple-400 cursor-pointer h-1.5"
-                                />
-                                <div className="flex justify-between text-[9px] text-slate-400">
-                                  <span>20% (thấp)</span><span>100%</span><span>300% (cao)</span>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-xs text-slate-300">
-                              <span>Vị Trí Ngang (X):</span>
-                              <NumberInput
-                                value={coverOverlayOffsetX}
-                                onChange={setCoverOverlayOffsetX}
-                                min={-400} max={400} step={1}
-                                suffix="px"
-                                className="w-16"
-                              />
-                            </div>
-                            <input
-                              type="range"
-                              min="-400"
-                              max="400"
-                              value={coverOverlayOffsetX}
-                              onChange={(e) => setCoverOverlayOffsetX(Number(e.target.value))}
-                              className="accent-purple-400 cursor-pointer h-1.5"
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-xs text-slate-300">
-                              <span>Vị Trí Dọc (Y):</span>
-                              <NumberInput
-                                value={coverOverlayOffsetY}
-                                onChange={setCoverOverlayOffsetY}
-                                min={-400} max={400} step={1}
-                                suffix="px"
-                                className="w-16"
-                              />
-                            </div>
-                            <input
-                              type="range"
-                              min="-400"
-                              max="400"
-                              value={coverOverlayOffsetY}
-                              onChange={(e) => setCoverOverlayOffsetY(Number(e.target.value))}
-                              className="accent-purple-400 cursor-pointer h-1.5"
-                            />
-                          </div>
-                          {/* BỘ NÚT ĐIỀU HƯỚNG VỊ TRÍ ẢNH PHỦ (D-PAD) */}
-                          <div className="flex flex-col gap-2 p-2 bg-slate-950/60 rounded-xl border border-purple-500/30">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-bold text-purple-300 flex items-center gap-1.5">
-                                <span>🕹️</span> Nút Điều Hướng Vị Trí:
-                              </span>
-                              <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded border border-slate-700">
-                                {[1, 5, 10, 20].map((step) => (
-                                  <button
-                                    key={step}
-                                    type="button"
-                                    onClick={() => setOverlayMoveStep(step)}
-                                    className={`px-1.5 py-0.5 text-[9px] font-mono rounded transition-colors cursor-pointer ${
-                                      overlayMoveStep === step
-                                        ? 'bg-purple-600 text-white font-bold shadow'
-                                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                                    }`}
-                                  >
-                                    {step}px
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-
-                            {/* Cụm phím điều hướng D-Pad */}
-                            <div className="flex items-center justify-center py-0.5">
-                              <div className="grid grid-cols-3 gap-1.5 w-36">
-                                {/* Hàng 1: Nút Lên */}
-                                <div />
-                                <button
-                                  type="button"
-                                  onClick={() => setCoverOverlayOffsetY((prev) => Math.max(-400, prev - overlayMoveStep))}
-                                  className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-purple-600/40 border border-slate-700 hover:border-purple-400 text-purple-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                  title={`Dịch Lên ${overlayMoveStep}px (Phím ↑)`}
-                                >
-                                  <span className="text-sm font-bold">▲</span>
-                                </button>
-                                <div />
-
-                                {/* Hàng 2: Trái | Giữa (Reset) | Phải */}
-                                <button
-                                  type="button"
-                                  onClick={() => setCoverOverlayOffsetX((prev) => Math.max(-400, prev - overlayMoveStep))}
-                                  className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-purple-600/40 border border-slate-700 hover:border-purple-400 text-purple-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                  title={`Dịch Trái ${overlayMoveStep}px (Phím ←)`}
-                                >
-                                  <span className="text-sm font-bold">◄</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => { setCoverOverlayOffsetX(0); setCoverOverlayOffsetY(0); }}
-                                  className="h-8 flex flex-col items-center justify-center rounded-lg bg-slate-850 hover:bg-slate-750 border border-slate-700 text-slate-400 hover:text-white active:scale-95 transition-all cursor-pointer"
-                                  title="Khớp chuẩn vị trí theo ảnh nhân vật"
-                                >
-                                  <RotateCcw size={12} />
-                                  <span className="text-[8px] mt-0.5 font-mono">Gốc</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => setCoverOverlayOffsetX((prev) => Math.min(400, prev + overlayMoveStep))}
-                                  className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-purple-600/40 border border-slate-700 hover:border-purple-400 text-purple-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                  title={`Dịch Phải ${overlayMoveStep}px (Phím →)`}
-                                >
-                                  <span className="text-sm font-bold">►</span>
-                                </button>
-
-                                {/* Hàng 3: Nút Xuống */}
-                                <div />
-                                <button
-                                  type="button"
-                                  onClick={() => setCoverOverlayOffsetY((prev) => Math.min(400, prev + overlayMoveStep))}
-                                  className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-purple-600/40 border border-slate-700 hover:border-purple-400 text-purple-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                  title={`Dịch Xuống ${overlayMoveStep}px (Phím ↓)`}
-                                >
-                                  <span className="text-sm font-bold">▼</span>
-                                </button>
-                                <div />
-                              </div>
-                            </div>
-
-                            <div className="text-[9px] text-slate-400 text-center flex items-center justify-center gap-1.5 pt-0.5">
-                              <span>Phím <kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">↑</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">↓</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">←</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">→</kbd></span>
-                              <span className="text-slate-500">•</span>
-                              <span>Giữ <kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">Shift</kbd> = 10px</span>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCoverOverlayScale(100);
-                              setCoverOverlayScaleX(100);
-                              setCoverOverlayScaleY(100);
-                              setCoverOverlayOffsetX(0);
-                              setCoverOverlayOffsetY(0);
-                            }}
-                            className="py-1 px-2 text-[10px] rounded border border-slate-600 text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer"
-                          >
-                            🔄 Khớp vị trí & kích thước ảnh gốc
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setShowOriginalImage(!showOriginalImage)}
-                            className={`w-full py-1.5 px-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm ${
-                              showOriginalImage
-                                ? 'bg-amber-500/25 text-amber-300 border-amber-400 ring-1 ring-amber-400/40 shadow-amber-500/20'
-                                : 'bg-slate-800 text-slate-300 border-slate-600 hover:text-white hover:bg-slate-700'
-                            }`}
-                          >
-                            {showOriginalImage ? <EyeOff size={14} /> : <Eye size={14} />}
-                            <span>{showOriginalImage ? '👁️ Đang hiện ảnh gốc (Bấm để ẩn)' : '👁️ Hiện ảnh gốc mọi lúc (Để so khớp)'}</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-
-                  {/* ĐỘ ĐẬM LỚP PHỦ */}
-                  <div className="flex flex-col gap-1 pt-2 border-t border-slate-800/80">
-                    <div className="flex items-center justify-between text-xs text-slate-300">
-                      <span>Độ Đậm Hiệu Ứng (Opacity):</span>
+              {/* 📱 ĐỘ LỆCH VỆT SÁNG KHI CHẠM (MOBILE / IPAD) */}
+              <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/80 flex flex-col gap-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-sky-300 flex items-center gap-1.5">
+                    <span>📱</span> Lệch Vệt Sáng Khi Chạm:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { setTouchOffsetX(0); setTouchOffsetY(-120); }}
+                    className="text-[10px] text-sky-400 hover:text-sky-200 underline cursor-pointer"
+                  >
+                    Mặc định (Trên 120px)
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-[10px] text-slate-300">
+                      <span>Lệch Ngang (X):</span>
                       <NumberInput
-                        value={coverOpacity}
-                        onChange={setCoverOpacity}
-                        min={10} max={100} step={1}
-                        suffix="%"
+                        value={touchOffsetX}
+                        onChange={setTouchOffsetX}
+                        min={-300}
+                        max={300}
+                        step={5}
+                        suffix="px"
                         className="w-16"
                       />
                     </div>
                     <input
                       type="range"
-                      min="10"
-                      max="100"
-                      value={coverOpacity}
-                      onChange={(e) => setCoverOpacity(Number(e.target.value))}
-                      className="accent-purple-400 cursor-pointer h-1.5"
+                      min="-300"
+                      max="300"
+                      step="5"
+                      value={touchOffsetX}
+                      onChange={(e) => setTouchOffsetX(Number(e.target.value))}
+                      className="accent-sky-400 cursor-pointer h-1.5"
                     />
-                    <div className="flex justify-between text-[9px] text-slate-400">
-                      <span>Mờ (10%)</span>
-                      <span>Kín 100% (Che chuẩn)</span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-[10px] text-slate-300">
+                      <span>Lệch Dọc (Y):</span>
+                      <NumberInput
+                        value={touchOffsetY}
+                        onChange={setTouchOffsetY}
+                        min={-300}
+                        max={300}
+                        step={5}
+                        suffix="px"
+                        className="w-16"
+                      />
                     </div>
+                    <input
+                      type="range"
+                      min="-300"
+                      max="300"
+                      step="5"
+                      value={touchOffsetY}
+                      onChange={(e) => setTouchOffsetY(Number(e.target.value))}
+                      className="accent-sky-400 cursor-pointer h-1.5"
+                    />
                   </div>
                 </div>
+                <span className="text-[10px] text-slate-400">
+                  Vệt sáng sẽ hiện lệch ra khỏi đầu ngón tay khi chạm trên Mobile / iPad (âm = lên trên / sang trái)
+                </span>
+              </div>
+
+              {/* CHỌN HÌNH DÁNG LỚP PHỦ */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs text-purple-300 font-semibold">Hình Dáng Lớp Phủ:</label>
+                <div className="grid grid-cols-6 gap-1">
+                  {SPOTLIGHT_SHAPES.map((shape) => (
+                    <button
+                      key={shape.id}
+                      type="button"
+                      onClick={() => {
+                        setCoverShape(shape.id);
+                        if (shape.id === 'custom') {
+                          setUseCoverDimensions(true);
+                          if (!coverWidth || !coverHeight) {
+                            setCoverWidth(radius * 2 || 160);
+                            setCoverHeight(radius * 2 || 160);
+                          }
+                        }
+                      }}
+                      className={`flex flex-col items-center justify-center p-1.5 rounded-lg border transition-all cursor-pointer ${coverShape === shape.id
+                          ? 'bg-purple-500/25 border-purple-400 text-purple-200 shadow-sm ring-1 ring-purple-400'
+                          : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
+                        }`}
+                      title={shape.name}
+                    >
+                      <span className="text-base">{shape.icon}</span>
+                      <span className="text-[9px] mt-0.5 font-medium truncate w-full text-center">{shape.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* KÍCH THƯỚC LỚP PHỦ (BÁN KÍNH HOẶC RỘNG x CAO) */}
+              <div className="flex flex-col gap-2.5 p-2.5 bg-slate-950/40 rounded-xl border border-purple-500/20">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-purple-300 font-semibold flex items-center gap-1.5">
+                    <span>📏 Kích Thước Lớp Phủ:</span>
+                  </label>
+                  {/* Checkbox chuyển đổi: Kích thước đều / Rộng & Cao riêng */}
+                  <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={useCoverDimensions}
+                      onChange={(e) => {
+                        const enabled = e.target.checked;
+                        setUseCoverDimensions(enabled);
+                        if (enabled && (!coverWidth || !coverHeight)) {
+                          setCoverWidth(radius * 2);
+                          setCoverHeight(radius * 2);
+                        }
+                      }}
+                      className="accent-purple-400 cursor-pointer w-3.5 h-3.5 rounded"
+                    />
+                    <span className={useCoverDimensions ? 'text-purple-300 font-bold' : 'text-slate-400'}>
+                      Rộng & Cao riêng
+                    </span>
+                  </label>
+                </div>
+
+                {!useCoverDimensions ? (
+                  /* CHẾ ĐỘ 1: KÍCH THƯỚC ĐỒNG ĐỀU (BÁN KÍNH) VỚI Ô NHẬP & NÚT TĂNG GIẢM NHANH */
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-400 font-medium">Bán kính (R):</span>
+
+                      {/* Bộ điều khiển: Nút giảm (-) | Ô nhập số | Nút tăng (+) */}
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setRadius((prev) => Math.max(10, prev - 10))}
+                          className="w-6 h-6 flex items-center justify-center bg-slate-750 hover:bg-slate-700 active:bg-slate-650 text-slate-200 hover:text-white rounded border border-slate-600 font-bold text-xs transition-colors cursor-pointer"
+                          title="Giảm 10px"
+                        >
+                          -
+                        </button>
+                        <NumberInput
+                          min={10}
+                          max={600}
+                          value={radius}
+                          onChange={(val) => setRadius(val)}
+                          className="w-14 px-1.5 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-purple-400 font-mono font-bold"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setRadius((prev) => Math.min(500, prev + 10))}
+                          className="w-6 h-6 flex items-center justify-center bg-slate-750 hover:bg-slate-700 active:bg-slate-650 text-slate-200 hover:text-white rounded border border-slate-600 font-bold text-xs transition-colors cursor-pointer"
+                          title="Tăng 10px"
+                        >
+                          +
+                        </button>
+                        <span className="text-[11px] text-slate-400 ml-0.5 font-mono">px</span>
+                      </div>
+                    </div>
+
+                    {/* Thanh trượt kéo thả */}
+                    <input
+                      type="range"
+                      min="10"
+                      max="300"
+                      value={radius}
+                      onChange={(e) => setRadius(Number(e.target.value))}
+                      className="accent-purple-400 cursor-pointer h-1.5"
+                    />
+
+                    {/* Nút bấm nhanh các mức kích thước phổ biến */}
+                    <div className="flex items-center gap-1 pt-0.5">
+                      {[
+                        { label: 'Nhỏ (50)', val: 50 },
+                        { label: 'Vừa (80)', val: 80 },
+                        { label: 'Lớn (120)', val: 120 },
+                        { label: 'Cực đại (180)', val: 180 }
+                      ].map((preset) => (
+                        <button
+                          key={preset.val}
+                          type="button"
+                          onClick={() => setRadius(preset.val)}
+                          className={`flex-1 py-1 text-[10px] rounded border transition-colors cursor-pointer ${radius === preset.val
+                              ? 'bg-purple-500/30 border-purple-400 text-purple-200 font-bold shadow'
+                              : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
+                            }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  /* CHẾ ĐỘ 2: TÙY CHỌN NHẬP CHIỀU CAO & CHIỀU RỘNG ĐỘC LẬP */
+                  <div className="flex flex-col gap-2.5 pt-1">
+                    {/* Chiều rộng (Width) */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-xs text-slate-300">
+                        <span className="text-[11px] text-slate-400">Chiều Rộng (W):</span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setCoverWidth((prev) => Math.max(20, prev - 20))}
+                            className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
+                            title="Giảm 20px"
+                          >
+                            -
+                          </button>
+                          <NumberInput
+                            min={20}
+                            max={800}
+                            value={coverWidth}
+                            onChange={(val) => setCoverWidth(val)}
+                            className="w-14 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-purple-400 font-mono font-bold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setCoverWidth((prev) => Math.min(800, prev + 20))}
+                            className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
+                            title="Tăng 20px"
+                          >
+                            +
+                          </button>
+                          <span className="text-[10px] text-slate-400 font-mono">px</span>
+                        </div>
+                      </div>
+                      <input
+                        type="range"
+                        min="20"
+                        max="600"
+                        value={coverWidth}
+                        onChange={(e) => setCoverWidth(Number(e.target.value))}
+                        className="accent-purple-400 cursor-pointer h-1.5"
+                      />
+                    </div>
+
+                    {/* Chiều cao (Height) */}
+                    <div className="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
+                      <div className="flex items-center justify-between text-xs text-slate-300">
+                        <span className="text-[11px] text-slate-400">Chiều Cao (H):</span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setCoverHeight((prev) => Math.max(20, prev - 20))}
+                            className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
+                            title="Giảm 20px"
+                          >
+                            -
+                          </button>
+                          <NumberInput
+                            min={20}
+                            max={800}
+                            value={coverHeight}
+                            onChange={(val) => setCoverHeight(val)}
+                            className="w-14 px-1 py-0.5 bg-slate-700 text-white rounded text-xs text-center border border-slate-600 focus:outline-none focus:border-purple-400 font-mono font-bold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setCoverHeight((prev) => Math.min(800, prev + 20))}
+                            className="w-5 h-5 flex items-center justify-center bg-slate-750 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 font-bold text-xs cursor-pointer"
+                            title="Tăng 20px"
+                          >
+                            +
+                          </button>
+                          <span className="text-[10px] text-slate-400 font-mono">px</span>
+                        </div>
+                      </div>
+                      <input
+                        type="range"
+                        min="20"
+                        max="600"
+                        value={coverHeight}
+                        onChange={(e) => setCoverHeight(Number(e.target.value))}
+                        className="accent-purple-400 cursor-pointer h-1.5"
+                      />
+                    </div>
+
+                    {/* Tỉ lệ nhanh cho Rộng x Cao */}
+                    <div className="flex items-center gap-1 pt-0.5">
+                      {[
+                        { label: 'Vuông (160x160)', w: 160, h: 160 },
+                        { label: 'Ngang (240x140)', w: 240, h: 140 },
+                        { label: 'Dọc (140x240)', w: 140, h: 240 },
+                        { label: 'To (300x300)', w: 300, h: 300 }
+                      ].map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={() => {
+                            setCoverWidth(item.w);
+                            setCoverHeight(item.h);
+                          }}
+                          className={`flex-1 py-1 text-[9px] rounded border transition-colors cursor-pointer ${coverWidth === item.w && coverHeight === item.h
+                              ? 'bg-purple-500/30 border-purple-400 text-purple-200 font-bold shadow'
+                              : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
+                            }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* CHỌN MÀU LỚP PHỦ */}
+              <div className="flex flex-col gap-2 pt-2 border-t border-slate-800">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-purple-300">Màu Sắc Lớp Phủ Che:</span>
+                  <div className="flex items-center gap-1.5 bg-slate-950 px-2 py-1 rounded-lg border border-slate-700">
+                    <input
+                      type="color"
+                      value={coverColor}
+                      onChange={(e) => setCoverColor(e.target.value)}
+                      className="w-5 h-5 rounded border border-slate-600 cursor-pointer bg-transparent p-0"
+                    />
+                    <span className="text-xs font-mono text-purple-300 uppercase font-bold">{coverColor}</span>
+                  </div>
+                </div>
+
+                {/* Preset màu gợi ý */}
+                <div className="grid grid-cols-4 gap-1.5 pt-1">
+                  {[
+                    { label: 'Đen Tuyệt Đối', color: '#000000' },
+                    { label: 'Than Chì', color: '#1e293b' },
+                    { label: 'Xanh Đêm', color: '#0f172a' },
+                    { label: 'Đỏ Thẫm', color: '#881337' },
+                    { label: 'Tím Đậm', color: '#4c1d95' },
+                    { label: 'Xanh Rêu', color: '#064e3b' },
+                    { label: 'Vàng Nghệ', color: '#d97706' },
+                    { label: 'Trắng Sáng', color: '#ffffff' }
+                  ].map((item) => (
+                    <button
+                      key={item.color}
+                      type="button"
+                      onClick={() => setCoverColor(item.color)}
+                      className={`flex items-center gap-1.5 p-1 rounded-md border text-left transition-all cursor-pointer ${coverColor.toLowerCase() === item.color.toLowerCase()
+                          ? 'bg-purple-950/80 border-purple-400 text-white ring-1 ring-purple-400'
+                          : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
+                        }`}
+                    >
+                      <div
+                        className="w-3.5 h-3.5 rounded border border-slate-600 shrink-0"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="text-[10px] font-medium truncate">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* KIỂU PHỦ / NHUỘM MÀU ẢNH */}
+              <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800/80">
+                <label className="text-xs font-semibold text-purple-300 flex items-center justify-between">
+                  <span>Hiệu Ứng Lớp Phủ Lên Ảnh:</span>
+                  <span className="text-[10px] text-slate-400 font-normal">
+                    {coverBlendMode === 'color' ? 'Nhuộm màu' : coverBlendMode === 'tint-multiply' ? 'Nhuộm đậm' : coverBlendMode === 'image' ? 'Ảnh Phủ' : 'Che Đặc'}
+                  </span>
+                </label>
+                <div className="grid grid-cols-3 gap-1">
+                  {[
+                    { id: 'color', label: '🎨 Nhuộm Màu', desc: 'Đổi màu ảnh giữ nét' },
+                    { id: 'tint-multiply', label: '🌘 Nhuộm Đậm', desc: 'Đậm nét chi tiết' },
+                    { id: 'solid', label: '⬛ Che Đặc', desc: 'Phủ kín 100%' },
+                    { id: 'image', label: '🖼️ Ảnh Phủ', desc: 'Dùng ảnh phủ lên' }
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setCoverBlendMode(mode.id)}
+                      className={`py-1.5 px-1 rounded-lg border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${coverBlendMode === mode.id
+                          ? 'bg-purple-500/25 border-purple-400 text-purple-200 ring-1 ring-purple-400 font-bold shadow-sm'
+                          : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-750'
+                        }`}
+                    >
+                      <span className="text-[11px] leading-tight">{mode.label}</span>
+                      <span className="text-[8px] opacity-70 mt-0.5">{mode.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* ẢNH PHỦ LÊN UI */}
+              {coverBlendMode === 'image' && (
+                <div className="flex flex-col gap-2 pt-2 border-t border-slate-800/80">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
+                      <span>🖼️</span> Ảnh Nền Phủ Lên (Cover Image):
+                    </label>
+                    <span className="text-[10px] text-purple-400 font-medium">Hỗ trợ kéo thả</span>
+                  </div>
+                  <div className="flex gap-2 items-center">
+                    <label
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingOverlayCover(true);
+                      }}
+                      onDragEnter={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingOverlayCover(true);
+                      }}
+                      onDragLeave={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingOverlayCover(false);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingOverlayCover(false);
+                        const file = e.dataTransfer?.files?.[0];
+                        if (file && file.type.startsWith('image/')) {
+                          processCoverOverlayFile(file);
+                        }
+                      }}
+                      className={`flex-1 p-2.5 rounded-xl border-2 border-dashed transition-all cursor-pointer flex items-center gap-2.5 select-none ${isDraggingOverlayCover
+                          ? 'border-purple-400 bg-purple-500/25 ring-4 ring-purple-400/40 scale-[1.02] shadow-lg shadow-purple-500/30 text-purple-200'
+                          : 'border-purple-500/40 hover:border-purple-400 bg-purple-950/20 hover:bg-purple-950/40 text-purple-300'
+                        }`}
+                    >
+                      <input type="file" accept="image/*" className="hidden" onChange={handleCoverOverlayUpload} />
+                      {isDraggingOverlayCover ? (
+                        <div className="w-full text-center text-xs font-bold text-purple-200 py-1 flex items-center justify-center gap-1.5 animate-pulse">
+                          <Upload size={16} className="animate-bounce" />
+                          <span>✨ Thả ảnh vào đây để nạp Lớp Phủ!</span>
+                        </div>
+                      ) : (
+                        <>
+                          {coverOverlayImg ? (
+                            <div className="w-8 h-8 rounded-lg bg-slate-950 border border-purple-500/30 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+                              <img src={coverOverlayImg.src} alt="Cover Overlay" className="w-full h-full object-contain" />
+                            </div>
+                          ) : (
+                            <div className="w-8 h-8 rounded-lg bg-purple-900/30 border border-purple-500/30 flex items-center justify-center shrink-0">
+                              <Upload size={15} className="text-purple-400" />
+                            </div>
+                          )}
+                          <div className="flex flex-col flex-1 min-w-0">
+                            <span className="text-xs font-bold text-purple-200 truncate">
+                              {coverOverlayImg ? 'Thay Ảnh Nền Phủ' : 'Chọn / Kéo Thả Ảnh Phủ'}
+                            </span>
+                            <span className="text-[10px] text-slate-400 truncate">
+                              Kéo thả ảnh từ máy tính hoặc bấm chọn
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </label>
+                    {coverOverlayImg && (
+                      <button
+                        type="button"
+                        onClick={handleCoverOverlayClear}
+                        className="p-2.5 rounded-xl border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 text-xs cursor-pointer transition-colors shadow-sm shrink-0"
+                        title="Xóa ảnh phủ"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </div>
+                  {coverOverlayImg && (
+                    <>
+                      {/* Tự động giữ tỉ lệ gốc của ảnh phủ */}
+                      <div className="flex items-center justify-between bg-purple-950/40 p-2 rounded-lg border border-purple-500/20">
+                        <label className="text-[11px] text-purple-200 flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={coverOverlayKeepAspect}
+                            onChange={(e) => setCoverOverlayKeepAspect(e.target.checked)}
+                            className="accent-purple-500 rounded"
+                          />
+                          <span>🔒 Giữ tỉ lệ gốc ảnh phủ (Không bị bẹp ngang/dọc)</span>
+                        </label>
+                      </div>
+
+                      {/* Kích thước tổng thể */}
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-xs text-slate-300">
+                          <span>Kích Thước Tổng Thể:</span>
+                          <NumberInput
+                            value={coverOverlayScale}
+                            onChange={setCoverOverlayScale}
+                            min={20} max={300} step={1}
+                            suffix="%"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="20"
+                          max="300"
+                          value={coverOverlayScale}
+                          onChange={(e) => setCoverOverlayScale(Number(e.target.value))}
+                          className="accent-purple-400 cursor-pointer h-1.5"
+                        />
+                        <div className="flex justify-between text-[9px] text-slate-400">
+                          <span>20%</span><span>100% (chuẩn)</span><span>300%</span>
+                        </div>
+                      </div>
+
+                      {/* Chỉnh Rộng & Cao riêng biệt */}
+                      <div className="flex items-center justify-between pt-1">
+                        <label className="text-xs text-slate-300 flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={coverOverlayUseCustomDim}
+                            onChange={(e) => setCoverOverlayUseCustomDim(e.target.checked)}
+                            className="accent-purple-500 rounded"
+                          />
+                          <span className="font-semibold text-purple-300">📐 Chỉnh Rộng & Cao riêng</span>
+                        </label>
+                        {coverOverlayUseCustomDim && (
+                          <button
+                            type="button"
+                            onClick={() => { setCoverOverlayScaleX(100); setCoverOverlayScaleY(100); }}
+                            className="text-[10px] text-purple-400 hover:text-purple-200 underline cursor-pointer"
+                          >
+                            Khôi phục 100%
+                          </button>
+                        )}
+                      </div>
+
+                      {coverOverlayUseCustomDim && (
+                        <div className="flex flex-col gap-2 p-2.5 bg-slate-950/60 rounded-xl border border-purple-500/30">
+                          {/* Chiều Rộng (W) */}
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center justify-between text-xs text-slate-300">
+                              <span className="text-purple-200 font-medium">↔️ Chiều Rộng (W):</span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setCoverOverlayScaleX(prev => Math.max(20, prev - 5))}
+                                  className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-purple-300 rounded border border-slate-700 cursor-pointer"
+                                  title="Giảm 5% rộng"
+                                >
+                                  -5%
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setCoverOverlayScaleX(prev => Math.min(300, prev + 5))}
+                                  className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-purple-300 rounded border border-slate-700 cursor-pointer"
+                                  title="Tăng 5% rộng"
+                                >
+                                  +5%
+                                </button>
+                                <NumberInput
+                                  value={coverOverlayScaleX}
+                                  onChange={setCoverOverlayScaleX}
+                                  min={20} max={300} step={1}
+                                  suffix="%"
+                                  className="w-16"
+                                />
+                              </div>
+                            </div>
+                            <input
+                              type="range"
+                              min="20"
+                              max="300"
+                              value={coverOverlayScaleX}
+                              onChange={(e) => setCoverOverlayScaleX(Number(e.target.value))}
+                              className="accent-purple-400 cursor-pointer h-1.5"
+                            />
+                            <div className="flex justify-between text-[9px] text-slate-400">
+                              <span>20% (hẹp)</span><span>100%</span><span>300% (rộng)</span>
+                            </div>
+                          </div>
+
+                          {/* Chiều Cao (H) */}
+                          <div className="flex flex-col gap-1 pt-1 border-t border-slate-800">
+                            <div className="flex items-center justify-between text-xs text-slate-300">
+                              <span className="text-purple-200 font-medium">↕️ Chiều Cao (H):</span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setCoverOverlayScaleY(prev => Math.max(20, prev - 5))}
+                                  className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-purple-300 rounded border border-slate-700 cursor-pointer"
+                                  title="Giảm 5% cao"
+                                >
+                                  -5%
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setCoverOverlayScaleY(prev => Math.min(300, prev + 5))}
+                                  className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-purple-300 rounded border border-slate-700 cursor-pointer"
+                                  title="Tăng 5% cao"
+                                >
+                                  +5%
+                                </button>
+                                <NumberInput
+                                  value={coverOverlayScaleY}
+                                  onChange={setCoverOverlayScaleY}
+                                  min={20} max={300} step={1}
+                                  suffix="%"
+                                  className="w-16"
+                                />
+                              </div>
+                            </div>
+                            <input
+                              type="range"
+                              min="20"
+                              max="300"
+                              value={coverOverlayScaleY}
+                              onChange={(e) => setCoverOverlayScaleY(Number(e.target.value))}
+                              className="accent-purple-400 cursor-pointer h-1.5"
+                            />
+                            <div className="flex justify-between text-[9px] text-slate-400">
+                              <span>20% (thấp)</span><span>100%</span><span>300% (cao)</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-xs text-slate-300">
+                          <span>Vị Trí Ngang (X):</span>
+                          <NumberInput
+                            value={coverOverlayOffsetX}
+                            onChange={setCoverOverlayOffsetX}
+                            min={-400} max={400} step={1}
+                            suffix="px"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="-400"
+                          max="400"
+                          value={coverOverlayOffsetX}
+                          onChange={(e) => setCoverOverlayOffsetX(Number(e.target.value))}
+                          className="accent-purple-400 cursor-pointer h-1.5"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-xs text-slate-300">
+                          <span>Vị Trí Dọc (Y):</span>
+                          <NumberInput
+                            value={coverOverlayOffsetY}
+                            onChange={setCoverOverlayOffsetY}
+                            min={-400} max={400} step={1}
+                            suffix="px"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="-400"
+                          max="400"
+                          value={coverOverlayOffsetY}
+                          onChange={(e) => setCoverOverlayOffsetY(Number(e.target.value))}
+                          className="accent-purple-400 cursor-pointer h-1.5"
+                        />
+                      </div>
+                      {/* BỘ NÚT ĐIỀU HƯỚNG VỊ TRÍ ẢNH PHỦ (D-PAD) */}
+                      <div className="flex flex-col gap-2 p-2 bg-slate-950/60 rounded-xl border border-purple-500/30">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-purple-300 flex items-center gap-1.5">
+                            <span>🕹️</span> Nút Điều Hướng Vị Trí:
+                          </span>
+                          <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded border border-slate-700">
+                            {[1, 5, 10, 20].map((step) => (
+                              <button
+                                key={step}
+                                type="button"
+                                onClick={() => setOverlayMoveStep(step)}
+                                className={`px-1.5 py-0.5 text-[9px] font-mono rounded transition-colors cursor-pointer ${overlayMoveStep === step
+                                    ? 'bg-purple-600 text-white font-bold shadow'
+                                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                                  }`}
+                              >
+                                {step}px
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Cụm phím điều hướng D-Pad */}
+                        <div className="flex items-center justify-center py-0.5">
+                          <div className="grid grid-cols-3 gap-1.5 w-36">
+                            {/* Hàng 1: Nút Lên */}
+                            <div />
+                            <button
+                              type="button"
+                              onClick={() => setCoverOverlayOffsetY((prev) => Math.max(-400, prev - overlayMoveStep))}
+                              className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-purple-600/40 border border-slate-700 hover:border-purple-400 text-purple-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                              title={`Dịch Lên ${overlayMoveStep}px (Phím ↑)`}
+                            >
+                              <span className="text-sm font-bold">▲</span>
+                            </button>
+                            <div />
+
+                            {/* Hàng 2: Trái | Giữa (Reset) | Phải */}
+                            <button
+                              type="button"
+                              onClick={() => setCoverOverlayOffsetX((prev) => Math.max(-400, prev - overlayMoveStep))}
+                              className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-purple-600/40 border border-slate-700 hover:border-purple-400 text-purple-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                              title={`Dịch Trái ${overlayMoveStep}px (Phím ←)`}
+                            >
+                              <span className="text-sm font-bold">◄</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => { setCoverOverlayOffsetX(0); setCoverOverlayOffsetY(0); }}
+                              className="h-8 flex flex-col items-center justify-center rounded-lg bg-slate-850 hover:bg-slate-750 border border-slate-700 text-slate-400 hover:text-white active:scale-95 transition-all cursor-pointer"
+                              title="Khớp chuẩn vị trí theo ảnh nhân vật"
+                            >
+                              <RotateCcw size={12} />
+                              <span className="text-[8px] mt-0.5 font-mono">Gốc</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setCoverOverlayOffsetX((prev) => Math.min(400, prev + overlayMoveStep))}
+                              className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-purple-600/40 border border-slate-700 hover:border-purple-400 text-purple-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                              title={`Dịch Phải ${overlayMoveStep}px (Phím →)`}
+                            >
+                              <span className="text-sm font-bold">►</span>
+                            </button>
+
+                            {/* Hàng 3: Nút Xuống */}
+                            <div />
+                            <button
+                              type="button"
+                              onClick={() => setCoverOverlayOffsetY((prev) => Math.min(400, prev + overlayMoveStep))}
+                              className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-purple-600/40 border border-slate-700 hover:border-purple-400 text-purple-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                              title={`Dịch Xuống ${overlayMoveStep}px (Phím ↓)`}
+                            >
+                              <span className="text-sm font-bold">▼</span>
+                            </button>
+                            <div />
+                          </div>
+                        </div>
+
+                        <div className="text-[9px] text-slate-400 text-center flex items-center justify-center gap-1.5 pt-0.5">
+                          <span>Phím <kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">↑</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">↓</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">←</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">→</kbd></span>
+                          <span className="text-slate-500">•</span>
+                          <span>Giữ <kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">Shift</kbd> = 10px</span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCoverOverlayScale(100);
+                          setCoverOverlayScaleX(100);
+                          setCoverOverlayScaleY(100);
+                          setCoverOverlayOffsetX(0);
+                          setCoverOverlayOffsetY(0);
+                        }}
+                        className="py-1 px-2 text-[10px] rounded border border-slate-600 text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer"
+                      >
+                        🔄 Khớp vị trí & kích thước ảnh gốc
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowOriginalImage(!showOriginalImage)}
+                        className={`w-full py-1.5 px-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm ${showOriginalImage
+                            ? 'bg-amber-500/25 text-amber-300 border-amber-400 ring-1 ring-amber-400/40 shadow-amber-500/20'
+                            : 'bg-slate-800 text-slate-300 border-slate-600 hover:text-white hover:bg-slate-700'
+                          }`}
+                      >
+                        {showOriginalImage ? <EyeOff size={14} /> : <Eye size={14} />}
+                        <span>{showOriginalImage ? '👁️ Đang hiện ảnh gốc (Bấm để ẩn)' : '👁️ Hiện ảnh gốc mọi lúc (Để so khớp)'}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
+
+              {/* ĐỘ ĐẬM LỚP PHỦ */}
+              <div className="flex flex-col gap-1 pt-2 border-t border-slate-800/80">
+                <div className="flex items-center justify-between text-xs text-slate-300">
+                  <span>Độ Đậm Hiệu Ứng (Opacity):</span>
+                  <NumberInput
+                    value={coverOpacity}
+                    onChange={setCoverOpacity}
+                    min={10} max={100} step={1}
+                    suffix="%"
+                    className="w-16"
+                  />
+                </div>
+                <input
+                  type="range"
+                  min="10"
+                  max="100"
+                  value={coverOpacity}
+                  onChange={(e) => setCoverOpacity(Number(e.target.value))}
+                  className="accent-purple-400 cursor-pointer h-1.5"
+                />
+                <div className="flex justify-between text-[9px] text-slate-400">
+                  <span>Mờ (10%)</span>
+                  <span>Kín 100% (Che chuẩn)</span>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* TAB 3: MÀU NỀN BÓNG & LỚP PHỦ (CHỈ Ở CHẾ ĐỘ SOI ĐÈN) */}
           {gameMode === 'reveal' && activeSection === 'shadowStyle' && (
@@ -4650,465 +4610,460 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   </span>
                 </div>
               </div>
-                  {/* TAB CHUYỂN ĐỔI: BÓNG MÀU / HỌA TIẾT vs DÙNG ẢNH PHỦ */}
-                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-950/70 rounded-xl border border-slate-700/80">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (shadowStyle === 'image') setShadowStyle('pure-black');
-                      }}
-                      className={`py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                        shadowStyle !== 'image'
-                          ? 'bg-sky-500/25 border border-sky-400 text-sky-200 shadow-sm ring-1 ring-sky-400'
-                          : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                      }`}
-                    >
-                      <span>🎨</span> Bóng Màu
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShadowStyle('image')}
-                      className={`py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                        shadowStyle === 'image'
-                          ? 'bg-sky-500/25 border border-sky-400 text-sky-200 shadow-sm ring-1 ring-sky-400'
-                          : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                      }`}
-                    >
-                      <span>🖼️</span> Dùng Ảnh Phủ
-                    </button>
-                  </div>
+              {/* TAB CHUYỂN ĐỔI: BÓNG MÀU / HỌA TIẾT vs DÙNG ẢNH PHỦ */}
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-950/70 rounded-xl border border-slate-700/80">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (shadowStyle === 'image') setShadowStyle('pure-black');
+                  }}
+                  className={`py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${shadowStyle !== 'image'
+                      ? 'bg-sky-500/25 border border-sky-400 text-sky-200 shadow-sm ring-1 ring-sky-400'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    }`}
+                >
+                  <span>🎨</span> Bóng Màu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShadowStyle('image')}
+                  className={`py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${shadowStyle === 'image'
+                      ? 'bg-sky-500/25 border border-sky-400 text-sky-200 shadow-sm ring-1 ring-sky-400'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    }`}
+                >
+                  <span>🖼️</span> Dùng Ảnh Phủ
+                </button>
+              </div>
 
-                  {shadowStyle !== 'image' ? (
-                    <ShadowStyleSettingsControl
-                      shadowStyle={shadowStyle}
-                      setShadowStyle={setShadowStyle}
-                      shadowPattern={shadowPattern}
-                      setShadowPattern={setShadowPattern}
-                      customShadowColor={customShadowColor}
-                      setCustomShadowColor={setCustomShadowColor}
-                      shadowOpacity={shadowOpacity}
-                      setShadowOpacity={setShadowOpacity}
-                      themeColor="sky"
-                    />
-                  ) : (
-                    /* CÁC ĐIỀU KHIỂN ẢNH PHỦ (LÀM GIỐNG BÊN PHỦ MÀU CHE ẢNH) */
-                    <div className="flex flex-col gap-2 pt-1">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
-                          <span>🖼️</span> Ảnh Nền Phủ Lên (Cover Image):
-                        </label>
-                        <span className="text-[10px] text-sky-400 font-medium">Hỗ trợ kéo thả</span>
-                      </div>
-                      <div className="flex gap-2 items-center">
-                        <label
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setIsDraggingOverlayReveal(true);
-                          }}
-                          onDragEnter={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setIsDraggingOverlayReveal(true);
-                          }}
-                          onDragLeave={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setIsDraggingOverlayReveal(false);
-                          }}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setIsDraggingOverlayReveal(false);
-                            const file = e.dataTransfer?.files?.[0];
-                            if (file && file.type.startsWith('image/')) {
-                              processCoverOverlayFile(file);
-                            }
-                          }}
-                          className={`flex-1 p-2.5 rounded-xl border-2 border-dashed transition-all cursor-pointer flex items-center gap-2.5 select-none ${
-                            isDraggingOverlayReveal
-                              ? 'border-sky-400 bg-sky-500/25 ring-4 ring-sky-400/40 scale-[1.02] shadow-lg shadow-sky-500/30 text-sky-200'
-                              : 'border-sky-500/40 hover:border-sky-400 bg-sky-950/20 hover:bg-sky-950/40 text-sky-300'
-                          }`}
-                        >
-                          <input type="file" accept="image/*" className="hidden" onChange={handleCoverOverlayUpload} />
-                          {isDraggingOverlayReveal ? (
-                            <div className="w-full text-center text-xs font-bold text-sky-200 py-1 flex items-center justify-center gap-1.5 animate-pulse">
-                              <Upload size={16} className="animate-bounce" />
-                              <span>✨ Thả ảnh vào đây để nạp Lớp Phủ!</span>
+              {shadowStyle !== 'image' ? (
+                <ShadowStyleSettingsControl
+                  shadowStyle={shadowStyle}
+                  setShadowStyle={setShadowStyle}
+                  shadowPattern={shadowPattern}
+                  setShadowPattern={setShadowPattern}
+                  customShadowColor={customShadowColor}
+                  setCustomShadowColor={setCustomShadowColor}
+                  shadowOpacity={shadowOpacity}
+                  setShadowOpacity={setShadowOpacity}
+                  themeColor="sky"
+                />
+              ) : (
+                /* CÁC ĐIỀU KHIỂN ẢNH PHỦ (LÀM GIỐNG BÊN PHỦ MÀU CHE ẢNH) */
+                <div className="flex flex-col gap-2 pt-1">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                      <span>🖼️</span> Ảnh Nền Phủ Lên (Cover Image):
+                    </label>
+                    <span className="text-[10px] text-sky-400 font-medium">Hỗ trợ kéo thả</span>
+                  </div>
+                  <div className="flex gap-2 items-center">
+                    <label
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingOverlayReveal(true);
+                      }}
+                      onDragEnter={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingOverlayReveal(true);
+                      }}
+                      onDragLeave={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingOverlayReveal(false);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingOverlayReveal(false);
+                        const file = e.dataTransfer?.files?.[0];
+                        if (file && file.type.startsWith('image/')) {
+                          processCoverOverlayFile(file);
+                        }
+                      }}
+                      className={`flex-1 p-2.5 rounded-xl border-2 border-dashed transition-all cursor-pointer flex items-center gap-2.5 select-none ${isDraggingOverlayReveal
+                          ? 'border-sky-400 bg-sky-500/25 ring-4 ring-sky-400/40 scale-[1.02] shadow-lg shadow-sky-500/30 text-sky-200'
+                          : 'border-sky-500/40 hover:border-sky-400 bg-sky-950/20 hover:bg-sky-950/40 text-sky-300'
+                        }`}
+                    >
+                      <input type="file" accept="image/*" className="hidden" onChange={handleCoverOverlayUpload} />
+                      {isDraggingOverlayReveal ? (
+                        <div className="w-full text-center text-xs font-bold text-sky-200 py-1 flex items-center justify-center gap-1.5 animate-pulse">
+                          <Upload size={16} className="animate-bounce" />
+                          <span>✨ Thả ảnh vào đây để nạp Lớp Phủ!</span>
+                        </div>
+                      ) : (
+                        <>
+                          {coverOverlayImg ? (
+                            <div className="w-8 h-8 rounded-lg bg-slate-950 border border-sky-500/30 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+                              <img src={coverOverlayImg.src} alt="Cover Overlay" className="w-full h-full object-contain" />
                             </div>
                           ) : (
-                            <>
-                              {coverOverlayImg ? (
-                                <div className="w-8 h-8 rounded-lg bg-slate-950 border border-sky-500/30 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
-                                  <img src={coverOverlayImg.src} alt="Cover Overlay" className="w-full h-full object-contain" />
-                                </div>
-                              ) : (
-                                <div className="w-8 h-8 rounded-lg bg-sky-900/30 border border-sky-500/30 flex items-center justify-center shrink-0">
-                                  <Upload size={15} className="text-sky-400" />
-                                </div>
-                              )}
-                              <div className="flex flex-col flex-1 min-w-0">
-                                <span className="text-xs font-bold text-sky-200 truncate">
-                                  {coverOverlayImg ? 'Thay Ảnh Nền Phủ' : 'Chọn / Kéo Thả Ảnh Phủ'}
-                                </span>
-                                <span className="text-[10px] text-slate-400 truncate">
-                                  Kéo thả ảnh từ máy tính hoặc bấm chọn
-                                </span>
-                              </div>
-                            </>
+                            <div className="w-8 h-8 rounded-lg bg-sky-900/30 border border-sky-500/30 flex items-center justify-center shrink-0">
+                              <Upload size={15} className="text-sky-400" />
+                            </div>
                           )}
+                          <div className="flex flex-col flex-1 min-w-0">
+                            <span className="text-xs font-bold text-sky-200 truncate">
+                              {coverOverlayImg ? 'Thay Ảnh Nền Phủ' : 'Chọn / Kéo Thả Ảnh Phủ'}
+                            </span>
+                            <span className="text-[10px] text-slate-400 truncate">
+                              Kéo thả ảnh từ máy tính hoặc bấm chọn
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </label>
+                    {coverOverlayImg && (
+                      <button
+                        type="button"
+                        onClick={handleCoverOverlayClear}
+                        className="p-2.5 rounded-xl border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 text-xs cursor-pointer transition-colors shadow-sm shrink-0"
+                        title="Xóa ảnh phủ"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </div>
+
+                  {coverOverlayImg && (
+                    <>
+                      {/* Tự động giữ tỉ lệ gốc của ảnh phủ */}
+                      <div className="flex items-center justify-between bg-sky-950/40 p-2 rounded-lg border border-sky-500/20">
+                        <label className="text-[11px] text-sky-200 flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={coverOverlayKeepAspect}
+                            onChange={(e) => setCoverOverlayKeepAspect(e.target.checked)}
+                            className="accent-sky-500 rounded"
+                          />
+                          <span>🔒 Giữ tỉ lệ gốc ảnh phủ (Không bị bẹp ngang/dọc)</span>
                         </label>
-                        {coverOverlayImg && (
+                      </div>
+
+                      {/* Kích thước tổng thể */}
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-xs text-slate-300">
+                          <span>Kích Thước Tổng Thể:</span>
+                          <NumberInput
+                            value={coverOverlayScale}
+                            onChange={setCoverOverlayScale}
+                            min={20} max={300} step={1}
+                            suffix="%"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="20"
+                          max="300"
+                          value={coverOverlayScale}
+                          onChange={(e) => setCoverOverlayScale(Number(e.target.value))}
+                          className="accent-sky-400 cursor-pointer h-1.5"
+                        />
+                        <div className="flex justify-between text-[9px] text-slate-400">
+                          <span>20%</span><span>100% (chuẩn)</span><span>300%</span>
+                        </div>
+                      </div>
+
+                      {/* Chỉnh Rộng & Cao riêng biệt */}
+                      <div className="flex items-center justify-between pt-1">
+                        <label className="text-xs text-slate-300 flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={coverOverlayUseCustomDim}
+                            onChange={(e) => setCoverOverlayUseCustomDim(e.target.checked)}
+                            className="accent-sky-500 rounded"
+                          />
+                          <span className="font-semibold text-sky-300">📐 Chỉnh Rộng & Cao riêng</span>
+                        </label>
+                        {coverOverlayUseCustomDim && (
                           <button
                             type="button"
-                            onClick={handleCoverOverlayClear}
-                            className="p-2.5 rounded-xl border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 text-xs cursor-pointer transition-colors shadow-sm shrink-0"
-                            title="Xóa ảnh phủ"
+                            onClick={() => { setCoverOverlayScaleX(100); setCoverOverlayScaleY(100); }}
+                            className="text-[10px] text-sky-400 hover:text-sky-200 underline cursor-pointer"
                           >
-                            <Trash2 size={15} />
+                            Khôi phục 100%
                           </button>
                         )}
                       </div>
 
-                      {coverOverlayImg && (
-                        <>
-                          {/* Tự động giữ tỉ lệ gốc của ảnh phủ */}
-                          <div className="flex items-center justify-between bg-sky-950/40 p-2 rounded-lg border border-sky-500/20">
-                            <label className="text-[11px] text-sky-200 flex items-center gap-1.5 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={coverOverlayKeepAspect}
-                                onChange={(e) => setCoverOverlayKeepAspect(e.target.checked)}
-                                className="accent-sky-500 rounded"
-                              />
-                              <span>🔒 Giữ tỉ lệ gốc ảnh phủ (Không bị bẹp ngang/dọc)</span>
-                            </label>
-                          </div>
-
-                          {/* Kích thước tổng thể */}
+                      {coverOverlayUseCustomDim && (
+                        <div className="flex flex-col gap-2 p-2.5 bg-slate-950/60 rounded-xl border border-sky-500/30">
+                          {/* Chiều Rộng (W) */}
                           <div className="flex flex-col gap-1">
                             <div className="flex items-center justify-between text-xs text-slate-300">
-                              <span>Kích Thước Tổng Thể:</span>
-                              <NumberInput
-                                value={coverOverlayScale}
-                                onChange={setCoverOverlayScale}
-                                min={20} max={300} step={1}
-                                suffix="%"
-                                className="w-16"
-                              />
+                              <span className="text-sky-200 font-medium">↔️ Chiều Rộng (W):</span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setCoverOverlayScaleX(prev => Math.max(20, prev - 5))}
+                                  className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 rounded border border-slate-700 cursor-pointer"
+                                  title="Giảm 5% rộng"
+                                >
+                                  -5%
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setCoverOverlayScaleX(prev => Math.min(300, prev + 5))}
+                                  className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 rounded border border-slate-700 cursor-pointer"
+                                  title="Tăng 5% rộng"
+                                >
+                                  +5%
+                                </button>
+                                <NumberInput
+                                  value={coverOverlayScaleX}
+                                  onChange={setCoverOverlayScaleX}
+                                  min={20} max={300} step={1}
+                                  suffix="%"
+                                  className="w-16"
+                                />
+                              </div>
                             </div>
                             <input
                               type="range"
                               min="20"
                               max="300"
-                              value={coverOverlayScale}
-                              onChange={(e) => setCoverOverlayScale(Number(e.target.value))}
+                              value={coverOverlayScaleX}
+                              onChange={(e) => setCoverOverlayScaleX(Number(e.target.value))}
                               className="accent-sky-400 cursor-pointer h-1.5"
                             />
                             <div className="flex justify-between text-[9px] text-slate-400">
-                              <span>20%</span><span>100% (chuẩn)</span><span>300%</span>
+                              <span>20% (hẹp)</span><span>100%</span><span>300% (rộng)</span>
                             </div>
                           </div>
 
-                          {/* Chỉnh Rộng & Cao riêng biệt */}
-                          <div className="flex items-center justify-between pt-1">
-                            <label className="text-xs text-slate-300 flex items-center gap-2 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={coverOverlayUseCustomDim}
-                                onChange={(e) => setCoverOverlayUseCustomDim(e.target.checked)}
-                                className="accent-sky-500 rounded"
-                              />
-                              <span className="font-semibold text-sky-300">📐 Chỉnh Rộng & Cao riêng</span>
-                            </label>
-                            {coverOverlayUseCustomDim && (
-                              <button
-                                type="button"
-                                onClick={() => { setCoverOverlayScaleX(100); setCoverOverlayScaleY(100); }}
-                                className="text-[10px] text-sky-400 hover:text-sky-200 underline cursor-pointer"
-                              >
-                                Khôi phục 100%
-                              </button>
-                            )}
-                          </div>
-
-                          {coverOverlayUseCustomDim && (
-                            <div className="flex flex-col gap-2 p-2.5 bg-slate-950/60 rounded-xl border border-sky-500/30">
-                              {/* Chiều Rộng (W) */}
-                              <div className="flex flex-col gap-1">
-                                <div className="flex items-center justify-between text-xs text-slate-300">
-                                  <span className="text-sky-200 font-medium">↔️ Chiều Rộng (W):</span>
-                                  <div className="flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => setCoverOverlayScaleX(prev => Math.max(20, prev - 5))}
-                                      className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 rounded border border-slate-700 cursor-pointer"
-                                      title="Giảm 5% rộng"
-                                    >
-                                      -5%
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setCoverOverlayScaleX(prev => Math.min(300, prev + 5))}
-                                      className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 rounded border border-slate-700 cursor-pointer"
-                                      title="Tăng 5% rộng"
-                                    >
-                                      +5%
-                                    </button>
-                                    <NumberInput
-                                      value={coverOverlayScaleX}
-                                      onChange={setCoverOverlayScaleX}
-                                      min={20} max={300} step={1}
-                                      suffix="%"
-                                      className="w-16"
-                                    />
-                                  </div>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="20"
-                                  max="300"
-                                  value={coverOverlayScaleX}
-                                  onChange={(e) => setCoverOverlayScaleX(Number(e.target.value))}
-                                  className="accent-sky-400 cursor-pointer h-1.5"
-                                />
-                                <div className="flex justify-between text-[9px] text-slate-400">
-                                  <span>20% (hẹp)</span><span>100%</span><span>300% (rộng)</span>
-                                </div>
-                              </div>
-
-                              {/* Chiều Cao (H) */}
-                              <div className="flex flex-col gap-1 pt-1 border-t border-slate-800">
-                                <div className="flex items-center justify-between text-xs text-slate-300">
-                                  <span className="text-sky-200 font-medium">↕️ Chiều Cao (H):</span>
-                                  <div className="flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => setCoverOverlayScaleY(prev => Math.max(20, prev - 5))}
-                                      className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 rounded border border-slate-700 cursor-pointer"
-                                      title="Giảm 5% cao"
-                                    >
-                                      -5%
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setCoverOverlayScaleY(prev => Math.min(300, prev + 5))}
-                                      className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 rounded border border-slate-700 cursor-pointer"
-                                      title="Tăng 5% cao"
-                                    >
-                                      +5%
-                                    </button>
-                                    <NumberInput
-                                      value={coverOverlayScaleY}
-                                      onChange={setCoverOverlayScaleY}
-                                      min={20} max={300} step={1}
-                                      suffix="%"
-                                      className="w-16"
-                                    />
-                                  </div>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="20"
-                                  max="300"
+                          {/* Chiều Cao (H) */}
+                          <div className="flex flex-col gap-1 pt-1 border-t border-slate-800">
+                            <div className="flex items-center justify-between text-xs text-slate-300">
+                              <span className="text-sky-200 font-medium">↕️ Chiều Cao (H):</span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setCoverOverlayScaleY(prev => Math.max(20, prev - 5))}
+                                  className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 rounded border border-slate-700 cursor-pointer"
+                                  title="Giảm 5% cao"
+                                >
+                                  -5%
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setCoverOverlayScaleY(prev => Math.min(300, prev + 5))}
+                                  className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 rounded border border-slate-700 cursor-pointer"
+                                  title="Tăng 5% cao"
+                                >
+                                  +5%
+                                </button>
+                                <NumberInput
                                   value={coverOverlayScaleY}
-                                  onChange={(e) => setCoverOverlayScaleY(Number(e.target.value))}
-                                  className="accent-sky-400 cursor-pointer h-1.5"
+                                  onChange={setCoverOverlayScaleY}
+                                  min={20} max={300} step={1}
+                                  suffix="%"
+                                  className="w-16"
                                 />
-                                <div className="flex justify-between text-[9px] text-slate-400">
-                                  <span>20% (thấp)</span><span>100%</span><span>300% (cao)</span>
-                                </div>
                               </div>
-                            </div>
-                          )}
-
-                          {/* Offset X */}
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-xs text-slate-300">
-                              <span>Vị Trí Ngang (X):</span>
-                              <NumberInput
-                                value={coverOverlayOffsetX}
-                                onChange={setCoverOverlayOffsetX}
-                                min={-400} max={400} step={1}
-                                suffix="px"
-                                className="w-16"
-                              />
                             </div>
                             <input
                               type="range"
-                              min="-400"
-                              max="400"
-                              value={coverOverlayOffsetX}
-                              onChange={(e) => setCoverOverlayOffsetX(Number(e.target.value))}
-                              className="accent-sky-400 cursor-pointer h-1.5"
-                            />
-                          </div>
-
-                          {/* Offset Y */}
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-xs text-slate-300">
-                              <span>Vị Trí Dọc (Y):</span>
-                              <NumberInput
-                                value={coverOverlayOffsetY}
-                                onChange={setCoverOverlayOffsetY}
-                                min={-400} max={400} step={1}
-                                suffix="px"
-                                className="w-16"
-                              />
-                            </div>
-                            <input
-                              type="range"
-                              min="-400"
-                              max="400"
-                              value={coverOverlayOffsetY}
-                              onChange={(e) => setCoverOverlayOffsetY(Number(e.target.value))}
-                              className="accent-sky-400 cursor-pointer h-1.5"
-                            />
-                          </div>
-
-                          {/* D-Pad điều hướng */}
-                          <div className="flex flex-col gap-2 p-2 bg-slate-950/60 rounded-xl border border-sky-500/30">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
-                                <span>🕹️</span> Nút Điều Hướng Vị Trí:
-                              </span>
-                              <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded border border-slate-700">
-                                {[1, 5, 10, 20].map((step) => (
-                                  <button
-                                    key={step}
-                                    type="button"
-                                    onClick={() => setOverlayMoveStep(step)}
-                                    className={`px-1.5 py-0.5 text-[9px] font-mono rounded transition-colors cursor-pointer ${
-                                      overlayMoveStep === step
-                                        ? 'bg-sky-600 text-white font-bold shadow'
-                                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                                    }`}
-                                  >
-                                    {step}px
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-
-                            <div className="flex items-center justify-center py-0.5">
-                              <div className="grid grid-cols-3 gap-1.5 w-36">
-                                <div />
-                                <button
-                                  type="button"
-                                  onClick={() => setCoverOverlayOffsetY((prev) => Math.max(-400, prev - overlayMoveStep))}
-                                  className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                  title={`Dịch Lên ${overlayMoveStep}px (Phím ↑)`}
-                                >
-                                  <span className="text-sm font-bold">▲</span>
-                                </button>
-                                <div />
-
-                                <button
-                                  type="button"
-                                  onClick={() => setCoverOverlayOffsetX((prev) => Math.max(-400, prev - overlayMoveStep))}
-                                  className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                  title={`Dịch Trái ${overlayMoveStep}px (Phím ←)`}
-                                >
-                                  <span className="text-sm font-bold">◄</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => { setCoverOverlayOffsetX(0); setCoverOverlayOffsetY(0); }}
-                                  className="h-8 flex flex-col items-center justify-center rounded-lg bg-slate-850 hover:bg-slate-750 border border-slate-700 text-slate-400 hover:text-white active:scale-95 transition-all cursor-pointer"
-                                  title="Khớp chuẩn vị trí theo ảnh nhân vật"
-                                >
-                                  <RotateCcw size={12} />
-                                  <span className="text-[8px] mt-0.5 font-mono">Gốc</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => setCoverOverlayOffsetX((prev) => Math.min(400, prev + overlayMoveStep))}
-                                  className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                  title={`Dịch Phải ${overlayMoveStep}px (Phím →)`}
-                                >
-                                  <span className="text-sm font-bold">►</span>
-                                </button>
-
-                                <div />
-                                <button
-                                  type="button"
-                                  onClick={() => setCoverOverlayOffsetY((prev) => Math.min(400, prev + overlayMoveStep))}
-                                  className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
-                                  title={`Dịch Xuống ${overlayMoveStep}px (Phím ↓)`}
-                                >
-                                  <span className="text-sm font-bold">▼</span>
-                                </button>
-                                <div />
-                              </div>
-                            </div>
-
-                            <div className="text-[9px] text-slate-400 text-center flex items-center justify-center gap-1.5 pt-0.5">
-                              <span>Phím <kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">↑</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">↓</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">←</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">→</kbd></span>
-                              <span className="text-slate-500">•</span>
-                              <span>Giữ <kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">Shift</kbd> = 10px</span>
-                            </div>
-                          </div>
-
-                          {/* Nút đặt lại */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCoverOverlayScale(100);
-                              setCoverOverlayScaleX(100);
-                              setCoverOverlayScaleY(100);
-                              setCoverOverlayOffsetX(0);
-                              setCoverOverlayOffsetY(0);
-                            }}
-                            className="py-1 px-2 text-[10px] rounded border border-slate-600 text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer"
-                          >
-                            🔄 Khớp vị trí & kích thước ảnh gốc
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setShowOriginalImage(!showOriginalImage)}
-                            className={`w-full py-1.5 px-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm ${
-                              showOriginalImage
-                                ? 'bg-amber-500/25 text-amber-300 border-amber-400 ring-1 ring-amber-400/40 shadow-amber-500/20'
-                                : 'bg-slate-800 text-slate-300 border-slate-600 hover:text-white hover:bg-slate-700'
-                            }`}
-                          >
-                            {showOriginalImage ? <EyeOff size={14} /> : <Eye size={14} />}
-                            <span>{showOriginalImage ? '👁️ Đang hiện ảnh gốc (Bấm để ẩn)' : '👁️ Hiện ảnh gốc mọi lúc (Để so khớp)'}</span>
-                          </button>
-
-                          {/* Độ đậm */}
-                          <div className="flex flex-col gap-1 pt-2 border-t border-slate-800/80">
-                            <div className="flex items-center justify-between text-xs text-slate-300">
-                              <span>Độ Đậm Hiệu Ứng (Opacity):</span>
-                              <NumberInput
-                                value={coverOpacity}
-                                onChange={setCoverOpacity}
-                                min={10} max={100} step={1}
-                                suffix="%"
-                                className="w-16"
-                              />
-                            </div>
-                            <input
-                              type="range"
-                              min="10"
-                              max="100"
-                              value={coverOpacity}
-                              onChange={(e) => setCoverOpacity(Number(e.target.value))}
+                              min="20"
+                              max="300"
+                              value={coverOverlayScaleY}
+                              onChange={(e) => setCoverOverlayScaleY(Number(e.target.value))}
                               className="accent-sky-400 cursor-pointer h-1.5"
                             />
                             <div className="flex justify-between text-[9px] text-slate-400">
-                              <span>Mờ (10%)</span>
-                              <span>Kín 100% (Che chuẩn)</span>
+                              <span>20% (thấp)</span><span>100%</span><span>300% (cao)</span>
                             </div>
                           </div>
-                        </>
+                        </div>
                       )}
-                    </div>
+
+                      {/* Offset X */}
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-xs text-slate-300">
+                          <span>Vị Trí Ngang (X):</span>
+                          <NumberInput
+                            value={coverOverlayOffsetX}
+                            onChange={setCoverOverlayOffsetX}
+                            min={-400} max={400} step={1}
+                            suffix="px"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="-400"
+                          max="400"
+                          value={coverOverlayOffsetX}
+                          onChange={(e) => setCoverOverlayOffsetX(Number(e.target.value))}
+                          className="accent-sky-400 cursor-pointer h-1.5"
+                        />
+                      </div>
+
+                      {/* Offset Y */}
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-xs text-slate-300">
+                          <span>Vị Trí Dọc (Y):</span>
+                          <NumberInput
+                            value={coverOverlayOffsetY}
+                            onChange={setCoverOverlayOffsetY}
+                            min={-400} max={400} step={1}
+                            suffix="px"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="-400"
+                          max="400"
+                          value={coverOverlayOffsetY}
+                          onChange={(e) => setCoverOverlayOffsetY(Number(e.target.value))}
+                          className="accent-sky-400 cursor-pointer h-1.5"
+                        />
+                      </div>
+
+                      {/* D-Pad điều hướng */}
+                      <div className="flex flex-col gap-2 p-2 bg-slate-950/60 rounded-xl border border-sky-500/30">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
+                            <span>🕹️</span> Nút Điều Hướng Vị Trí:
+                          </span>
+                          <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded border border-slate-700">
+                            {[1, 5, 10, 20].map((step) => (
+                              <button
+                                key={step}
+                                type="button"
+                                onClick={() => setOverlayMoveStep(step)}
+                                className={`px-1.5 py-0.5 text-[9px] font-mono rounded transition-colors cursor-pointer ${overlayMoveStep === step
+                                    ? 'bg-sky-600 text-white font-bold shadow'
+                                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                                  }`}
+                              >
+                                {step}px
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-center py-0.5">
+                          <div className="grid grid-cols-3 gap-1.5 w-36">
+                            <div />
+                            <button
+                              type="button"
+                              onClick={() => setCoverOverlayOffsetY((prev) => Math.max(-400, prev - overlayMoveStep))}
+                              className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                              title={`Dịch Lên ${overlayMoveStep}px (Phím ↑)`}
+                            >
+                              <span className="text-sm font-bold">▲</span>
+                            </button>
+                            <div />
+
+                            <button
+                              type="button"
+                              onClick={() => setCoverOverlayOffsetX((prev) => Math.max(-400, prev - overlayMoveStep))}
+                              className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                              title={`Dịch Trái ${overlayMoveStep}px (Phím ←)`}
+                            >
+                              <span className="text-sm font-bold">◄</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => { setCoverOverlayOffsetX(0); setCoverOverlayOffsetY(0); }}
+                              className="h-8 flex flex-col items-center justify-center rounded-lg bg-slate-850 hover:bg-slate-750 border border-slate-700 text-slate-400 hover:text-white active:scale-95 transition-all cursor-pointer"
+                              title="Khớp chuẩn vị trí theo ảnh nhân vật"
+                            >
+                              <RotateCcw size={12} />
+                              <span className="text-[8px] mt-0.5 font-mono">Gốc</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setCoverOverlayOffsetX((prev) => Math.min(400, prev + overlayMoveStep))}
+                              className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                              title={`Dịch Phải ${overlayMoveStep}px (Phím →)`}
+                            >
+                              <span className="text-sm font-bold">►</span>
+                            </button>
+
+                            <div />
+                            <button
+                              type="button"
+                              onClick={() => setCoverOverlayOffsetY((prev) => Math.min(400, prev + overlayMoveStep))}
+                              className="h-8 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600/40 border border-slate-700 hover:border-sky-400 text-sky-300 active:scale-95 transition-all shadow-sm cursor-pointer"
+                              title={`Dịch Xuống ${overlayMoveStep}px (Phím ↓)`}
+                            >
+                              <span className="text-sm font-bold">▼</span>
+                            </button>
+                            <div />
+                          </div>
+                        </div>
+
+                        <div className="text-[9px] text-slate-400 text-center flex items-center justify-center gap-1.5 pt-0.5">
+                          <span>Phím <kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">↑</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">↓</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">←</kbd><kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">→</kbd></span>
+                          <span className="text-slate-500">•</span>
+                          <span>Giữ <kbd className="px-1 py-0.5 bg-slate-850 rounded border border-slate-700 text-slate-300">Shift</kbd> = 10px</span>
+                        </div>
+                      </div>
+
+                      {/* Nút đặt lại */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCoverOverlayScale(100);
+                          setCoverOverlayScaleX(100);
+                          setCoverOverlayScaleY(100);
+                          setCoverOverlayOffsetX(0);
+                          setCoverOverlayOffsetY(0);
+                        }}
+                        className="py-1 px-2 text-[10px] rounded border border-slate-600 text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer"
+                      >
+                        🔄 Khớp vị trí & kích thước ảnh gốc
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowOriginalImage(!showOriginalImage)}
+                        className={`w-full py-1.5 px-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm ${showOriginalImage
+                            ? 'bg-amber-500/25 text-amber-300 border-amber-400 ring-1 ring-amber-400/40 shadow-amber-500/20'
+                            : 'bg-slate-800 text-slate-300 border-slate-600 hover:text-white hover:bg-slate-700'
+                          }`}
+                      >
+                        {showOriginalImage ? <EyeOff size={14} /> : <Eye size={14} />}
+                        <span>{showOriginalImage ? '👁️ Đang hiện ảnh gốc (Bấm để ẩn)' : '👁️ Hiện ảnh gốc mọi lúc (Để so khớp)'}</span>
+                      </button>
+
+                      {/* Độ đậm */}
+                      <div className="flex flex-col gap-1 pt-2 border-t border-slate-800/80">
+                        <div className="flex items-center justify-between text-xs text-slate-300">
+                          <span>Độ Đậm Hiệu Ứng (Opacity):</span>
+                          <NumberInput
+                            value={coverOpacity}
+                            onChange={setCoverOpacity}
+                            min={10} max={100} step={1}
+                            suffix="%"
+                            className="w-16"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min="10"
+                          max="100"
+                          value={coverOpacity}
+                          onChange={(e) => setCoverOpacity(Number(e.target.value))}
+                          className="accent-sky-400 cursor-pointer h-1.5"
+                        />
+                        <div className="flex justify-between text-[9px] text-slate-400">
+                          <span>Mờ (10%)</span>
+                          <span>Kín 100% (Che chuẩn)</span>
+                        </div>
+                      </div>
+                    </>
                   )}
+                </div>
+              )}
             </div>
           )}
 
@@ -5214,10 +5169,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       )}
 
       {/* KHUNG HIỂN THỊ KHU VỰC SÂN KHẤU (LUÔN LUÔN HIỂN THỊ GIỐNG KHI ĐANG CHẠY) */}
-      <div 
+      <div
         ref={stageWrapperRef}
         className={`flex items-center justify-center overflow-hidden ${is916Mode ? 'fixed inset-0 w-full h-[100dvh] z-50 bg-slate-950 pt-[max(28px,env(safe-area-inset-top))] md:pt-[env(safe-area-inset-top)]' : 'flex-1 min-h-0 w-full relative bg-slate-950 p-1.5 sm:p-4'
-        }`}
+          }`}
       >
         {/* NÚT THOÁT CHẾ ĐỘ KHỞI CHẠY DÀNH CHO MOBILE / IPAD (KHÔNG CÓ PHÍM ESC) */}
         {is916Mode && (
@@ -5231,7 +5186,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               e.stopPropagation();
               setIs916Mode(false);
             }}
-            className="fixed top-[max(32px,calc(env(safe-area-inset-top)+8px))] md:top-[max(12px,calc(env(safe-area-inset-top)+8px))] right-3 z-[60] p-2 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white border border-white/20 backdrop-blur-sm opacity-25 hover:opacity-100 active:opacity-100 transition-opacity cursor-pointer flex items-center justify-center shadow-lg"
+            className="hidden [@media(pointer:coarse)]:flex fixed top-[max(32px,calc(env(safe-area-inset-top)+8px))] md:top-[max(12px,calc(env(safe-area-inset-top)+8px))] right-3 z-[60] p-2 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white border border-white/20 backdrop-blur-sm opacity-25 hover:opacity-100 active:opacity-100 transition-opacity cursor-pointer items-center justify-center shadow-lg"
             title="Thoát chế độ Khởi Chạy (hoặc nhấn ESC trên PC)"
             aria-label="Thoát"
           >
@@ -5289,11 +5244,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   {/* Nửa trái: Thả làm ảnh nhân vật */}
                   <div
                     onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setStageDropTarget('character'); }}
-                    className={`flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${
-                      stageDropTarget === 'character'
+                    className={`flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${stageDropTarget === 'character'
                         ? 'border-emerald-400 bg-emerald-500/20 ring-4 ring-emerald-400/40 scale-102 shadow-2xl shadow-emerald-500/30'
                         : 'border-slate-700 bg-slate-900/60 opacity-70 hover:opacity-100'
-                    }`}
+                      }`}
                   >
                     <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 flex items-center justify-center text-3xl shadow">
                       👤
@@ -5309,11 +5263,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   {/* Nửa phải: Thả làm ảnh nền phủ */}
                   <div
                     onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setStageDropTarget('overlay'); }}
-                    className={`flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${
-                      stageDropTarget === 'overlay'
+                    className={`flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${stageDropTarget === 'overlay'
                         ? 'border-purple-400 bg-purple-500/20 ring-4 ring-purple-400/40 scale-102 shadow-2xl shadow-purple-500/30'
                         : 'border-slate-700 bg-slate-900/60 opacity-70 hover:opacity-100'
-                    }`}
+                      }`}
                   >
                     <div className="w-16 h-16 rounded-2xl bg-purple-500/20 flex items-center justify-center text-3xl shadow">
                       🖼️

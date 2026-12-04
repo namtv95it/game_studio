@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   Upload, Play, RotateCcw, Volume2, VolumeX, Sparkles, Sliders, 
   Eye, EyeOff, Hand, Layers, Maximize2, Minimize2, ChevronDown, ChevronUp,
-  FileText, Check, Zap, Split, CornerDownLeft
+  FileText, Check, Zap, Split, CornerDownLeft, X
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import NumberInput from './NumberInput';
@@ -180,6 +180,47 @@ export default function FoldedPaperReveal({ is916Mode: propIs916Mode, setIs916Mo
   const peekTimerRef = useRef(null);
   const flashTimerRef = useRef(null);
   const stageWrapperRef = useRef(null);
+  const [stageScale, setStageScale] = useState(0.95);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
+
+  // Tự động tính toán scale & chiều xoay giống Soi Đèn Pin (PC/Ngang: -90deg | Mobile dọc khi Khởi chạy: 0deg)
+  useEffect(() => {
+    const updateScale = () => {
+      if (!stageWrapperRef.current) return;
+      const rect = stageWrapperRef.current.getBoundingClientRect();
+      const pad = is916Mode ? 0 : (rect.width < 640 ? 12 : 32);
+      const rawW = is916Mode ? (window.visualViewport?.width || window.innerWidth || rect.width) : rect.width;
+      const rawH = is916Mode ? (window.visualViewport?.height || window.innerHeight || rect.height) : rect.height;
+      const mobileTopOffset = is916Mode && rawW < 768 ? 28 : 0;
+      const availW = Math.max(100, rawW - pad);
+      const availH = Math.max(100, rawH - pad - mobileTopOffset);
+
+      const portraitMode = is916Mode && availH > availW;
+      setIsPortraitStage(portraitMode);
+
+      const baseW = portraitMode ? 540 : 960;
+      const baseH = portraitMode ? 960 : 540;
+      const s = Math.min(availW / baseW, availH / baseH);
+      setStageScale(s);
+    };
+
+    updateScale();
+    const timer1 = setTimeout(updateScale, 60);
+    const timer2 = setTimeout(updateScale, 320);
+    window.addEventListener('resize', updateScale);
+    window.visualViewport?.addEventListener('resize', updateScale);
+    const ro = new ResizeObserver(updateScale);
+    if (stageWrapperRef.current) {
+      ro.observe(stageWrapperRef.current);
+    }
+    return () => {
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+      window.removeEventListener('resize', updateScale);
+      window.visualViewport?.removeEventListener('resize', updateScale);
+      ro.disconnect();
+    };
+  }, [is916Mode]);
 
   // Tự động khôi phục ảnh bìa và ảnh bí mật từ bộ nhớ local khi mở trang
   useEffect(() => {
@@ -361,11 +402,11 @@ export default function FoldedPaperReveal({ is916Mode: propIs916Mode, setIs916Mo
   };
 
   return (
-    <div className={`flex w-full bg-slate-900 relative select-none ${is916Mode ? 'h-full' : 'h-[calc(100vh-56px)]'}`}>
+    <div className="flex flex-col-reverse md:flex-row w-full max-w-full bg-slate-900 relative select-none h-full overflow-hidden">
       
       {/* SIDEBAR ĐIỀU KHIỂN & CÀI ĐẶT (Ẩn khi ở chế độ Khởi chạy 9:16) */}
       {!is916Mode && (
-        <div className="w-80 bg-slate-800 p-5 pb-24 border-r border-slate-700 flex flex-col gap-4 overflow-y-auto custom-scrollbar">
+        <div className="w-full md:w-80 h-[44dvh] md:h-full bg-slate-800 p-4 sm:p-5 pb-24 border-t md:border-t-0 md:border-r border-slate-700 flex flex-col gap-4 overflow-y-auto custom-scrollbar shrink-0">
           
           {/* HEADER SIDEBAR */}
           <div className="flex items-center justify-between">
@@ -696,16 +737,38 @@ export default function FoldedPaperReveal({ is916Mode: propIs916Mode, setIs916Mo
         </div>
       )}
 
-      {/* SÂN KHẤU HIỂN THỊ CHÍNH (KHỞI CHẠY XOAY -90 ĐỘ 9:16) */}
+      {/* SÂN KHẤU HIỂN THỊ CHÍNH (GIỐNG SOI ĐÈN PIN: PC/NGANG XOAY -90°, MOBILE DỌC 0°) */}
       <div 
         ref={stageWrapperRef}
-        className={`flex-1 flex items-center justify-center relative overflow-hidden transition-all ${
-          is916Mode ? 'fixed inset-0 z-50 bg-white' : 'bg-slate-950 p-4'
+        className={`flex items-center justify-center overflow-hidden ${
+          is916Mode
+            ? 'fixed inset-0 w-full h-[100dvh] z-50 bg-slate-950 pt-[max(28px,env(safe-area-inset-top))] md:pt-[env(safe-area-inset-top)]'
+            : 'flex-1 min-h-0 w-full relative bg-slate-950 p-1.5 sm:p-4'
         }`}
       >
+        {/* NÚT THOÁT CHẾ ĐỘ KHỞI CHẠY DÀNH CHO MOBILE / IPAD */}
+        {is916Mode && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIs916Mode(false);
+            }}
+            onTouchEnd={(e) => {
+              e.stopPropagation();
+              setIs916Mode(false);
+            }}
+            className="fixed top-[max(32px,calc(env(safe-area-inset-top)+8px))] md:top-[max(12px,calc(env(safe-area-inset-top)+8px))] right-3 z-[60] p-2 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white border border-white/20 backdrop-blur-sm opacity-25 hover:opacity-100 active:opacity-100 transition-opacity cursor-pointer flex items-center justify-center shadow-lg"
+            title="Thoát chế độ Khởi Chạy (hoặc nhấn ESC trên PC)"
+            aria-label="Thoát"
+          >
+            <X size={15} />
+          </button>
+        )}
+
         {/* BANNER HƯỚNG DẪN KHI Ở CHẾ ĐỘ 9:16 KHỞI CHẠY */}
         {is916Mode && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-slate-900/85 text-white text-xs font-semibold px-4 py-2 rounded-full border border-slate-700 shadow-2xl backdrop-blur-md z-50 pointer-events-none flex items-center gap-3">
+          <div className="hidden md:flex absolute top-4 left-1/2 -translate-x-1/2 bg-slate-900/85 text-white text-xs font-semibold px-4 py-2 rounded-full border border-slate-700 shadow-2xl backdrop-blur-md z-50 pointer-events-none items-center gap-3">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
             <span>Bấm <b>SPACE</b>: Hé mở 1 ít rồi đóng</span>
             <span className="text-slate-500">•</span>
@@ -717,20 +780,24 @@ export default function FoldedPaperReveal({ is916Mode: propIs916Mode, setIs916Mo
 
         {/* CONTAINER KHUNG SÂN KHẤU NẰM NGANG NỀN GRID TRẮNG */}
         <div
-          className={`relative overflow-hidden transition-all duration-300 flex items-center justify-center ${
+          className={`relative overflow-hidden flex items-center justify-center ${
             is916Mode
-              ? 'w-full h-full bg-white flex items-center justify-center'
-              : 'w-full h-full max-w-[1200px] max-h-[700px] bg-white rounded-2xl border border-slate-700 shadow-2xl flex items-center justify-center'
+              ? 'w-full h-full bg-white'
+              : 'transition-all duration-300 bg-white rounded-2xl border border-slate-700 shadow-2xl'
           }`}
+          style={is916Mode ? undefined : {
+            width: `${Math.round((isPortraitStage ? 540 : 960) * stageScale)}px`,
+            height: `${Math.round((isPortraitStage ? 960 : 540) * stageScale)}px`
+          }}
         >
           {/* Lớp nền hoa văn sân khấu linh hoạt */}
           <StageBackgroundOverlay />
 
-          {/* SÂN KHẤU CANVAS 540x960 XOAY -90 ĐỘ CHUẨN TIKTOK/SHORTS */}
+          {/* SÂN KHẤU 540x960 XOAY THEO CHIỀU MÀN HÌNH (PC/Ngang: -90deg | Mobile dọc khi Khởi chạy: 0deg) */}
           <div
             className="relative z-10 flex items-center justify-center select-none"
             style={{
-              transform: `rotate(-90deg) scale(${is916Mode ? 1.25 : 0.95})`,
+              transform: `rotate(${isPortraitStage ? 0 : -90}deg) scale(${stageScale})`,
               transformOrigin: 'center center',
               width: '540px',
               height: '960px'

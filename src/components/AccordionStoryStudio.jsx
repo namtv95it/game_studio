@@ -305,6 +305,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [autoPlayDelay, setAutoPlayDelay] = useState(initialMeta?.autoPlayDelay ?? 4);
   const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 63);
   const [panelGapPx, setPanelGapPx] = useState(initialMeta?.panelGapPx ?? 0);
+  const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? -90); // -90 (Quay Dọc 9:16) | 0 (Quay Ngang 16:9)
 
   // Active full image index:
   // 0 = Ảnh 1 hiển thị toàn bộ, Ảnh 2..N chỉ hiển thị Nửa Dưới
@@ -324,6 +325,51 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const dragModeRef = useRef(null); // 'fold_down' | 'pull_up'
   const startSpacerRef = useRef(0);
   const isDraggingRef = useRef(false);
+  const stageWrapperRef = useRef(null);
+  const stageBoxRef = useRef(null);
+  const [stageScale, setStageScale] = useState(0.95);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
+  const [activeDragMode, setActiveDragMode] = useState(null); // 'fold_down' | 'pull_up' | null
+  const [dragPointerPos, setDragPointerPos] = useState(null); // { x, y } chỉ hiện bàn tay/ngón tay khi đang giữ & kéo
+  const rotateImagesUpright = !isPortraitStage && pcStageRotation === 0;
+
+  // Tự động tính toán scale & chiều xoay giống Soi Đèn Pin (PC/Ngang: -90deg | Mobile dọc khi Khởi chạy: 0deg)
+  useEffect(() => {
+    const updateScale = () => {
+      if (!stageWrapperRef.current) return;
+      const rect = stageWrapperRef.current.getBoundingClientRect();
+      const pad = is916Mode ? 0 : (rect.width < 640 ? 12 : 32);
+      const rawW = is916Mode ? (window.visualViewport?.width || window.innerWidth || rect.width) : rect.width;
+      const rawH = is916Mode ? (window.visualViewport?.height || window.innerHeight || rect.height) : rect.height;
+      const mobileTopOffset = is916Mode && rawW < 768 ? 28 : 0;
+      const availW = Math.max(100, rawW - pad);
+      const availH = Math.max(100, rawH - pad - mobileTopOffset);
+
+      const portraitMode = is916Mode && availH > availW;
+      setIsPortraitStage(portraitMode);
+
+      const baseW = portraitMode ? 540 : 960;
+      const baseH = portraitMode ? 960 : 540;
+      setStageScale(Math.min(availW / baseW, availH / baseH));
+    };
+
+    updateScale();
+    const timer1 = setTimeout(updateScale, 60);
+    const timer2 = setTimeout(updateScale, 320);
+    window.addEventListener('resize', updateScale);
+    window.visualViewport?.addEventListener('resize', updateScale);
+    const ro = new ResizeObserver(updateScale);
+    if (stageWrapperRef.current) {
+      ro.observe(stageWrapperRef.current);
+    }
+    return () => {
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+      window.removeEventListener('resize', updateScale);
+      window.visualViewport?.removeEventListener('resize', updateScale);
+      ro.disconnect();
+    };
+  }, [is916Mode, mobileTab]);
   const dragProgressRef = useRef(0);
   const activeTopHalfRef = useRef(null);
   const activeCaptionRef = useRef(null);
@@ -378,6 +424,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         autoPlayDelay,
         paperWidthPct,
         panelGapPx,
+        pcStageRotation,
         panels: panels.map((p) => ({
           id: p.id,
           caption: p.caption,
@@ -391,7 +438,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   }, [
     paperTheme, panelAspect, showCaptions, showPaperBg, showFoldCrease,
     endingEffect, enableSound, autoPlayDelay,
-    paperWidthPct, panelGapPx, panels
+    paperWidthPct, panelGapPx, pcStageRotation, panels
   ]);
 
   const commitFoldNext = useCallback(() => {
@@ -581,21 +628,29 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   };
 
   // Pointer drag:
-  // - Drag DOWNWARD -> fold the top half of current image down
-  // - Drag UPWARD -> pull the folded strip up when ready
+  // Phân chia vùng kéo rõ ràng:
+  // - Điểm bắt đầu ở nửa trên ảnh hiện tại (activeTopHalfRef) -> Kéo để gập (fold_down)
+  // - Điểm bắt đầu ở nửa dưới ảnh hiện tại (hoặc vùng bên dưới) -> Kéo để di chuyển dải giấy (pull_up)
   const handlePointerDown = (e) => {
     if (tweenRafRef.current) {
       cancelAnimationFrame(tweenRafRef.current);
       tweenRafRef.current = null;
     }
     setIsAutoPlaying(false);
-    dragStartY.current = e.clientY;
+    dragStartY.current = isPortraitStage ? e.clientY : e.clientX;
     startSpacerRef.current = topSpacerPx;
-    dragModeRef.current = null;
+    const startedOnTopHalf = Boolean(activeTopHalfRef.current && activeTopHalfRef.current.contains(e.target));
+    const nextMode = startedOnTopHalf && !isAtEnd ? 'fold_down' : 'pull_up';
+    dragModeRef.current = nextMode;
+    setActiveDragMode(nextMode);
     isDraggingRef.current = true;
     dragProgressRef.current = 0;
     setIsDragging(true);
     setDragProgress(0);
+    if (stageBoxRef.current) {
+      const rect = stageBoxRef.current.getBoundingClientRect();
+      setDragPointerPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+    }
     try {
       e.currentTarget.setPointerCapture?.(e.pointerId);
     } catch {
@@ -605,18 +660,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
   const handlePointerMove = (e) => {
     if (!isDraggingRef.current || dragStartY.current === null) return;
-    const deltaY = e.clientY - dragStartY.current;
-
-    // Lock gesture direction after 6px deadzone
-    if (!dragModeRef.current) {
-      if (deltaY > 6 && !isAtEnd) {
-        dragModeRef.current = 'fold_down';
-      } else if (deltaY < -6 && startSpacerRef.current > 0) {
-        dragModeRef.current = 'pull_up';
-      } else {
-        return;
-      }
+    if (stageBoxRef.current) {
+      const rect = stageBoxRef.current.getBoundingClientRect();
+      setDragPointerPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
     }
+    const rawDelta = (isPortraitStage ? e.clientY : e.clientX) - dragStartY.current;
+    const deltaY = rawDelta / Math.max(0.25, stageScale);
 
     if (dragModeRef.current === 'fold_down') {
       // Top edge travels 2 * TopHalf height from 0deg to -180deg, so matching that gives 1:1 finger tracking
@@ -634,10 +683,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     if (!isDraggingRef.current) return;
     isDraggingRef.current = false;
     setIsDragging(false);
+    setDragPointerPos(null);
     dragStartY.current = null;
 
     const mode = dragModeRef.current;
     dragModeRef.current = null;
+    setActiveDragMode(null);
 
     if (mode === 'fold_down') {
       const finalP = dragProgressRef.current;
@@ -1014,6 +1065,37 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   </div>
                 </div>
 
+                {/* Chiều xoay nội dung trên PC (Quay Dọc 9:16 vs Quay Ngang 16:9) */}
+                <div className="flex flex-col gap-1.5 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2.5">
+                  <span className="text-[11px] font-semibold text-slate-300">
+                    Hướng quay video trên PC:
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPcStageRotation(-90)}
+                      className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-all ${
+                        pcStageRotation === -90
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-300'
+                          : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      📱 Quay Dọc (-90°)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPcStageRotation(0)}
+                      className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-all ${
+                        pcStageRotation === 0
+                          ? 'bg-sky-500/20 border-sky-400 text-sky-300'
+                          : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      🖥️ Quay Ngang (0°)
+                    </button>
+                  </div>
+                </div>
+
                 <div className="flex flex-col gap-1.5 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold text-slate-300">
@@ -1113,10 +1195,13 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
       {/* RIGHT STAGE PREVIEW / 9:16 FULLSCREEN STAGE */}
       <div
+        ref={stageWrapperRef}
         className={`${
           !is916Mode && mobileTab !== 'stage' ? 'hidden md:flex' : 'flex'
-        } flex-1 flex-col items-center justify-center relative overflow-hidden ${
-          is916Mode ? 'fixed inset-0 z-50 bg-black' : 'bg-slate-950 p-2 sm:p-4'
+        } items-center justify-center overflow-hidden ${
+          is916Mode
+            ? 'fixed inset-0 w-full h-[100dvh] z-50 bg-slate-950 pt-[max(28px,env(safe-area-inset-top))] md:pt-[env(safe-area-inset-top)]'
+            : 'flex-1 min-h-0 w-full relative bg-slate-950 p-1.5 sm:p-4'
         }`}
       >
         {/* Subtle translucent Exit button in top-right corner when in 9:16 Mode */}
@@ -1125,27 +1210,37 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => setIs916Mode(false)}
-            className="absolute top-3 right-3 z-50 p-1.5 rounded-full bg-black/25 hover:bg-black/55 text-white/55 hover:text-white backdrop-blur-sm transition-all cursor-pointer"
+            className="hidden [@media(pointer:coarse)]:flex fixed top-[max(32px,calc(env(safe-area-inset-top)+8px))] md:top-[max(12px,calc(env(safe-area-inset-top)+8px))] right-3 z-[60] p-2 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white border border-white/20 backdrop-blur-sm opacity-25 hover:opacity-100 active:opacity-100 transition-opacity cursor-pointer items-center justify-center shadow-lg"
             title="Thoát chế độ 9:16 (ESC)"
           >
             <X size={16} />
           </button>
         )}
 
-        {/* 9:16 STAGE */}
+        {/* STAGE CONTAINER (PC/Ngang: 960x540 xoay nội dung -90deg | Mobile dọc Khởi chạy: 540x960 đứng 0deg) */}
         <div
+          ref={stageBoxRef}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
-          className={`relative overflow-hidden flex flex-col items-center justify-center transition-all duration-300 touch-none ${
-            isAtEnd ? 'cursor-default' : isDragging ? 'cursor-grabbing' : 'cursor-grab'
+          className={`relative overflow-hidden flex items-center justify-center touch-none ${
+            isDragging ? 'cursor-none' : isAtEnd ? 'cursor-default' : 'cursor-grab'
           } ${
             is916Mode
-              ? 'h-[100dvh] w-full md:max-w-[calc(100dvh*9/16)] md:rounded-2xl md:border md:border-slate-800 shadow-2xl'
-              : 'h-full max-h-[calc(100dvh-130px)] md:max-h-[calc(100dvh-96px)] aspect-[9/16] rounded-2xl border border-slate-700/90 shadow-2xl'
+              ? 'w-full h-full bg-white'
+              : 'transition-all duration-300 bg-white rounded-2xl border border-slate-700/90 shadow-2xl'
           }`}
-          style={{ backgroundColor: '#16a34a', touchAction: 'none' }}
+          style={{
+            backgroundColor: '#16a34a',
+            touchAction: 'none',
+            ...(is916Mode
+              ? {}
+              : {
+                  width: `${Math.round((isPortraitStage ? 540 : 960) * stageScale)}px`,
+                  height: `${Math.round((isPortraitStage ? 960 : 540) * stageScale)}px`
+                })
+          }}
         >
           <StageBackgroundOverlay />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/20 z-[1]" />
@@ -1185,14 +1280,32 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               <span className="text-[10px] font-bold text-amber-300 tabular-nums w-8 text-right shrink-0">
                 {paperWidthPct}%
               </span>
+              <button
+                type="button"
+                onClick={() => setPcStageRotation((r) => (r === -90 ? 0 : -90))}
+                className="hidden md:flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-bold text-sky-300 cursor-pointer shrink-0 border border-white/10"
+                title="Đổi chiều xoay nội dung trên PC (Quay Dọc -90° / Quay Ngang 0°)"
+              >
+                {pcStageRotation === 0 ? '🖥️ Ngang' : '📱 Dọc'}
+              </button>
             </div>
           )}
 
-          {/* PAPER STRIP */}
+          {/* KHUNG GIẤY 540x960 LUÔN XOAY -90° TRÊN PC (GẤP TỪ TRÁI SANG PHẢI) | 0° TRÊN MOBILE DỌC */}
           <div
-            className="relative z-10 w-full h-full overflow-hidden touch-none flex flex-col items-center pt-14 sm:pt-20 pb-8 px-2"
-            style={{ touchAction: 'none' }}
+            className="relative z-10 shrink-0 flex items-center justify-center"
+            style={{
+              width: '540px',
+              height: '960px',
+              transform: `rotate(${isPortraitStage ? 0 : -90}deg) scale(${stageScale})`,
+              transformOrigin: 'center center'
+            }}
           >
+            {/* PAPER STRIP */}
+            <div
+              className="relative z-10 w-full h-full overflow-visible touch-none flex flex-col items-center pt-14 sm:pt-20 pb-0 px-2"
+              style={{ touchAction: 'none' }}
+            >
             <div
               className="relative flex flex-col items-center"
               style={{
@@ -1261,7 +1374,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                         {isCurrentFull && (
                           <div
                             ref={activeTopHalfRef}
-                            className="relative w-full origin-bottom z-20"
+                            className={`relative w-full origin-bottom z-20 ${
+                              isDragging ? 'cursor-none' : !isAtEnd ? 'cursor-grab' : ''
+                            }`}
                             style={{
                               transform: `rotateX(${-180 * p}deg)`,
                               transformStyle: 'preserve-3d'
@@ -1292,11 +1407,29 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                 className="relative w-full overflow-hidden rounded-t-lg"
                                 style={{ aspectRatio: halfAspect }}
                               >
-                                <img
-                                  src={panel.image}
-                                  alt={`Nửa trên ảnh ${idx + 1}`}
-                                  className="absolute top-0 left-0 w-full h-[200%] max-w-none object-cover object-center pointer-events-none"
-                                />
+                                <div
+                                  className="absolute top-0 left-0 w-full h-[200%]"
+                                  style={{ containerType: 'size' }}
+                                >
+                                  <img
+                                    src={panel.image}
+                                    alt={`Nửa trên ảnh ${idx + 1}`}
+                                    className={
+                                      rotateImagesUpright
+                                        ? 'absolute left-1/2 top-1/2 max-w-none object-cover object-center pointer-events-none'
+                                        : 'w-full h-full object-cover object-center pointer-events-none'
+                                    }
+                                    style={
+                                      rotateImagesUpright
+                                        ? {
+                                            width: '100cqh',
+                                            height: '100cqw',
+                                            transform: 'translate(-50%, -50%) rotate(90deg)'
+                                          }
+                                        : undefined
+                                    }
+                                  />
+                                </div>
                               </div>
                               {/* Subtle paper shadow as front face tilts forward */}
                               {p > 0 && (
@@ -1337,11 +1470,29 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                   className="relative w-full overflow-hidden rounded-t-lg"
                                   style={{ aspectRatio: halfAspect }}
                                 >
-                                  <img
-                                    src={nextPanel.image}
-                                    alt={`Nửa trên ảnh ${idx + 2}`}
-                                    className="absolute top-0 left-0 w-full h-[200%] max-w-none object-cover object-center pointer-events-none"
-                                  />
+                                  <div
+                                    className="absolute top-0 left-0 w-full h-[200%]"
+                                    style={{ containerType: 'size' }}
+                                  >
+                                    <img
+                                      src={nextPanel.image}
+                                      alt={`Nửa trên ảnh ${idx + 2}`}
+                                      className={
+                                        rotateImagesUpright
+                                          ? 'absolute left-1/2 top-1/2 max-w-none object-cover object-center pointer-events-none'
+                                          : 'w-full h-full object-cover object-center pointer-events-none'
+                                      }
+                                      style={
+                                        rotateImagesUpright
+                                          ? {
+                                              width: '100cqh',
+                                              height: '100cqw',
+                                              transform: 'translate(-50%, -50%) rotate(90deg)'
+                                            }
+                                          : undefined
+                                      }
+                                    />
+                                  </div>
                                 </div>
                                 {/* Soft shading fading out as back face lands flat */}
                                 <div
@@ -1364,6 +1515,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                         <div
                           className={`relative w-full overflow-hidden ${
                             showPaperBg ? 'px-2.5' : 'shadow-lg'
+                          } ${
+                            isDragging
+                              ? 'cursor-none'
+                              : isCurrentFull
+                                ? (isPortraitStage ? 'cursor-ns-resize' : 'cursor-ew-resize')
+                                : ''
                           }`}
                           style={{
                             paddingTop: showPaperBg && isWaitingBelow ? `${isNextIncoming ? (1 - nextP) * panelGapPx : panelGapPx}px` : '0px',
@@ -1417,11 +1574,29 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                               borderBottomRightRadius: '8px'
                             }}
                           >
-                            <img
-                              src={panel.image}
-                              alt={`Nửa dưới ảnh ${idx + 1}`}
-                              className="absolute bottom-0 left-0 w-full h-[200%] max-w-none object-cover object-center pointer-events-none"
-                            />
+                            <div
+                              className="absolute bottom-0 left-0 w-full h-[200%]"
+                              style={{ containerType: 'size' }}
+                            >
+                              <img
+                                src={panel.image}
+                                alt={`Nửa dưới ảnh ${idx + 1}`}
+                                className={
+                                  rotateImagesUpright
+                                    ? 'absolute left-1/2 top-1/2 max-w-none object-cover object-center pointer-events-none'
+                                    : 'w-full h-full object-cover object-center pointer-events-none'
+                                }
+                                style={
+                                  rotateImagesUpright
+                                    ? {
+                                        width: '100cqh',
+                                        height: '100cqw',
+                                        transform: 'translate(-50%, -50%) rotate(90deg)'
+                                      }
+                                    : undefined
+                                }
+                              />
+                            </div>
 
                             {/* Shadow cast onto BottomHalf as TopHalf folds down over it */}
                             {isCurrentFull && p > 0 && (
@@ -1481,6 +1656,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               </div>
             </div>
           </div>
+          </div>
 
           {/* Floating Stage Controls (hidden in 9:16 launch mode for clean recording) */}
           {!is916Mode && (
@@ -1530,6 +1706,39 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               >
                 <Maximize2 size={13} />
               </button>
+            </div>
+          )}
+
+          {/* BÀN TAY / NGÓN TAY CHỈ HIỆN KHI ĐANG GIỮ & KÉO */}
+          {isDragging && activeDragMode && dragPointerPos && (
+            <div
+              className="pointer-events-none select-none absolute z-50"
+              style={{
+                left: `${dragPointerPos.x}px`,
+                top: `${dragPointerPos.y}px`,
+                transform: `translate(-50%, -45%) rotate(${isPortraitStage || rotateImagesUpright ? 0 : -90}deg)`,
+                transformOrigin: 'center center',
+                filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.35))'
+              }}
+            >
+              {activeDragMode === 'fold_down' ? (
+                /* Bàn tay đang nắm gập giấy */
+                <svg width="48" height="48" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M18 30V22C18 19.8 19.8 18 22 18C24.2 18 26 19.8 26 22V28" fill="#ffd1b3" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M26 26V19C26 16.8 27.8 15 30 15C32.2 15 34 16.8 34 19V27" fill="#ffd1b3" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M34 27V20C34 17.8 35.8 16 38 16C40.2 16 42 17.8 42 20V29" fill="#ffd1b3" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M42 29V24C42 21.8 43.8 20 46 20C48.2 20 50 21.8 50 24V38C50 47.9 42 54 32 54C23.5 54 16 48.2 14 40L11.5 32.5C10.8 30.4 12.1 28.2 14.3 27.8C16.2 27.4 18 28.6 18.6 30.4L20 34" fill="#ffc49e" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M18 32C22 29 29 29 33 32C35 33.5 34.5 36.5 32 37.5C28.5 38.8 23 38.2 19 36.5" fill="#ffd9c2" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              ) : (
+                /* Ngón tay trỏ giữ & di chuyển giấy */
+                <svg width="48" height="48" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M27 32V12C27 9.2 29.2 7 32 7C34.8 7 37 9.2 37 12V30" fill="#ffd1b3" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M37 26C37 23.8 38.8 22 41 22C43.2 22 45 23.8 45 26V31" fill="#ffd1b3" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M45 29C45 26.8 46.8 25 49 25C51.2 25 53 26.8 53 29V40C53 49.4 45.4 56 36 56H31C23.5 56 17.5 50.8 16 43.6L13.5 33.8C12.9 31.5 14.5 29.2 16.9 29C19 28.8 21 30.2 21.6 32.3L23.5 38L27 36" fill="#ffc49e" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                  <ellipse cx="32" cy="13" rx="2.5" ry="3.5" fill="#fff2e8"/>
+                </svg>
+              )}
             </div>
           )}
         </div>
