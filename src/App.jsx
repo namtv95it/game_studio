@@ -37,7 +37,7 @@ export default function App() {
       <div className="w-full h-[100dvh] max-w-full flex flex-col bg-slate-900 overflow-hidden relative">
         {/* HEADER NAVIGATION (Ẩn hoàn toàn khi ở chế độ Khởi chạy 9:16) */}
         {!is916Mode && (
-          <header className="w-full max-w-full min-h-14 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 px-3 sm:px-6 z-40 shrink-0 overflow-hidden">
+          <header className="w-full max-w-full min-h-14 pt-[max(28px,env(safe-area-inset-top))] pb-1.5 md:pt-[max(6px,env(safe-area-inset-top))] bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 px-3 sm:px-6 z-40 shrink-0 overflow-hidden">
             <div className="hidden md:flex items-center gap-2 sm:gap-3 shrink-0">
               <span className="text-base sm:text-xl font-bold bg-gradient-to-r from-sky-400 via-purple-400 to-pink-400 bg-clip-text text-transparent whitespace-nowrap">
                 🎮 GAME STUDIO

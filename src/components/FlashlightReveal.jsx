@@ -596,8 +596,9 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       const pad = is916Mode ? 0 : (rect.width < 640 ? 12 : 32);
       const rawW = is916Mode ? (window.visualViewport?.width || window.innerWidth || rect.width) : rect.width;
       const rawH = is916Mode ? (window.visualViewport?.height || window.innerHeight || rect.height) : rect.height;
+      const mobileTopOffset = is916Mode && rawW < 768 ? 28 : 0;
       const availW = Math.max(100, rawW - pad);
-      const availH = Math.max(100, rawH - pad);
+      const availH = Math.max(100, rawH - pad - mobileTopOffset);
 
       // Khi Khởi chạy trên mobile/tablet màn hình dọc (height > width): xoay nội dung đứng thẳng 9:16 theo chiều thiết bị
       const portraitMode = is916Mode && availH > availW;
@@ -5215,7 +5216,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       {/* KHUNG HIỂN THỊ KHU VỰC SÂN KHẤU (LUÔN LUÔN HIỂN THỊ GIỐNG KHI ĐANG CHẠY) */}
       <div 
         ref={stageWrapperRef}
-        className={`flex items-center justify-center overflow-hidden ${is916Mode ? 'fixed inset-0 w-full h-[100dvh] z-50 bg-slate-950' : 'flex-1 min-h-0 w-full relative bg-slate-950 p-1.5 sm:p-4'
+        className={`flex items-center justify-center overflow-hidden ${is916Mode ? 'fixed inset-0 w-full h-[100dvh] z-50 bg-slate-950 pt-[max(28px,env(safe-area-inset-top))] md:pt-[env(safe-area-inset-top)]' : 'flex-1 min-h-0 w-full relative bg-slate-950 p-1.5 sm:p-4'
         }`}
       >
         {/* NÚT THOÁT CHẾ ĐỘ KHỞI CHẠY DÀNH CHO MOBILE / IPAD (KHÔNG CÓ PHÍM ESC) */}
@@ -5230,7 +5231,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               e.stopPropagation();
               setIs916Mode(false);
             }}
-            className="fixed top-3 right-3 z-[60] p-2 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white border border-white/20 backdrop-blur-sm opacity-25 hover:opacity-100 active:opacity-100 transition-opacity cursor-pointer flex items-center justify-center shadow-lg"
+            className="fixed top-[max(32px,calc(env(safe-area-inset-top)+8px))] md:top-[max(12px,calc(env(safe-area-inset-top)+8px))] right-3 z-[60] p-2 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white border border-white/20 backdrop-blur-sm opacity-25 hover:opacity-100 active:opacity-100 transition-opacity cursor-pointer flex items-center justify-center shadow-lg"
             title="Thoát chế độ Khởi Chạy (hoặc nhấn ESC trên PC)"
             aria-label="Thoát"
           >
