@@ -12,7 +12,8 @@ import {
   DEFAULT_BG_IMAGE_SETTINGS,
   STAGE_ANIMATED_EFFECTS,
   DEFAULT_ANIMATED_SETTINGS,
-  SUNBURST_COLOR_THEMES
+  SUNBURST_COLOR_THEMES,
+  PRESET_BG_IMAGES
 } from '../context/StageBackgroundContext';
 import StageAnimatedBackground from './StageAnimatedBackground';
 import NumberInput from './NumberInput';
@@ -37,6 +38,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
     stageBgImageSettings,
     updateStageBgImageSetting,
     handleUploadStageBgImage,
+    handleSelectPresetBgImage,
     handleClearStageBgImage,
     handleResetStageBgImageSettings,
     stageBgAnimatedEffect,
@@ -568,6 +570,45 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
                         }} 
                       />
                     </label>
+                  </div>
+                  {/* 2B. KHO ẢNH NỀN MẪU CÓ SẴN */}
+                  <div className="pt-2 space-y-2">
+                    <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                      <ImageIcon size={14} className="text-emerald-400" /> Ảnh Nền Mẫu Có Sẵn ({PRESET_BG_IMAGES.length} mẫu):
+                    </span>
+                    <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
+                      {PRESET_BG_IMAGES.map((preset) => {
+                        const isSelected = stageBgImage === preset.url && stageBgType === 'image';
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => handleSelectPresetBgImage(preset.url)}
+                            className={`group relative aspect-[9/16] rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
+                              isSelected
+                                ? 'border-purple-400 ring-2 ring-purple-400/50 scale-[1.02]'
+                                : 'border-slate-700/80 hover:border-purple-400/60'
+                            }`}
+                            title={preset.name}
+                          >
+                            <img
+                              src={preset.url}
+                              alt={preset.name}
+                              loading="lazy"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            {isSelected && (
+                              <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-purple-600 text-white flex items-center justify-center shadow">
+                                <Check size={10} strokeWidth={3} />
+                              </div>
+                            )}
+                            <div className="absolute inset-x-0 bottom-0 bg-black/55 text-[9px] text-white font-semibold py-0.5 text-center truncate px-1">
+                              {preset.name}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 

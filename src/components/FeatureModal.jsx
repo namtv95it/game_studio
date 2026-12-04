@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flashlight, Ghost, FileText, Puzzle, X, ArrowRight } from 'lucide-react';
+import { Flashlight, Ghost, FileText, Puzzle, BookOpen, X, ArrowRight } from 'lucide-react';
 
 export const GAME_FEATURES = [
   {
@@ -40,6 +40,16 @@ export const GAME_FEATURES = [
     icon: Puzzle,
     color: 'from-rose-500 via-pink-500 to-violet-600',
     badge: 'Chức năng 4 (Shorts)',
+    active: true
+  },
+  {
+    id: 'accordion_story',
+    title: 'Gấp Giấy Ghép Ảnh',
+    subtitle: 'Progressive Half-Fold Story',
+    description: 'Ban đầu hiện đủ Ảnh 1 và nửa dưới các ảnh sau. Mỗi lần gấp sẽ ẩn ảnh trên và ghép nửa trên của ảnh tiếp theo thành ảnh đầy đủ (Mobile & PC).',
+    icon: BookOpen,
+    color: 'from-emerald-500 via-teal-500 to-sky-500',
+    badge: 'Chức năng 5 (Shorts)',
     active: true
   }
 ];

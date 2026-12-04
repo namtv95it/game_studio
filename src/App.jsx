@@ -11,6 +11,7 @@ import FoldedPaperReveal from './components/FoldedPaperReveal';
 import MissingPiecePuzzle from './components/MissingPiecePuzzle';
 import FireBurnReveal from './components/FireBurnReveal';
 import ShadowClueQuiz from './components/ShadowClueQuiz';
+import AccordionStoryStudio from './components/AccordionStoryStudio';
 import FeatureModal, { GAME_FEATURES } from './components/FeatureModal';
 import BackgroundSelectorModal from './components/BackgroundSelectorModal';
 import { StageBackgroundProvider } from './context/StageBackgroundContext';
@@ -149,6 +150,9 @@ export default function App() {
           )}
           {activeTab === 'shadow_quiz' && (
             <ShadowClueQuiz is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
+          )}
+          {activeTab === 'accordion_story' && (
+            <AccordionStoryStudio is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
         </main>
 

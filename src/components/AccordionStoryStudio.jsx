@@ -1,0 +1,1469 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  BookOpen, Play, Pause, RotateCcw, Upload, Plus, Trash2,
+  ArrowUp, ArrowDown, Volume2, VolumeX, Sparkles, Sliders,
+  Layers, ChevronDown, ChevronUp, MessageSquare, FileText,
+  Maximize2, ImagePlus, ChevronRight, ChevronLeft, X
+} from 'lucide-react';
+import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
+import NumberInput from './NumberInput';
+import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
+
+/* ──────────────── WEB AUDIO API: PAPER & MERGE SFX ──────────────── */
+const getAudioCtx = () => {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!window._storyAudioCtx) {
+    window._storyAudioCtx = new AudioCtx();
+  }
+  if (window._storyAudioCtx.state === 'suspended') {
+    window._storyAudioCtx.resume();
+  }
+  return window._storyAudioCtx;
+};
+
+const playPaperFoldSfx = () => {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = 0.22;
+    const bufferSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.55));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1850, now);
+    filter.frequency.exponentialRampToValueAtTime(3400, now + dur);
+    filter.Q.setValueAtTime(2.6, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+  } catch {
+    // Ignore audio errors on restricted devices
+  }
+};
+
+const playPaperUnfoldSfx = () => {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = 0.16;
+    const bufferSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2500, now);
+    filter.frequency.exponentialRampToValueAtTime(750, now + dur);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+  } catch {
+    // Ignore audio errors
+  }
+};
+
+const playMergeCompleteSfx = () => {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, now + idx * 0.07);
+      gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.07 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.5);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.07);
+      osc.stop(now + idx * 0.07 + 0.55);
+    });
+  } catch {
+    // Ignore audio errors
+  }
+};
+
+/* ──────────────── DEMO SVG STORY PANELS ──────────────── */
+const makeSvgUrl = (svgContent) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(svgContent)}`;
+
+const DEMO_PANELS = [
+  {
+    id: 'story-1',
+    caption: 'Bé mèo bị kẹt trên cành cây cao!',
+    image: makeSvgUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280">
+        <defs>
+          <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#bae6fd"/>
+            <stop offset="100%" stop-color="#e0f2fe"/>
+          </linearGradient>
+        </defs>
+        <rect width="400" height="280" fill="url(#sky1)"/>
+        <rect y="230" width="400" height="50" fill="#86efac"/>
+        <path d="M55 250 L55 70 Q55 30 95 30 L130 30" stroke="#92400e" stroke-width="28" fill="none" stroke-linecap="round"/>
+        <circle cx="135" cy="52" r="46" fill="#4ade80"/>
+        <circle cx="95" cy="45" r="38" fill="#22c55e"/>
+        <circle cx="170" cy="62" r="34" fill="#22c55e"/>
+        <line x1="165" y1="240" x2="195" y2="95" stroke="#f43f5e" stroke-width="7" stroke-linecap="round"/>
+        <line x1="195" y1="240" x2="225" y2="95" stroke="#f43f5e" stroke-width="7" stroke-linecap="round"/>
+        <line x1="171" y1="210" x2="201" y2="210" stroke="#fda4af" stroke-width="5"/>
+        <line x1="177" y1="180" x2="207" y2="180" stroke="#fda4af" stroke-width="5"/>
+        <line x1="183" y1="150" x2="213" y2="150" stroke="#fda4af" stroke-width="5"/>
+        <line x1="189" y1="120" x2="219" y2="120" stroke="#fda4af" stroke-width="5"/>
+        <circle cx="148" cy="76" r="18" fill="#ffffff" stroke="#334155" stroke-width="3"/>
+        <polygon points="134,63 139,47 147,60" fill="#ffffff" stroke="#334155" stroke-width="2.5"/>
+        <polygon points="150,60 158,47 162,63" fill="#ffffff" stroke="#334155" stroke-width="2.5"/>
+        <circle cx="142" cy="75" r="2.2" fill="#0f172a"/>
+        <circle cx="154" cy="75" r="2.2" fill="#0f172a"/>
+        <circle cx="275" cy="165" r="22" fill="#fde68a" stroke="#334155" stroke-width="3"/>
+        <path d="M250 162 Q275 130 300 162" fill="#7c3aed" stroke="#334155" stroke-width="3"/>
+        <rect x="255" y="187" width="40" height="48" rx="14" fill="#a855f7" stroke="#334155" stroke-width="3"/>
+        <text x="275" y="128" font-size="18" text-anchor="middle">❗</text>
+      </svg>
+    `)
+  },
+  {
+    id: 'story-2',
+    caption: 'Giải cứu thành công, ôm thật ấm áp!',
+    image: makeSvgUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280">
+        <rect width="400" height="280" fill="#fef3c7"/>
+        <circle cx="200" cy="140" r="110" fill="#fde68a" opacity="0.55"/>
+        <circle cx="170" cy="115" r="34" fill="#fde68a" stroke="#334155" stroke-width="3.5"/>
+        <path d="M134 112 Q170 68 206 112" fill="#7c3aed" stroke="#334155" stroke-width="3.5"/>
+        <path d="M158 118 Q163 113 168 118" stroke="#0f172a" stroke-width="2.5" fill="none"/>
+        <path d="M174 118 Q179 113 184 118" stroke="#0f172a" stroke-width="2.5" fill="none"/>
+        <rect x="136" y="150" width="68" height="80" rx="22" fill="#a855f7" stroke="#334155" stroke-width="3.5"/>
+        <circle cx="222" cy="150" r="26" fill="#ffffff" stroke="#334155" stroke-width="3.5"/>
+        <polygon points="202,132 208,112 218,128" fill="#ffffff" stroke="#334155" stroke-width="3"/>
+        <polygon points="226,128 236,112 242,132" fill="#ffffff" stroke="#334155" stroke-width="3"/>
+        <path d="M212 150 Q216 146 220 150" stroke="#0f172a" stroke-width="2.5" fill="none"/>
+        <path d="M225 150 Q229 146 233 150" stroke="#0f172a" stroke-width="2.5" fill="none"/>
+        <text x="120" y="75" font-size="26">💖</text>
+        <text x="275" y="95" font-size="22">💕</text>
+      </svg>
+    `)
+  },
+  {
+    id: 'story-3',
+    caption: 'Cùng nhau chơi cuộn len mỗi ngày!',
+    image: makeSvgUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280">
+        <rect width="400" height="280" fill="#fce7f3"/>
+        <ellipse cx="200" cy="225" rx="150" ry="30" fill="#f9a8d4"/>
+        <circle cx="195" cy="205" r="24" fill="#ec4899" stroke="#831843" stroke-width="3"/>
+        <path d="M178 195 Q195 215 215 198 M175 210 Q198 195 214 214" stroke="#fbcfe8" stroke-width="2.5" fill="none"/>
+        <ellipse cx="268" cy="185" rx="34" ry="24" fill="#ffffff" stroke="#334155" stroke-width="3.5"/>
+        <circle cx="288" cy="148" r="24" fill="#ffffff" stroke="#334155" stroke-width="3.5"/>
+        <polygon points="270,130 274,112 284,126" fill="#ffffff" stroke="#334155" stroke-width="3"/>
+        <polygon points="292,126 302,112 306,130" fill="#ffffff" stroke="#334155" stroke-width="3"/>
+        <circle cx="120" cy="155" r="26" fill="#fde68a" stroke="#334155" stroke-width="3.5"/>
+        <path d="M92 152 Q120 116 148 152" fill="#7c3aed" stroke="#334155" stroke-width="3.5"/>
+        <rect x="85" y="182" width="70" height="32" rx="14" fill="#a855f7" stroke="#334155" stroke-width="3.5"/>
+        <text x="200" y="75" font-size="24" text-anchor="middle">✨🎵✨</text>
+      </svg>
+    `)
+  },
+  {
+    id: 'story-4',
+    caption: 'Dù đi xa, tình bạn vẫn mãi bên nhau!',
+    image: makeSvgUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280">
+        <defs>
+          <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fed7aa"/>
+            <stop offset="100%" stop-color="#fde68a"/>
+          </linearGradient>
+        </defs>
+        <rect width="400" height="280" fill="url(#sunset)"/>
+        <rect y="210" width="400" height="70" fill="#cbd5e1"/>
+        <line x1="0" y1="210" x2="400" y2="210" stroke="#94a3b8" stroke-width="4"/>
+        <rect x="265" y="160" width="44" height="58" rx="8" fill="#c084fc" stroke="#334155" stroke-width="3"/>
+        <circle cx="240" cy="128" r="22" fill="#fde68a" stroke="#334155" stroke-width="3"/>
+        <path d="M216 125 Q240 94 264 125" fill="#7c3aed" stroke="#334155" stroke-width="3"/>
+        <rect x="220" y="150" width="40" height="60" rx="14" fill="#a855f7" stroke="#334155" stroke-width="3"/>
+        <circle cx="115" cy="170" r="24" fill="#ffffff" stroke="#334155" stroke-width="3"/>
+        <polygon points="97,153 102,136 111,149" fill="#ffffff" stroke="#334155" stroke-width="2.5"/>
+        <polygon points="119,149 128,136 133,153" fill="#ffffff" stroke="#334155" stroke-width="2.5"/>
+        <ellipse cx="115" cy="206" rx="22" ry="18" fill="#ffffff" stroke="#334155" stroke-width="3"/>
+        <text x="200" y="62" font-size="24" text-anchor="middle">🥹💛</text>
+      </svg>
+    `)
+  }
+];
+
+const PAPER_THEMES = {
+  white: {
+    label: 'Giấy Trắng',
+    bg: '#ffffff',
+    border: '#e2e8f0',
+    foldShadow: 'rgba(15, 23, 42, 0.25)',
+    text: '#1e293b',
+    captionBg: '#f8fafc',
+    captionBorder: '#cbd5e1'
+  },
+  cream: {
+    label: 'Giấy Kem',
+    bg: '#fef9ef',
+    border: '#eadbc8',
+    foldShadow: 'rgba(120, 80, 40, 0.22)',
+    text: '#451a03',
+    captionBg: '#fffbeb',
+    captionBorder: '#fde68a'
+  },
+  kraft: {
+    label: 'Giấy Kraft',
+    bg: '#e7d3b5',
+    border: '#c4a47c',
+    foldShadow: 'rgba(69, 26, 3, 0.28)',
+    text: '#451a03',
+    captionBg: '#fef3c7',
+    captionBorder: '#d97706'
+  },
+  pastel: {
+    label: 'Hồng Pastel',
+    bg: '#fff1f2',
+    border: '#fecdd3',
+    foldShadow: 'rgba(159, 18, 57, 0.2)',
+    text: '#881337',
+    captionBg: '#ffffff',
+    captionBorder: '#fda4af'
+  }
+};
+
+const STORAGE_META_KEY = 'game_studio_progressive_fold_v3';
+const STORAGE_IMG_PREFIX = 'progressive_fold_img_';
+
+/* ──────────────── MAIN COMPONENT ──────────────── */
+export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs916Mode: propSetIs916Mode }) {
+  const [internalIs916Mode, setInternalIs916Mode] = useState(false);
+  const is916Mode = propIs916Mode !== undefined ? propIs916Mode : internalIs916Mode;
+  const setIs916Mode = propSetIs916Mode || setInternalIs916Mode;
+
+  const loadInitialMeta = () => {
+    try {
+      const raw = localStorage.getItem(STORAGE_META_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // Ignore parse errors
+    }
+    return null;
+  };
+  const [initialMeta] = useState(loadInitialMeta);
+
+  // Story Images List (1..N)
+  const [panels, setPanels] = useState(() => {
+    if (initialMeta?.panels?.length) {
+      return initialMeta.panels.map((p, idx) => ({
+        id: p.id || `story-${idx}`,
+        caption: p.caption || '',
+        image: DEMO_PANELS[idx % DEMO_PANELS.length]?.image || DEMO_PANELS[0].image,
+        hasCustomImage: Boolean(p.hasCustomImage)
+      }));
+    }
+    return DEMO_PANELS;
+  });
+
+  // Visual & Playback Settings
+  const [paperTheme, setPaperTheme] = useState(initialMeta?.paperTheme ?? 'white');
+  const [panelAspect, setPanelAspect] = useState(initialMeta?.panelAspect ?? '4/3');
+  const [showCaptions, setShowCaptions] = useState(initialMeta?.showCaptions ?? true);
+  const [showPaperBg, setShowPaperBg] = useState(initialMeta?.showPaperBg ?? true);
+  const [endingEffect, setEndingEffect] = useState(initialMeta?.endingEffect ?? true);
+  const [enableSound, setEnableSound] = useState(initialMeta?.enableSound ?? true);
+  const [autoPlayDelay, setAutoPlayDelay] = useState(initialMeta?.autoPlayDelay ?? 2.0);
+  const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 82);
+
+  // Active full image index:
+  // 0 = Ảnh 1 hiển thị toàn bộ, Ảnh 2..N chỉ hiển thị Nửa Dưới
+  // 1 = Ảnh 1 gấp ẩn đi, Nửa Trên Ảnh 2 ghép vào Nửa Dưới Ảnh 2 thành Ảnh 2 đầy đủ; Ảnh 3..N chỉ hiển thị Nửa Dưới
+  // ...
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
+  const [dragProgress, setDragProgress] = useState(0); // 0..1 while dragging top-to-bottom
+  const [isDragging, setIsDragging] = useState(false);
+  const [topSpacerPx, setTopSpacerPx] = useState(0);
+
+  // UI Navigation
+  const [activeSection, setActiveSection] = useState('panels'); // panels | style
+  const [mobileTab, setMobileTab] = useState('stage'); // stage | panels | settings
+
+  const dragStartY = useRef(null);
+  const dragModeRef = useRef(null); // 'fold_down' | 'pull_up'
+  const startSpacerRef = useRef(0);
+  const isDraggingRef = useRef(false);
+  const dragProgressRef = useRef(0);
+  const activeTopHalfRef = useRef(null);
+  const activeCaptionRef = useRef(null);
+  const tweenRafRef = useRef(null);
+  const bulkInputRef = useRef(null);
+
+  const safeActiveIndex = Math.min(activeIndex, Math.max(0, panels.length - 1));
+  const isAtEnd = safeActiveIndex >= panels.length - 1;
+
+  // Compute exact half aspect ratio (e.g. 4/3 -> 8/3) so Top + Bottom halves merge seamlessly!
+  const [aw, ah] = panelAspect.split('/').map(Number);
+  const halfAspect = `${(aw || 4) * 2}/${ah || 3}`;
+
+  // Hydrate custom images from IndexedDB on mount
+  useEffect(() => {
+    let cancelled = false;
+    const hydrate = async () => {
+      if (!initialMeta?.panels?.length) return;
+      const hydrated = await Promise.all(
+        initialMeta.panels.map(async (p, idx) => {
+          if (p.hasCustomImage) {
+            const img = await loadLocalImage(`${STORAGE_IMG_PREFIX}${p.id}`);
+            if (img) return { id: p.id, caption: p.caption || '', image: img, hasCustomImage: true };
+          }
+          return {
+            id: p.id,
+            caption: p.caption || '',
+            image: DEMO_PANELS[idx % DEMO_PANELS.length]?.image || DEMO_PANELS[0].image,
+            hasCustomImage: false
+          };
+        })
+      );
+      if (!cancelled) setPanels(hydrated);
+    };
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialMeta]);
+
+  // Persist metadata
+  useEffect(() => {
+    try {
+      const payload = {
+        paperTheme,
+        panelAspect,
+        showCaptions,
+        showPaperBg,
+        endingEffect,
+        enableSound,
+        autoPlayDelay,
+        paperWidthPct,
+        panels: panels.map((p) => ({
+          id: p.id,
+          caption: p.caption,
+          hasCustomImage: Boolean(p.hasCustomImage)
+        }))
+      };
+      localStorage.setItem(STORAGE_META_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [
+    paperTheme, panelAspect, showCaptions, showPaperBg,
+    endingEffect, enableSound, autoPlayDelay,
+    paperWidthPct, panels
+  ]);
+
+  const commitFoldNext = useCallback(() => {
+    const topH = activeTopHalfRef.current?.offsetHeight || 0;
+    const capH = activeCaptionRef.current?.offsetHeight ? activeCaptionRef.current.offsetHeight + 6 : 0;
+    const deltaPx = topH + capH;
+
+    if (deltaPx > 0) {
+      setTopSpacerPx((prev) => prev + deltaPx);
+    }
+
+    setActiveIndex((prev) => {
+      if (prev >= panels.length - 1) {
+        setIsAutoPlaying(false);
+        return prev;
+      }
+      const next = prev + 1;
+      if (enableSound) {
+        playPaperFoldSfx();
+        if (next === panels.length - 1 && endingEffect) {
+          setTimeout(playMergeCompleteSfx, 220);
+        }
+      }
+      if (next >= panels.length - 1) {
+        setIsAutoPlaying(false);
+      }
+      return next;
+    });
+  }, [panels.length, enableSound, endingEffect]);
+
+  const animateFoldFrom = useCallback(
+    (startProgress) => {
+      if (safeActiveIndex >= panels.length - 1) return;
+      if (tweenRafRef.current) cancelAnimationFrame(tweenRafRef.current);
+
+      const duration = Math.max(180, (1 - startProgress) * 420);
+      const startTime = performance.now();
+
+      const step = (now) => {
+        const t = Math.min(1, (now - startTime) / duration);
+        // Smooth easeOutCubic
+        const eased = 1 - Math.pow(1 - t, 3);
+        const current = startProgress + (1 - startProgress) * eased;
+        setDragProgress(current);
+
+        if (t < 1) {
+          tweenRafRef.current = requestAnimationFrame(step);
+        } else {
+          tweenRafRef.current = null;
+          setDragProgress(0);
+          commitFoldNext();
+        }
+      };
+
+      tweenRafRef.current = requestAnimationFrame(step);
+    },
+    [safeActiveIndex, panels.length, commitFoldNext]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (tweenRafRef.current) cancelAnimationFrame(tweenRafRef.current);
+    };
+  }, []);
+
+  const handleFoldNext = useCallback(() => {
+    if (safeActiveIndex >= panels.length - 1) {
+      setIsAutoPlaying(false);
+      return;
+    }
+    animateFoldFrom(0);
+  }, [safeActiveIndex, panels.length, animateFoldFrom]);
+
+  const handleUnfoldPrev = useCallback(() => {
+    setIsAutoPlaying(false);
+    setTopSpacerPx(0);
+    setActiveIndex((prev) => {
+      if (prev <= 0) return 0;
+      if (enableSound) playPaperUnfoldSfx();
+      return prev - 1;
+    });
+  }, [enableSound]);
+
+  const handleReset = useCallback(() => {
+    setIsAutoPlaying(false);
+    setTopSpacerPx(0);
+    setActiveIndex(0);
+    if (enableSound) playPaperUnfoldSfx();
+  }, [enableSound]);
+
+  const handleToggleAutoPlay = useCallback(() => {
+    setIsAutoPlaying((prev) => {
+      if (!prev && safeActiveIndex >= panels.length - 1) {
+        setActiveIndex(0);
+      }
+      return !prev;
+    });
+  }, [safeActiveIndex, panels.length]);
+
+  // Auto-Play Timer
+  useEffect(() => {
+    if (!isAutoPlaying || safeActiveIndex >= panels.length - 1) return;
+    const timer = setTimeout(() => {
+      handleFoldNext();
+    }, Math.max(0.6, autoPlayDelay) * 1000);
+    return () => clearTimeout(timer);
+  }, [isAutoPlaying, safeActiveIndex, panels.length, autoPlayDelay, handleFoldNext]);
+
+  // Keyboard shortcuts for PC
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'Escape') {
+        setIs916Mode(false);
+      } else if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        handleFoldNext();
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        handleUnfoldPrev();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        handleToggleAutoPlay();
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        handleReset();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleFoldNext, handleUnfoldPrev, handleToggleAutoPlay, handleReset, setIs916Mode]);
+
+  // Image CRUD handlers
+  const handleReplaceImage = async (panelId, file) => {
+    if (!file) return;
+    const dataUrl = await saveLocalImage(`${STORAGE_IMG_PREFIX}${panelId}`, file);
+    setPanels((prev) =>
+      prev.map((p) => (p.id === panelId ? { ...p, image: dataUrl, hasCustomImage: true } : p))
+    );
+  };
+
+  const handleBulkUpload = async (files) => {
+    if (!files || files.length === 0) return;
+    const newItems = await Promise.all(
+      Array.from(files).map(async (file, i) => {
+        const id = `story-${Date.now()}-${i}`;
+        const dataUrl = await saveLocalImage(`${STORAGE_IMG_PREFIX}${id}`, file);
+        return { id, caption: '', image: dataUrl, hasCustomImage: true };
+      })
+    );
+    setPanels(newItems);
+    setActiveIndex(0);
+    setIsAutoPlaying(false);
+  };
+
+  const handleAddPanel = () => {
+    const id = `story-${Date.now()}`;
+    const fallback = DEMO_PANELS[panels.length % DEMO_PANELS.length].image;
+    setPanels((prev) => [...prev, { id, caption: '', image: fallback, hasCustomImage: false }]);
+  };
+
+  const handleDeletePanel = async (id) => {
+    if (panels.length <= 2) return;
+    await removeLocalImage(`${STORAGE_IMG_PREFIX}${id}`);
+    setPanels((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const handleMovePanel = (idx, dir) => {
+    const target = idx + dir;
+    if (target < 0 || target >= panels.length) return;
+    setPanels((prev) => {
+      const next = [...prev];
+      const tmp = next[idx];
+      next[idx] = next[target];
+      next[target] = tmp;
+      return next;
+    });
+  };
+
+  const handleRestoreDemo = async () => {
+    for (const p of panels) {
+      await removeLocalImage(`${STORAGE_IMG_PREFIX}${p.id}`);
+    }
+    setPanels(DEMO_PANELS);
+    setActiveIndex(0);
+    setIsAutoPlaying(false);
+  };
+
+  // Pointer drag:
+  // - Drag DOWNWARD -> fold the top half of current image down
+  // - Drag UPWARD -> pull the folded strip up when ready
+  const handlePointerDown = (e) => {
+    if (tweenRafRef.current) {
+      cancelAnimationFrame(tweenRafRef.current);
+      tweenRafRef.current = null;
+    }
+    setIsAutoPlaying(false);
+    dragStartY.current = e.clientY;
+    startSpacerRef.current = topSpacerPx;
+    dragModeRef.current = null;
+    isDraggingRef.current = true;
+    dragProgressRef.current = 0;
+    setIsDragging(true);
+    setDragProgress(0);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unsupported
+    }
+  };
+
+  const handlePointerMove = (e) => {
+    if (!isDraggingRef.current || dragStartY.current === null) return;
+    const deltaY = e.clientY - dragStartY.current;
+
+    // Lock gesture direction after 6px deadzone
+    if (!dragModeRef.current) {
+      if (deltaY > 6 && !isAtEnd) {
+        dragModeRef.current = 'fold_down';
+      } else if (deltaY < -6 && startSpacerRef.current > 0) {
+        dragModeRef.current = 'pull_up';
+      } else {
+        return;
+      }
+    }
+
+    if (dragModeRef.current === 'fold_down') {
+      // Top edge travels 2 * TopHalf height from 0deg to -180deg, so matching that gives 1:1 finger tracking
+      const foldDistance = Math.max(240, (activeTopHalfRef.current?.offsetHeight || 160) * 2);
+      const p = Math.max(0, Math.min(1, deltaY / foldDistance));
+      dragProgressRef.current = p;
+      setDragProgress(p);
+    } else if (dragModeRef.current === 'pull_up') {
+      const nextSpacer = Math.max(0, startSpacerRef.current + deltaY);
+      setTopSpacerPx(nextSpacer);
+    }
+  };
+
+  const handlePointerEnd = () => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    setIsDragging(false);
+    dragStartY.current = null;
+
+    const mode = dragModeRef.current;
+    dragModeRef.current = null;
+
+    if (mode === 'fold_down') {
+      const finalP = dragProgressRef.current;
+      dragProgressRef.current = 0;
+      if (finalP >= 0.4) {
+        animateFoldFrom(finalP);
+      } else {
+        if (finalP > 0.12 && enableSound) {
+          playPaperUnfoldSfx();
+        }
+        setDragProgress(0);
+      }
+    } else {
+      dragProgressRef.current = 0;
+      setDragProgress(0);
+    }
+  };
+
+  const theme = PAPER_THEMES[paperTheme] || PAPER_THEMES.white;
+
+  return (
+    <div className="w-full h-full flex flex-col md:flex-row bg-slate-950 text-slate-100 overflow-hidden select-none">
+      {/* MOBILE TOP TAB BAR */}
+      {!is916Mode && (
+        <div className="md:hidden flex items-center bg-slate-900 border-b border-slate-800 px-2 py-1.5 gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileTab('stage')}
+            className={`flex-1 py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+              mobileTab === 'stage'
+                ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow'
+                : 'bg-slate-800 text-slate-300'
+            }`}
+          >
+            <BookOpen size={14} /> Sân Khấu
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileTab('panels')}
+            className={`flex-1 py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+              mobileTab === 'panels'
+                ? 'bg-sky-600 text-white shadow'
+                : 'bg-slate-800 text-slate-300'
+            }`}
+          >
+            <Layers size={14} /> Ảnh ({panels.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileTab('settings')}
+            className={`flex-1 py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+              mobileTab === 'settings'
+                ? 'bg-purple-600 text-white shadow'
+                : 'bg-slate-800 text-slate-300'
+            }`}
+          >
+            <Sliders size={14} /> Tùy Chỉnh
+          </button>
+        </div>
+      )}
+
+      {/* LEFT SIDEBAR */}
+      {!is916Mode && (
+        <aside
+          className={`${
+            mobileTab === 'stage' ? 'hidden md:flex' : 'flex'
+          } w-full md:w-[370px] lg:w-[400px] bg-slate-900/95 border-r border-slate-800 flex-col h-full overflow-y-auto p-3.5 sm:p-4 gap-3.5 shrink-0`}
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-500 to-sky-500 text-white shadow">
+                <BookOpen size={18} />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-white leading-tight">Gấp Giấy Ghép Ảnh</h2>
+                <p className="text-[11px] text-slate-400">Gấp ẩn ảnh trên, ghép nửa ảnh dưới</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEnableSound((v) => !v)}
+              className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                enableSound
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  : 'bg-slate-800 border-slate-700 text-slate-400'
+              }`}
+              title={enableSound ? 'Tắt âm thanh' : 'Bật âm thanh'}
+            >
+              {enableSound ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            </button>
+          </div>
+
+          {/* Playback Controls */}
+          <div className="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-3 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-300">
+                Đang hiện đầy đủ: <span className="text-amber-300">Ảnh #{safeActiveIndex + 1}</span>/{panels.length}
+              </span>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="text-[11px] text-slate-300 hover:text-white flex items-center gap-1 bg-slate-700/70 hover:bg-slate-700 px-2 py-1 rounded-lg cursor-pointer"
+              >
+                <RotateCcw size={12} /> Về Ảnh 1 (R)
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={handleUnfoldPrev}
+                disabled={safeActiveIndex <= 0}
+                className="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1 cursor-pointer border border-slate-700"
+              >
+                <ChevronLeft size={15} /> Lùi Lại
+              </button>
+              <button
+                type="button"
+                onClick={handleFoldNext}
+                disabled={isAtEnd}
+                className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 disabled:opacity-45 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer shadow-lg shadow-amber-500/20"
+              >
+                Gấp Tiếp <ChevronRight size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleAutoPlay}
+                className={`py-2.5 px-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1 cursor-pointer border transition-colors ${
+                  isAutoPlaying
+                    ? 'bg-rose-600/90 border-rose-400 text-white'
+                    : 'bg-emerald-600/90 hover:bg-emerald-500 border-emerald-400/50 text-white'
+                }`}
+              >
+                {isAutoPlaying ? <><Pause size={14} /> Dừng</> : <><Play size={14} className="fill-white" /> Auto</>}
+              </button>
+            </div>
+          </div>
+
+          {/* SECTION 1: STORY IMAGES LIST */}
+          <div
+            className={`${
+              mobileTab === 'settings' ? 'hidden md:block' : 'block'
+            } bg-slate-900/60 border border-slate-700/80 rounded-2xl overflow-hidden shrink-0`}
+          >
+            <button
+              type="button"
+              onClick={() => setActiveSection(activeSection === 'panels' ? null : 'panels')}
+              className="hidden md:flex w-full p-3.5 items-center justify-between text-left hover:bg-slate-800/50 cursor-pointer"
+            >
+              <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <Layers size={15} className="text-sky-400" /> 1. Danh Sách Ảnh ({panels.length})
+              </span>
+              {activeSection === 'panels' ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+
+            {(activeSection === 'panels' || mobileTab === 'panels') && (
+              <div className="p-3.5 pt-2 md:pt-0 flex flex-col gap-2.5">
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Ban đầu <b className="text-slate-200">Ảnh #1</b> hiện đầy đủ, các ảnh dưới chỉ lộ <b className="text-slate-200">nửa dưới</b>. Mỗi lần gấp sẽ ẩn ảnh trên và ghép nửa trên của ảnh tiếp theo thành ảnh đầy đủ!
+                </p>
+
+                <div className="flex gap-2">
+                  <input
+                    ref={bulkInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={(e) => handleBulkUpload(e.target.files)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => bulkInputRef.current?.click()}
+                    className="flex-1 py-2 px-3 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <ImagePlus size={14} /> Chọn Nhiều Ảnh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRestoreDemo}
+                    className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
+                  >
+                    Mẫu Demo
+                  </button>
+                </div>
+
+                <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-1">
+                  {panels.map((panel, idx) => {
+                    const isFoldedAway = idx < safeActiveIndex;
+                    const isCurrentFull = idx === safeActiveIndex;
+
+                    return (
+                      <div
+                        key={panel.id}
+                        className={`p-2 rounded-xl border flex items-center gap-2 transition-colors ${
+                          isCurrentFull
+                            ? 'bg-slate-800/90 border-amber-500/70'
+                            : isFoldedAway
+                              ? 'bg-slate-900/30 border-slate-800 opacity-55'
+                              : 'bg-slate-800/50 border-slate-700/80'
+                        }`}
+                      >
+                        <div className="relative w-14 h-11 rounded-lg overflow-hidden bg-slate-900 border border-slate-700 shrink-0">
+                          <img src={panel.image} alt={`Ảnh ${idx + 1}`} className="w-full h-full object-cover" />
+                          <span className="absolute top-0.5 left-0.5 bg-black/75 text-[9px] font-bold px-1 rounded text-white">
+                            #{idx + 1}
+                          </span>
+                        </div>
+
+                        <div className="flex-1 min-w-0 flex flex-col gap-1">
+                          <input
+                            type="text"
+                            value={panel.caption}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setPanels((prev) =>
+                                prev.map((p) => (p.id === panel.id ? { ...p, caption: val } : p))
+                              );
+                            }}
+                            placeholder={`Lời dẫn ảnh #${idx + 1} (tùy chọn)...`}
+                            className="w-full bg-slate-900/80 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-sky-400"
+                          />
+                          <div className="flex items-center gap-1">
+                            <label className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-semibold text-slate-200 cursor-pointer flex items-center gap-1">
+                              <Upload size={10} /> Đổi ảnh
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleReplaceImage(panel.id, e.target.files?.[0])}
+                                className="hidden"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => handleMovePanel(idx, -1)}
+                              disabled={idx === 0}
+                              className="p-1 rounded bg-slate-700/70 hover:bg-slate-600 disabled:opacity-30 text-slate-200 cursor-pointer"
+                            >
+                              <ArrowUp size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMovePanel(idx, 1)}
+                              disabled={idx === panels.length - 1}
+                              className="p-1 rounded bg-slate-700/70 hover:bg-slate-600 disabled:opacity-30 text-slate-200 cursor-pointer"
+                            >
+                              <ArrowDown size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePanel(panel.id)}
+                              disabled={panels.length <= 2}
+                              className="p-1 rounded bg-rose-500/20 hover:bg-rose-500/40 disabled:opacity-30 text-rose-300 cursor-pointer ml-auto"
+                            >
+                              <Trash2 size={11} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddPanel}
+                  className="w-full py-2 rounded-xl border border-dashed border-slate-600 hover:border-amber-400 text-slate-300 hover:text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Plus size={14} /> Thêm Ảnh Mới
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* SECTION 2: STYLE SETTINGS */}
+          <div
+            className={`${
+              mobileTab === 'panels' ? 'hidden md:block' : 'block'
+            } bg-slate-900/60 border border-slate-700/80 rounded-2xl overflow-hidden shrink-0`}
+          >
+            <button
+              type="button"
+              onClick={() => setActiveSection(activeSection === 'style' ? null : 'style')}
+              className="hidden md:flex w-full p-3.5 items-center justify-between text-left hover:bg-slate-800/50 cursor-pointer"
+            >
+              <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <Sliders size={15} className="text-amber-400" /> 2. Chất Liệu Giấy & Hiệu Ứng
+              </span>
+              {activeSection === 'style' ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+
+            {(activeSection === 'style' || mobileTab === 'settings') && (
+              <div className="p-3.5 pt-2 md:pt-0 flex flex-col gap-3 text-xs">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-400">Màu chất liệu giấy</span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {Object.entries(PAPER_THEMES).map(([key, t]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setPaperTheme(key)}
+                        className={`py-1.5 px-1 rounded-xl text-[10px] font-bold border flex flex-col items-center gap-1 cursor-pointer ${
+                          paperTheme === key
+                            ? 'border-sky-400 bg-sky-500/15 text-white'
+                            : 'border-slate-700 bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        <span
+                          className="w-5 h-5 rounded-full border border-black/20"
+                          style={{ backgroundColor: t.bg }}
+                        />
+                        {t.label.replace('Giấy ', '')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px] font-semibold text-slate-400">Tỉ lệ mỗi ảnh</span>
+                    <select
+                      value={panelAspect}
+                      onChange={(e) => setPanelAspect(e.target.value)}
+                      className="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none"
+                    >
+                      <option value="4/3">4:3 (Chuẩn truyện)</option>
+                      <option value="1/1">1:1 (Vuông)</option>
+                      <option value="16/9">16:9 (Ngang)</option>
+                      <option value="3/4">3:4 (Dọc)</option>
+                      <option value="9/16">9:16 (Dọc Shorts)</option>
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        Kích thước ({paperWidthPct}%)
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setPaperWidthPct((v) => Math.max(40, v - 4))}
+                          className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
+                          title="Thu nhỏ"
+                        >
+                          -
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPaperWidthPct((v) => Math.min(100, v + 4))}
+                          className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
+                          title="Phóng to"
+                        >
+                          +
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPaperWidthPct(82)}
+                          className="px-1.5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-semibold cursor-pointer"
+                          title="Mặc định 82%"
+                        >
+                          Mặc định
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min="40"
+                      max="100"
+                      value={paperWidthPct}
+                      onChange={(e) => setPaperWidthPct(Number(e.target.value))}
+                      className="accent-amber-400 cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowCaptions((v) => !v)}
+                    className={`py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+                      showCaptions
+                        ? 'bg-sky-500/15 border-sky-400/50 text-sky-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                    }`}
+                  >
+                    <MessageSquare size={14} /> Lời dẫn
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPaperBg((v) => !v)}
+                    className={`py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+                      showPaperBg
+                        ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                    }`}
+                  >
+                    <FileText size={14} /> Nền giả giấy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEndingEffect((v) => !v)}
+                    className={`py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+                      endingEffect
+                        ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                    }`}
+                  >
+                    <Sparkles size={14} /> Hiệu ứng kết
+                  </button>
+                  <div className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2 py-1">
+                    <span className="text-[10px] text-slate-400 whitespace-nowrap">Auto (s):</span>
+                    <NumberInput
+                      value={autoPlayDelay}
+                      onChange={setAutoPlayDelay}
+                      min={0.6}
+                      max={10}
+                      step={0.2}
+                      className="w-full text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* RIGHT STAGE PREVIEW / 9:16 FULLSCREEN STAGE */}
+      <div
+        className={`${
+          !is916Mode && mobileTab !== 'stage' ? 'hidden md:flex' : 'flex'
+        } flex-1 flex-col items-center justify-center relative overflow-hidden ${
+          is916Mode ? 'fixed inset-0 z-50 bg-black' : 'bg-slate-950 p-2 sm:p-4'
+        }`}
+      >
+        {/* Subtle translucent Exit button in top-right corner when in 9:16 Mode */}
+        {is916Mode && (
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setIs916Mode(false)}
+            className="absolute top-3 right-3 z-50 p-1.5 rounded-full bg-black/25 hover:bg-black/55 text-white/55 hover:text-white backdrop-blur-sm transition-all cursor-pointer"
+            title="Thoát chế độ 9:16 (ESC)"
+          >
+            <X size={16} />
+          </button>
+        )}
+
+        {/* 9:16 STAGE */}
+        <div
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+          className={`relative overflow-hidden flex flex-col items-center justify-center transition-all duration-300 touch-none ${
+            isAtEnd ? 'cursor-default' : isDragging ? 'cursor-grabbing' : 'cursor-grab'
+          } ${
+            is916Mode
+              ? 'h-[100dvh] w-full md:max-w-[calc(100dvh*9/16)] md:rounded-2xl md:border md:border-slate-800 shadow-2xl'
+              : 'h-full max-h-[calc(100dvh-130px)] md:max-h-[calc(100dvh-96px)] aspect-[9/16] rounded-2xl border border-slate-700/90 shadow-2xl'
+          }`}
+          style={{ backgroundColor: '#16a34a', touchAction: 'none' }}
+        >
+          <StageBackgroundOverlay />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/20 z-[1]" />
+
+          {/* Floating Stage Size Control (visible on stage in editor mode, hidden in 9:16 launch mode) */}
+          {!is916Mode && (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              className="absolute top-2.5 left-1/2 -translate-x-1/2 z-30 w-[90%] sm:w-auto sm:min-w-[230px] flex items-center gap-2 bg-slate-900/75 hover:bg-slate-900/95 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/15 shadow-lg"
+            >
+              <button
+                type="button"
+                onClick={() => setPaperWidthPct((v) => Math.max(40, v - 4))}
+                className="w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-center cursor-pointer shrink-0"
+                title="Thu nhỏ"
+              >
+                -
+              </button>
+              <input
+                type="range"
+                min="40"
+                max="100"
+                value={paperWidthPct}
+                onChange={(e) => setPaperWidthPct(Number(e.target.value))}
+                className="flex-1 accent-amber-400 cursor-pointer h-1.5"
+                title="Điều chỉnh kích thước phần gấp giấy"
+              />
+              <button
+                type="button"
+                onClick={() => setPaperWidthPct((v) => Math.min(100, v + 4))}
+                className="w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-center cursor-pointer shrink-0"
+                title="Phóng to"
+              >
+                +
+              </button>
+              <span className="text-[10px] font-bold text-amber-300 tabular-nums w-8 text-right shrink-0">
+                {paperWidthPct}%
+              </span>
+            </div>
+          )}
+
+          {/* PAPER STRIP */}
+          <div
+            className="relative z-10 w-full h-full overflow-hidden touch-none flex flex-col items-center pt-14 sm:pt-20 pb-8 px-2"
+            style={{ touchAction: 'none' }}
+          >
+            <div
+              className="relative flex flex-col items-center"
+              style={{
+                width: `${paperWidthPct}%`,
+                perspective: '1200px'
+              }}
+            >
+              {/* Dynamic top spacer keeps merged image stationary until user drags upward (no transition so it matches activeIndex change in 0ms) */}
+              {topSpacerPx > 0 && (
+                <div style={{ height: `${topSpacerPx}px` }} />
+              )}
+
+              {/* PAPER BODY */}
+              <div className="relative w-full flex flex-col">
+                {panels.map((panel, idx) => {
+                  const isFoldedAway = idx < safeActiveIndex;
+                  const isCurrentFull = idx === safeActiveIndex;
+                  const isNextIncoming = idx === safeActiveIndex + 1;
+                  const isWaitingBelow = idx > safeActiveIndex;
+                  const isLastPanel = idx === panels.length - 1;
+                  const isFinalSparkle = isAtEnd && isCurrentFull && endingEffect;
+
+                  // Only the TOP HALF of the current image folds downward (0deg -> -180deg)
+                  // around the middle seam, landing directly over BottomHalf(idx) with TopHalf(idx + 1) on its back!
+                  const p = isCurrentFull ? dragProgress : 0;
+                  const nextP = isNextIncoming ? dragProgress : 0;
+                  const nextPanel = panels[idx + 1];
+
+                  if (isFoldedAway) return null;
+
+                  return (
+                    <div
+                      key={panel.id}
+                      className="relative w-full"
+                      style={{
+                        marginTop: showPaperBg
+                          ? '0px'
+                          : isCurrentFull
+                            ? '0px'
+                            : isNextIncoming
+                              ? `${(1 - nextP) * 8}px`
+                              : '8px'
+                      }}
+                    >
+                      {/* Fold crease separator above waiting bottom-half images */}
+                      {isWaitingBelow && !showPaperBg && (
+                        <div
+                          className="w-full h-[2px] mb-1.5"
+                          style={{
+                            backgroundColor: theme.foldShadow,
+                            opacity: isNextIncoming ? 0.6 * (1 - nextP) : 0.6
+                          }}
+                        />
+                      )}
+
+                      {/* IMAGE CONTAINER */}
+                      <div
+                        className={`relative w-full flex flex-col ${
+                          isFinalSparkle ? 'ring-2 ring-amber-400 shadow-lg shadow-amber-400/30 rounded-lg' : ''
+                        }`}
+                        style={{ transformStyle: 'preserve-3d' }}
+                      >
+                        {/* TOP HALF FLAP (ONLY on the active image!):
+                            Rotates 0deg -> -180deg around its bottom edge (middle seam).
+                            Paper backing is attached directly to the flap so the paper folds WITH the image! */}
+                        {isCurrentFull && (
+                          <div
+                            ref={activeTopHalfRef}
+                            className="relative w-full origin-bottom z-20"
+                            style={{
+                              aspectRatio: halfAspect,
+                              transform: `rotateX(${-180 * p}deg)`,
+                              transformStyle: 'preserve-3d'
+                            }}
+                          >
+                            {/* FRONT FACE: Top Half of current image + paper backing */}
+                            <div
+                              className={`absolute inset-0 overflow-hidden ${
+                                showPaperBg ? 'px-2.5 pt-2.5 rounded-t-xl shadow-md' : 'rounded-t-lg'
+                              }`}
+                              style={{
+                                backfaceVisibility: 'hidden',
+                                ...(showPaperBg
+                                  ? {
+                                      backgroundColor: theme.bg,
+                                      borderLeft: `1px solid ${theme.border}`,
+                                      borderRight: `1px solid ${theme.border}`,
+                                      borderTop: `1px solid ${theme.border}`,
+                                      backgroundImage:
+                                        'repeating-linear-gradient(0deg, transparent, transparent 22px, rgba(0,0,0,0.025) 22px, rgba(0,0,0,0.025) 23px)'
+                                    }
+                                  : {})
+                              }}
+                            >
+                              <div className="relative w-full h-full overflow-hidden rounded-t-lg">
+                                <img
+                                  src={panel.image}
+                                  alt={`Nửa trên ảnh ${idx + 1}`}
+                                  className="absolute top-0 left-0 w-full h-[200%] max-w-none object-cover object-center pointer-events-none"
+                                />
+                              </div>
+                              {/* Subtle paper shadow as front face tilts forward */}
+                              {p > 0 && (
+                                <div
+                                  className="pointer-events-none absolute inset-0"
+                                  style={{
+                                    background: `linear-gradient(to bottom, ${theme.foldShadow}, rgba(0,0,0,0.35))`,
+                                    opacity: Math.min(1, p * 1.4) * 0.55
+                                  }}
+                                />
+                              )}
+                            </div>
+
+                            {/* BACK FACE: Top Half of NEXT image + paper backing (revealed as flap passes -90deg!) */}
+                            {nextPanel && (
+                              <div
+                                className={`absolute inset-0 overflow-hidden ${
+                                  showPaperBg ? 'px-2.5 pt-2.5 rounded-t-xl shadow-md' : 'rounded-t-lg'
+                                }`}
+                                style={{
+                                  backfaceVisibility: 'hidden',
+                                  transform: 'rotateX(180deg)',
+                                  ...(showPaperBg
+                                    ? {
+                                        backgroundColor: theme.bg,
+                                        borderLeft: `1px solid ${theme.border}`,
+                                        borderRight: `1px solid ${theme.border}`,
+                                        borderTop: `1px solid ${theme.border}`,
+                                        backgroundImage:
+                                          'repeating-linear-gradient(0deg, transparent, transparent 22px, rgba(0,0,0,0.025) 22px, rgba(0,0,0,0.025) 23px)'
+                                      }
+                                    : {})
+                                }}
+                              >
+                                <div className="relative w-full h-full overflow-hidden rounded-t-lg">
+                                  <img
+                                    src={nextPanel.image}
+                                    alt={`Nửa trên ảnh ${idx + 2}`}
+                                    className="absolute top-0 left-0 w-full h-[200%] max-w-none object-cover object-center pointer-events-none"
+                                  />
+                                </div>
+                                {/* Soft shading fading out as back face lands flat */}
+                                <div
+                                  className="pointer-events-none absolute inset-0"
+                                  style={{
+                                    backgroundColor: '#000000',
+                                    opacity: Math.max(0, (1 - p) * 0.45)
+                                  }}
+                                />
+                              </div>
+                            )}
+
+                          </div>
+                        )}
+
+                        {/* Zero-gap seam: TopHalf and BottomHalf sit flush with 0px gap */}
+
+                        {/* BOTTOM HALF:
+                            Connects seamlessly into 1 continuous long paper strip when showPaperBg is ON */}
+                        <div
+                          className={`relative w-full overflow-hidden ${
+                            showPaperBg ? 'px-2.5' : 'shadow-lg'
+                          }`}
+                          style={{
+                            aspectRatio: halfAspect,
+                            paddingTop: showPaperBg && isWaitingBelow ? `${isNextIncoming ? (1 - nextP) * 8 : 8}px` : '0px',
+                            paddingBottom: showPaperBg ? (isLastPanel ? '10px' : '4px') : '0px',
+                            borderTopLeftRadius: !showPaperBg && isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
+                            borderTopRightRadius: !showPaperBg && isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
+                            borderBottomLeftRadius: showPaperBg ? (isLastPanel ? '12px' : '0px') : '8px',
+                            borderBottomRightRadius: showPaperBg ? (isLastPanel ? '12px' : '0px') : '8px',
+                            ...(showPaperBg
+                              ? {
+                                  backgroundColor: theme.bg,
+                                  borderLeft: `1px solid ${theme.border}`,
+                                  borderRight: `1px solid ${theme.border}`,
+                                  borderBottom: isLastPanel ? `1px solid ${theme.border}` : 'none',
+                                  borderTop: 'none',
+                                  backgroundImage:
+                                    'repeating-linear-gradient(0deg, transparent, transparent 22px, rgba(0,0,0,0.025) 22px, rgba(0,0,0,0.025) 23px)'
+                                }
+                              : {})
+                          }}
+                        >
+                          {/* Subtle horizontal fold crease line between panels on the continuous paper strip */}
+                          {showPaperBg && isWaitingBelow && (
+                            <div
+                              className="w-full h-[1px] mb-1.5"
+                              style={{
+                                backgroundColor: theme.foldShadow,
+                                opacity: isNextIncoming ? 0.35 * (1 - nextP) : 0.35
+                              }}
+                            />
+                          )}
+                          <div
+                            className="relative w-full h-full overflow-hidden"
+                            style={{
+                              borderTopLeftRadius: isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
+                              borderTopRightRadius: isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
+                              borderBottomLeftRadius: '8px',
+                              borderBottomRightRadius: '8px'
+                            }}
+                          >
+                            <img
+                              src={panel.image}
+                              alt={`Nửa dưới ảnh ${idx + 1}`}
+                              className="absolute bottom-0 left-0 w-full h-[200%] max-w-none object-cover object-center pointer-events-none"
+                            />
+
+                            {/* Shadow cast onto BottomHalf as TopHalf folds down over it */}
+                            {isCurrentFull && p > 0 && (
+                              <div
+                                className="pointer-events-none absolute inset-0"
+                                style={{
+                                  backgroundColor: '#000000',
+                                  opacity: p * 0.35
+                                }}
+                              />
+                            )}
+
+                            {/* Subtle 1px fold crease overlay (0px layout height so no gap bleeds through) */}
+                            {isCurrentFull && (
+                              <div className="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-black/15 z-10" />
+                            )}
+
+                            {/* Subtle shadow at top of waiting half to look like folded paper */}
+                            {isWaitingBelow && (
+                              <div
+                                className="pointer-events-none absolute inset-x-0 top-0 h-3"
+                                style={{
+                                  background: `linear-gradient(to bottom, ${theme.foldShadow}, transparent)`,
+                                  opacity: isNextIncoming ? 1 - nextP : 1
+                                }}
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Sparkles on final merged image */}
+                        {isFinalSparkle && (
+                          <div className="pointer-events-none absolute inset-0 flex items-start justify-between p-2.5 animate-pulse">
+                            <span className="text-xl drop-shadow">✨</span>
+                            <span className="text-xl drop-shadow">💛</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Caption only shown on the active FULL image */}
+                      {showCaptions && isCurrentFull && panel.caption?.trim() && (
+                        <div
+                          ref={activeCaptionRef}
+                          className="mt-1.5 px-2.5 py-1 rounded-lg border text-center text-[11px] sm:text-xs font-bold animate-[fadeIn_0.3s_ease-out]"
+                          style={{
+                            backgroundColor: theme.captionBg,
+                            borderColor: theme.captionBorder,
+                            color: theme.text
+                          }}
+                        >
+                          {panel.caption}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Floating Stage Controls (hidden in 9:16 launch mode for clean recording) */}
+          {!is916Mode && (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[92%] sm:w-auto flex items-center justify-between sm:justify-center gap-1.5 bg-slate-900/80 hover:bg-slate-900/95 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/15 shadow-xl whitespace-nowrap"
+            >
+              <button
+                type="button"
+                onClick={handleUnfoldPrev}
+                disabled={safeActiveIndex <= 0}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-35 text-white cursor-pointer shrink-0"
+                title="Lùi lại 1 ảnh"
+              >
+                <ChevronLeft size={14} />
+              </button>
+
+              <span className="text-[11px] font-bold text-white px-1.5 tabular-nums shrink-0">
+                {safeActiveIndex + 1}/{panels.length}
+              </span>
+
+              <button
+                type="button"
+                onClick={isAtEnd ? handleReset : handleFoldNext}
+                className="px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow whitespace-nowrap shrink-0"
+              >
+                {isAtEnd ? <><RotateCcw size={12} /> Về Ảnh 1</> : <>Gấp Tiếp <ChevronRight size={13} /></>}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleAutoPlay}
+                className={`p-1.5 rounded-full text-white cursor-pointer shrink-0 ${
+                  isAutoPlaying ? 'bg-rose-500' : 'bg-emerald-500/80 hover:bg-emerald-500'
+                }`}
+                title={isAutoPlaying ? 'Dừng Auto' : 'Chạy Auto'}
+              >
+                {isAutoPlaying ? <Pause size={13} /> : <Play size={13} className="fill-white" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIs916Mode(!is916Mode)}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
+                title="Phóng to 9:16"
+              >
+                <Maximize2 size={13} />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

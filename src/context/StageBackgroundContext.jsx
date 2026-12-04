@@ -1545,8 +1545,27 @@ const STORAGE_FAVORITES_KEY = 'game_studio_stage_bg_favorites_v1';
 const STORAGE_BG_TYPE_KEY = 'game_studio_stage_bg_type_v2'; // 'pattern' | 'image'
 const STORAGE_BG_IMAGE_SETTINGS_KEY = 'game_studio_stage_bg_image_settings_v2';
 const STORAGE_CUSTOM_IMAGE_KEY = 'stage_background_image';
+const STORAGE_PRESET_IMAGE_KEY = 'game_studio_stage_bg_preset_v1';
 const STORAGE_BG_ANIMATED_EFFECT_KEY = 'game_studio_stage_bg_animated_effect_v1';
 const STORAGE_BG_ANIMATED_SETTINGS_KEY = 'game_studio_stage_bg_animated_settings_v1';
+
+const presetBgModules = import.meta.glob('../assets/backgrounds/*.webp', {
+  eager: true,
+  import: 'default'
+});
+
+export const PRESET_BG_IMAGES = Object.entries(presetBgModules)
+  .map(([filePath, url]) => {
+    const match = filePath.match(/bg-(\d+)\.webp$/i);
+    const num = match ? Number(match[1]) : 999;
+    return {
+      id: `bg-${num}`,
+      num,
+      name: `Ảnh nền ${num}`,
+      url
+    };
+  })
+  .sort((a, b) => a.num - b.num);
 
 const StageBackgroundContext = createContext({
   stageBgColor: '#ffffff',
@@ -1605,7 +1624,7 @@ export function StageBackgroundProvider({ children }) {
 
   // Hình ảnh nền (Data URL hoặc preset URL)
   const [stageBgImage, setStageBgImage] = useState(() => {
-    return getLocalImageSync(STORAGE_CUSTOM_IMAGE_KEY) || null;
+    return localStorage.getItem(STORAGE_PRESET_IMAGE_KEY) || getLocalImageSync(STORAGE_CUSTOM_IMAGE_KEY) || null;
   });
 
   // Cài đặt tinh chỉnh hình ảnh nền (xoay, zoom, fit, offset, bộ lọc)
@@ -1618,8 +1637,9 @@ export function StageBackgroundProvider({ children }) {
     }
   });
 
-  // Tự động nạp ảnh nền từ IndexedDB nếu chưa có trong bộ nhớ cache tức thì
+  // Tự động nạp ảnh nền từ IndexedDB nếu chưa có preset và chưa có trong cache tức thì
   useEffect(() => {
+    if (localStorage.getItem(STORAGE_PRESET_IMAGE_KEY)) return;
     loadLocalImage(STORAGE_CUSTOM_IMAGE_KEY).then(dataUrl => {
       if (dataUrl) {
         setStageBgImage(dataUrl);
@@ -1661,6 +1681,7 @@ export function StageBackgroundProvider({ children }) {
   const handleUploadStageBgImage = async (file) => {
     if (!file) return;
     try {
+      localStorage.removeItem(STORAGE_PRESET_IMAGE_KEY);
       const dataUrl = await saveLocalImage(STORAGE_CUSTOM_IMAGE_KEY, file);
       setStageBgImage(dataUrl);
       setStageBgType('image');
@@ -1671,12 +1692,16 @@ export function StageBackgroundProvider({ children }) {
   };
 
   const handleSelectPresetBgImage = (url) => {
+    try {
+      localStorage.setItem(STORAGE_PRESET_IMAGE_KEY, url);
+    } catch {}
     setStageBgImage(url);
     setStageBgType('image');
   };
 
   const handleClearStageBgImage = async () => {
     try {
+      localStorage.removeItem(STORAGE_PRESET_IMAGE_KEY);
       await removeLocalImage(STORAGE_CUSTOM_IMAGE_KEY);
     } catch {}
     setStageBgImage(null);
