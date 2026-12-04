@@ -295,14 +295,16 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   });
 
   // Visual & Playback Settings
-  const [paperTheme, setPaperTheme] = useState(initialMeta?.paperTheme ?? 'white');
-  const [panelAspect, setPanelAspect] = useState(initialMeta?.panelAspect ?? '4/3');
-  const [showCaptions, setShowCaptions] = useState(initialMeta?.showCaptions ?? true);
+  const [paperTheme, setPaperTheme] = useState(initialMeta?.paperTheme ?? 'cream');
+  const [panelAspect, setPanelAspect] = useState(initialMeta?.panelAspect ?? '1/1');
+  const [showCaptions, setShowCaptions] = useState(initialMeta?.showCaptions ?? false);
   const [showPaperBg, setShowPaperBg] = useState(initialMeta?.showPaperBg ?? true);
-  const [endingEffect, setEndingEffect] = useState(initialMeta?.endingEffect ?? true);
+  const [showFoldCrease, setShowFoldCrease] = useState(initialMeta?.showFoldCrease ?? false);
+  const [endingEffect, setEndingEffect] = useState(initialMeta?.endingEffect ?? false);
   const [enableSound, setEnableSound] = useState(initialMeta?.enableSound ?? true);
-  const [autoPlayDelay, setAutoPlayDelay] = useState(initialMeta?.autoPlayDelay ?? 2.0);
-  const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 82);
+  const [autoPlayDelay, setAutoPlayDelay] = useState(initialMeta?.autoPlayDelay ?? 4);
+  const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 63);
+  const [panelGapPx, setPanelGapPx] = useState(initialMeta?.panelGapPx ?? 0);
 
   // Active full image index:
   // 0 = Ảnh 1 hiển thị toàn bộ, Ảnh 2..N chỉ hiển thị Nửa Dưới
@@ -370,10 +372,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         panelAspect,
         showCaptions,
         showPaperBg,
+        showFoldCrease,
         endingEffect,
         enableSound,
         autoPlayDelay,
         paperWidthPct,
+        panelGapPx,
         panels: panels.map((p) => ({
           id: p.id,
           caption: p.caption,
@@ -385,9 +389,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       // Ignore quota errors
     }
   }, [
-    paperTheme, panelAspect, showCaptions, showPaperBg,
+    paperTheme, panelAspect, showCaptions, showPaperBg, showFoldCrease,
     endingEffect, enableSound, autoPlayDelay,
-    paperWidthPct, panels
+    paperWidthPct, panelGapPx, panels
   ]);
 
   const commitFoldNext = useCallback(() => {
@@ -991,9 +995,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                         </button>
                         <button
                           type="button"
-                          onClick={() => setPaperWidthPct(82)}
+                          onClick={() => setPaperWidthPct(63)}
                           className="px-1.5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-semibold cursor-pointer"
-                          title="Mặc định 82%"
+                          title="Mặc định 63%"
                         >
                           Mặc định
                         </button>
@@ -1008,6 +1012,40 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       className="accent-amber-400 cursor-pointer"
                     />
                   </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-slate-300">
+                      Khoảng cách giữa các ảnh ({panelGapPx}px)
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPanelGapPx((v) => Math.max(0, v - 2))}
+                        className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
+                        title="Giảm khoảng cách"
+                      >
+                        -
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPanelGapPx((v) => Math.min(40, v + 2))}
+                        className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
+                        title="Tăng khoảng cách"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="40"
+                    value={panelGapPx}
+                    onChange={(e) => setPanelGapPx(Number(e.target.value))}
+                    className="accent-sky-400 cursor-pointer"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
@@ -1032,6 +1070,17 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     }`}
                   >
                     <FileText size={14} /> Nền giả giấy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowFoldCrease((v) => !v)}
+                    className={`py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+                      showFoldCrease
+                        ? 'bg-purple-500/15 border-purple-400/50 text-purple-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                    }`}
+                  >
+                    <Layers size={14} /> Đường nếp gấp
                   </button>
                   <button
                     type="button"
@@ -1184,8 +1233,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                           : isCurrentFull
                             ? '0px'
                             : isNextIncoming
-                              ? `${(1 - nextP) * 8}px`
-                              : '8px'
+                              ? `${(1 - nextP) * panelGapPx}px`
+                              : `${panelGapPx}px`
                       }}
                     >
                       {/* Fold crease separator above waiting bottom-half images */}
@@ -1214,14 +1263,13 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             ref={activeTopHalfRef}
                             className="relative w-full origin-bottom z-20"
                             style={{
-                              aspectRatio: halfAspect,
                               transform: `rotateX(${-180 * p}deg)`,
                               transformStyle: 'preserve-3d'
                             }}
                           >
                             {/* FRONT FACE: Top Half of current image + paper backing */}
                             <div
-                              className={`absolute inset-0 overflow-hidden ${
+                              className={`relative w-full overflow-hidden ${
                                 showPaperBg ? 'px-2.5 pt-2.5 rounded-t-xl shadow-md' : 'rounded-t-lg'
                               }`}
                               style={{
@@ -1238,7 +1286,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                   : {})
                               }}
                             >
-                              <div className="relative w-full h-full overflow-hidden rounded-t-lg">
+                              <div
+                                className="relative w-full overflow-hidden rounded-t-lg"
+                                style={{ aspectRatio: halfAspect }}
+                              >
                                 <img
                                   src={panel.image}
                                   alt={`Nửa trên ảnh ${idx + 1}`}
@@ -1278,7 +1329,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                     : {})
                                 }}
                               >
-                                <div className="relative w-full h-full overflow-hidden rounded-t-lg">
+                                <div
+                                  className="relative w-full overflow-hidden rounded-t-lg"
+                                  style={{ aspectRatio: halfAspect }}
+                                >
                                   <img
                                     src={nextPanel.image}
                                     alt={`Nửa trên ảnh ${idx + 2}`}
@@ -1308,8 +1362,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             showPaperBg ? 'px-2.5' : 'shadow-lg'
                           }`}
                           style={{
-                            aspectRatio: halfAspect,
-                            paddingTop: showPaperBg && isWaitingBelow ? `${isNextIncoming ? (1 - nextP) * 8 : 8}px` : '0px',
+                            paddingTop: showPaperBg && isWaitingBelow ? `${isNextIncoming ? (1 - nextP) * panelGapPx : panelGapPx}px` : '0px',
                             paddingBottom: showPaperBg ? (isLastPanel ? '10px' : '4px') : '0px',
                             borderTopLeftRadius: !showPaperBg && isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
                             borderTopRightRadius: !showPaperBg && isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
@@ -1339,8 +1392,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             />
                           )}
                           <div
-                            className="relative w-full h-full overflow-hidden"
+                            className="relative w-full overflow-hidden"
                             style={{
+                              aspectRatio: halfAspect,
                               borderTopLeftRadius: isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
                               borderTopRightRadius: isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
                               borderBottomLeftRadius: '8px',
@@ -1365,8 +1419,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             )}
 
                             {/* Subtle 1px fold crease overlay (0px layout height so no gap bleeds through) */}
-                            {isCurrentFull && (
-                              <div className="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-black/15 z-10" />
+                            {isCurrentFull && showFoldCrease && (
+                              <div className="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-black/20 z-10" />
                             )}
 
                             {/* Subtle shadow at top of waiting half to look like folded paper */}
