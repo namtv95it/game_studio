@@ -823,7 +823,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       dragProgressRef.current = p;
       setDragProgress(p);
     } else if (dragModeRef.current === 'pull_up') {
-      const nextSpacer = Math.max(0, startSpacerRef.current + deltaY);
+      const nextSpacer = Math.max(0, Math.round(startSpacerRef.current + deltaY));
       setTopSpacerPx(nextSpacer);
     }
   };
@@ -2008,6 +2008,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             showPaperBg ? 'px-2.5' : 'shadow-lg'
                           }`}
                           style={{
+                            marginTop: isCurrentFull && p < 0.05 ? '-1px' : '0px',
                             paddingTop: showPaperBg && isWaitingBelow ? `${(isNextIncoming ? (1 - nextP) * panelGapPx : panelGapPx) + 1}px` : '0px',
                             paddingBottom: showPaperBg ? (isLastPanel ? '10px' : '4px') : '0px',
                             borderTopLeftRadius:
