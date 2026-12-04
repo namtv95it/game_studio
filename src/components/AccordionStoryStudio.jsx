@@ -1,13 +1,42 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   BookOpen, Play, Pause, RotateCcw, Upload, Plus, Trash2,
-  ArrowUp, ArrowDown, Volume2, VolumeX, Sparkles, Sliders,
+  ArrowUp, ArrowDown, ArrowUpDown, Volume2, VolumeX, Sparkles, Sliders,
   Layers, ChevronDown, ChevronUp, MessageSquare, FileText,
-  Maximize2, ImagePlus, ChevronRight, ChevronLeft, X
+  Maximize2, ImagePlus, ChevronRight, ChevronLeft, X,
+  Hand, FlipHorizontal2, FlipVertical2, RotateCw
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import NumberInput from './NumberInput';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
+
+/* Auto-discover all 3-in-1 hand sprite sheets in src/assets/hand/
+   Frame order (left -> right): [0] tay bình thường | [1] tay di chuyển | [2] tay gấp */
+const HAND_SPRITE_MODULES = import.meta.glob('../assets/hand/*.{webp,png,jpg,jpeg,svg}', {
+  eager: true,
+  import: 'default'
+});
+
+const HAND_PACKS = Object.entries(HAND_SPRITE_MODULES)
+  .map(([filePath, url]) => {
+    const fileName = filePath.split('/').pop() || 'hand';
+    const id = fileName.replace(/\.[^/.]+$/, '');
+    const label = id === '3-ban-tay-mac-dinh' ? 'Mặc định' : id.replace(/^3-ban-tay-/, 'Mẫu ');
+    return { id, label, url };
+  })
+  .sort((a, b) => {
+    if (a.id === '3-ban-tay-mac-dinh') return -1;
+    if (b.id === '3-ban-tay-mac-dinh') return 1;
+    return a.id.localeCompare(b.id);
+  });
+
+const DEFAULT_HAND_PACK_ID = HAND_PACKS[0]?.id || '3-ban-tay-mac-dinh';
+
+const getHandSpriteBgPos = (stateKey) => {
+  if (stateKey === 'move') return '50% 50%';
+  if (stateKey === 'fold') return '100% 50%';
+  return '0% 50%';
+};
 
 /* ──────────────── WEB AUDIO API: PAPER & MERGE SFX ──────────────── */
 const getAudioCtx = () => {
@@ -283,7 +312,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
   // Story Images List (1..N)
   const [panels, setPanels] = useState(() => {
-    if (initialMeta?.panels?.length) {
+    if (Array.isArray(initialMeta?.panels)) {
       return initialMeta.panels.map((p, idx) => ({
         id: p.id || `story-${idx}`,
         caption: p.caption || '',
@@ -306,6 +335,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 63);
   const [panelGapPx, setPanelGapPx] = useState(initialMeta?.panelGapPx ?? 0);
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? -90); // -90 (Quay Dọc 9:16) | 0 (Quay Ngang 16:9)
+  const [handSize, setHandSize] = useState(initialMeta?.handSize ?? 52);
+  const [handFlipX, setHandFlipX] = useState(initialMeta?.handFlipX ?? false);
+  const [handFlipY, setHandFlipY] = useState(initialMeta?.handFlipY ?? false);
+  const [handRotation, setHandRotation] = useState(initialMeta?.handRotation ?? 0);
+  const [selectedHandPackId, setSelectedHandPackId] = useState(
+    initialMeta?.selectedHandPackId ?? DEFAULT_HAND_PACK_ID
+  );
+  const [customHandSheet, setCustomHandSheet] = useState(null);
 
   // Active full image index:
   // 0 = Ảnh 1 hiển thị toàn bộ, Ảnh 2..N chỉ hiển thị Nửa Dưới
@@ -375,6 +412,30 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const activeCaptionRef = useRef(null);
   const tweenRafRef = useRef(null);
   const bulkInputRef = useRef(null);
+  const addPanelInputRef = useRef(null);
+
+  // Preload hand sprite sheets so pack & state transitions have zero flicker
+  useEffect(() => {
+    HAND_PACKS.forEach((pack) => {
+      const img = new Image();
+      img.src = pack.url;
+    });
+  }, []);
+
+  // Hydrate custom 3-in-1 hand sprite sheet from IndexedDB
+  useEffect(() => {
+    let cancelled = false;
+    const hydrateHands = async () => {
+      const savedSheet = await loadLocalImage('story_hand_sheet');
+      if (!cancelled) {
+        setCustomHandSheet(savedSheet || null);
+      }
+    };
+    hydrateHands();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const safeActiveIndex = Math.min(activeIndex, Math.max(0, panels.length - 1));
   const isAtEnd = safeActiveIndex >= panels.length - 1;
@@ -387,7 +448,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   useEffect(() => {
     let cancelled = false;
     const hydrate = async () => {
-      if (!initialMeta?.panels?.length) return;
+      if (!Array.isArray(initialMeta?.panels) || initialMeta.panels.length === 0) return;
       const hydrated = await Promise.all(
         initialMeta.panels.map(async (p, idx) => {
           if (p.hasCustomImage) {
@@ -425,6 +486,11 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         paperWidthPct,
         panelGapPx,
         pcStageRotation,
+        handSize,
+        handFlipX,
+        handFlipY,
+        handRotation,
+        selectedHandPackId,
         panels: panels.map((p) => ({
           id: p.id,
           caption: p.caption,
@@ -438,7 +504,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   }, [
     paperTheme, panelAspect, showCaptions, showPaperBg, showFoldCrease,
     endingEffect, enableSound, autoPlayDelay,
-    paperWidthPct, panelGapPx, pcStageRotation, panels
+    paperWidthPct, panelGapPx, pcStageRotation,
+    handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, panels
   ]);
 
   const commitFoldNext = useCallback(() => {
@@ -591,19 +658,52 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     );
     setPanels(newItems);
     setActiveIndex(0);
+    setTopSpacerPx(0);
     setIsAutoPlaying(false);
   };
 
-  const handleAddPanel = () => {
-    const id = `story-${Date.now()}`;
-    const fallback = DEMO_PANELS[panels.length % DEMO_PANELS.length].image;
-    setPanels((prev) => [...prev, { id, caption: '', image: fallback, hasCustomImage: false }]);
+  const handleAppendImages = async (files) => {
+    if (!files || files.length === 0) return;
+    const baseTs = Date.now();
+    const newItems = await Promise.all(
+      Array.from(files).map(async (file, i) => {
+        const id = `story-${baseTs}-${i}`;
+        const dataUrl = await saveLocalImage(`${STORAGE_IMG_PREFIX}${id}`, file);
+        return { id, caption: '', image: dataUrl, hasCustomImage: true };
+      })
+    );
+    setPanels((prev) => [...prev, ...newItems]);
   };
 
   const handleDeletePanel = async (id) => {
-    if (panels.length <= 2) return;
     await removeLocalImage(`${STORAGE_IMG_PREFIX}${id}`);
-    setPanels((prev) => prev.filter((p) => p.id !== id));
+    setPanels((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      if (next.length === 0) {
+        setActiveIndex(0);
+        setTopSpacerPx(0);
+        setIsAutoPlaying(false);
+      } else {
+        setActiveIndex((curr) => Math.min(curr, next.length - 1));
+      }
+      return next;
+    });
+  };
+
+  const handleClearAllPanels = async () => {
+    await Promise.all(panels.map((p) => removeLocalImage(`${STORAGE_IMG_PREFIX}${p.id}`)));
+    setPanels([]);
+    setActiveIndex(0);
+    setTopSpacerPx(0);
+    setIsAutoPlaying(false);
+  };
+
+  const handleReversePanels = () => {
+    if (panels.length < 2) return;
+    setPanels((prev) => [...prev].reverse());
+    setActiveIndex(0);
+    setTopSpacerPx(0);
+    setIsAutoPlaying(false);
   };
 
   const handleMovePanel = (idx, dir) => {
@@ -627,6 +727,56 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     setIsAutoPlaying(false);
   };
 
+  const activeHandSheetUrl =
+    (selectedHandPackId === 'custom' && customHandSheet) ||
+    HAND_PACKS.find((p) => p.id === selectedHandPackId)?.url ||
+    HAND_PACKS[0]?.url ||
+    '';
+
+  const handleUploadCustomHandSheet = async (file) => {
+    if (!file) return;
+    const dataUrl = await saveLocalImage('story_hand_sheet', file);
+    setCustomHandSheet(dataUrl);
+    setSelectedHandPackId('custom');
+  };
+
+  const handleClearCustomHandSheet = async () => {
+    await removeLocalImage('story_hand_sheet');
+    setCustomHandSheet(null);
+    if (selectedHandPackId === 'custom') {
+      setSelectedHandPackId(DEFAULT_HAND_PACK_ID);
+    }
+  };
+
+  const handleResetHandSettings = async () => {
+    await removeLocalImage('story_hand_sheet');
+    setCustomHandSheet(null);
+    setSelectedHandPackId(DEFAULT_HAND_PACK_ID);
+    setHandSize(52);
+    setHandFlipX(false);
+    setHandFlipY(false);
+    setHandRotation(0);
+  };
+
+  const updatePcPointerPos = (e) => {
+    if (e.pointerType === 'mouse' && stageBoxRef.current) {
+      const rect = stageBoxRef.current.getBoundingClientRect();
+      setDragPointerPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+    } else if (e.pointerType !== 'mouse') {
+      setDragPointerPos(null);
+    }
+  };
+
+  const handlePointerEnter = (e) => {
+    updatePcPointerPos(e);
+  };
+
+  const handlePointerLeave = (e) => {
+    if (!isDraggingRef.current && e.pointerType === 'mouse') {
+      setDragPointerPos(null);
+    }
+  };
+
   // Pointer drag:
   // Phân chia vùng kéo rõ ràng:
   // - Điểm bắt đầu ở nửa trên ảnh hiện tại (activeTopHalfRef) -> Kéo để gập (fold_down)
@@ -647,9 +797,11 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     dragProgressRef.current = 0;
     setIsDragging(true);
     setDragProgress(0);
-    if (stageBoxRef.current) {
+    if (e.pointerType === 'mouse' && stageBoxRef.current) {
       const rect = stageBoxRef.current.getBoundingClientRect();
       setDragPointerPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+    } else {
+      setDragPointerPos(null);
     }
     try {
       e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -659,11 +811,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   };
 
   const handlePointerMove = (e) => {
+    updatePcPointerPos(e);
     if (!isDraggingRef.current || dragStartY.current === null) return;
-    if (stageBoxRef.current) {
-      const rect = stageBoxRef.current.getBoundingClientRect();
-      setDragPointerPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-    }
     const rawDelta = (isPortraitStage ? e.clientY : e.clientX) - dragStartY.current;
     const deltaY = rawDelta / Math.max(0.25, stageScale);
 
@@ -679,11 +828,16 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     }
   };
 
-  const handlePointerEnd = () => {
+  const handlePointerEnd = (e) => {
     if (!isDraggingRef.current) return;
     isDraggingRef.current = false;
     setIsDragging(false);
-    setDragPointerPos(null);
+    if (e?.pointerType === 'mouse' && stageBoxRef.current) {
+      const rect = stageBoxRef.current.getBoundingClientRect();
+      setDragPointerPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+    } else {
+      setDragPointerPos(null);
+    }
     dragStartY.current = null;
 
     const mode = dragModeRef.current;
@@ -786,7 +940,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
           <div className="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-3 flex flex-col gap-2.5">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-slate-300">
-                Đang hiện đầy đủ: <span className="text-amber-300">Ảnh #{safeActiveIndex + 1}</span>/{panels.length}
+                Đang hiện đầy đủ: <span className="text-amber-300">Ảnh #{panels.length > 0 ? safeActiveIndex + 1 : 0}</span>/{panels.length}
               </span>
               <button
                 type="button"
@@ -828,6 +982,50 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
             </div>
           </div>
 
+          {/* PC ONLY: Zoom / Size Control outside Sections 1, 2, 3 */}
+          <div className="hidden md:flex flex-col gap-2 bg-slate-800/60 border border-slate-700/80 rounded-2xl p-3 shrink-0">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-300">
+                Phóng to / Thu nhỏ: <span className="text-amber-300 tabular-nums">{paperWidthPct}%</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setPcStageRotation((r) => (r === -90 ? 0 : -90))}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-700/80 hover:bg-slate-700 text-[11px] font-bold text-sky-300 cursor-pointer border border-slate-600/80"
+                title="Đổi chiều xoay nội dung trên PC (Quay Dọc -90° / Quay Ngang 0°)"
+              >
+                {pcStageRotation === 0 ? '🖥️ Ngang' : '📱 Dọc'}
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPaperWidthPct((v) => Math.max(40, v - 4))}
+                className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center cursor-pointer shrink-0 border border-slate-600"
+                title="Thu nhỏ"
+              >
+                -
+              </button>
+              <input
+                type="range"
+                min="40"
+                max="100"
+                value={paperWidthPct}
+                onChange={(e) => setPaperWidthPct(Number(e.target.value))}
+                className="flex-1 accent-amber-400 cursor-pointer h-1.5"
+                title="Điều chỉnh kích thước phần gấp giấy"
+              />
+              <button
+                type="button"
+                onClick={() => setPaperWidthPct((v) => Math.min(100, v + 4))}
+                className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center cursor-pointer shrink-0 border border-slate-600"
+                title="Phóng to"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
           {/* SECTION 1: STORY IMAGES LIST */}
           <div
             className={`${
@@ -857,7 +1055,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     type="file"
                     accept="image/*"
                     multiple
-                    onChange={(e) => handleBulkUpload(e.target.files)}
+                    onChange={(e) => {
+                      handleBulkUpload(e.target.files);
+                      e.target.value = '';
+                    }}
                     className="hidden"
                   />
                   <button
@@ -873,6 +1074,25 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
                   >
                     Mẫu Demo
+                  </button>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={handleReversePanels}
+                    disabled={panels.length < 2}
+                    className="flex-1 py-1.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <ArrowUpDown size={13} /> Đảo Chiều
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearAllPanels}
+                    disabled={panels.length === 0}
+                    className="py-1.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 disabled:opacity-40 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 size={13} /> Xóa Tất Cả
                   </button>
                 </div>
 
@@ -941,8 +1161,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             <button
                               type="button"
                               onClick={() => handleDeletePanel(panel.id)}
-                              disabled={panels.length <= 2}
-                              className="p-1 rounded bg-rose-500/20 hover:bg-rose-500/40 disabled:opacity-30 text-rose-300 cursor-pointer ml-auto"
+                              className="p-1 rounded bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 cursor-pointer ml-auto"
                             >
                               <Trash2 size={11} />
                             </button>
@@ -953,9 +1172,26 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   })}
                 </div>
 
+                {panels.length === 0 && (
+                  <div className="py-4 px-3 rounded-xl border border-dashed border-slate-700 bg-slate-900/40 text-center text-[11px] text-slate-400">
+                    Chưa có ảnh nào. Bấm <span className="text-amber-300 font-semibold">+ Thêm Ảnh Mới</span> để tải ảnh lên.
+                  </div>
+                )}
+
+                <input
+                  ref={addPanelInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(e) => {
+                    handleAppendImages(e.target.files);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
                 <button
                   type="button"
-                  onClick={handleAddPanel}
+                  onClick={() => addPanelInputRef.current?.click()}
                   className="w-full py-2 rounded-xl border border-dashed border-slate-600 hover:border-amber-400 text-slate-300 hover:text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Plus size={14} /> Thêm Ảnh Mới
@@ -1097,9 +1333,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                 </div>
 
                 <div className="flex flex-col gap-1.5 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-slate-300">
-                      Khoảng cách giữa các ảnh ({panelGapPx}px)
+                      Khoảng cách giữa các ảnh (px)
                     </span>
                     <div className="flex items-center gap-1">
                       <button
@@ -1110,9 +1346,16 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       >
                         -
                       </button>
+                      <NumberInput
+                        value={panelGapPx}
+                        onChange={(v) => setPanelGapPx(Math.max(0, v))}
+                        min={0}
+                        step={2}
+                        className="w-14 text-xs text-center bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-sky-300 font-bold"
+                      />
                       <button
                         type="button"
-                        onClick={() => setPanelGapPx((v) => Math.min(40, v + 2))}
+                        onClick={() => setPanelGapPx((v) => v + 2)}
                         className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
                         title="Tăng khoảng cách"
                       >
@@ -1123,7 +1366,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   <input
                     type="range"
                     min="0"
-                    max="40"
+                    max={Math.max(120, panelGapPx)}
                     value={panelGapPx}
                     onChange={(e) => setPanelGapPx(Number(e.target.value))}
                     className="accent-sky-400 cursor-pointer"
@@ -1190,6 +1433,248 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               </div>
             )}
           </div>
+
+          {/* SECTION 3: HAND CURSOR SETTINGS (PC) */}
+          <div
+            className={`${
+              mobileTab === 'panels' ? 'hidden md:block' : 'block'
+            } bg-slate-900/60 border border-slate-700/80 rounded-2xl overflow-hidden shrink-0`}
+          >
+            <button
+              type="button"
+              onClick={() => setActiveSection(activeSection === 'hand' ? null : 'hand')}
+              className="hidden md:flex w-full p-3.5 items-center justify-between text-left hover:bg-slate-800/50 cursor-pointer"
+            >
+              <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <Hand size={15} className="text-emerald-400" /> 3. Cài Đặt Bàn Tay (PC)
+              </span>
+              {activeSection === 'hand' ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+
+            {(activeSection === 'hand' || mobileTab === 'settings') && (
+              <div className="p-3.5 pt-2 md:pt-0 flex flex-col gap-3 text-xs">
+                {/* Preview 3 trạng thái từ ảnh gộp (Bình thường | Di chuyển | Gấp) */}
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { key: 'normal', label: '1. Bình thường' },
+                    { key: 'move', label: '2. Di chuyển' },
+                    { key: 'fold', label: '3. Tay gấp' }
+                  ].map((item) => (
+                    <div
+                      key={item.key}
+                      className="flex flex-col items-center gap-1 p-2 rounded-xl bg-slate-800/70 border border-slate-700/80"
+                    >
+                      <div className="w-11 h-11 rounded-lg bg-slate-900/90 border border-slate-700 flex items-center justify-center overflow-hidden">
+                        <div
+                          className="w-8 h-8"
+                          style={{
+                            backgroundImage: activeHandSheetUrl ? `url("${activeHandSheetUrl}")` : undefined,
+                            backgroundSize: '300% 100%',
+                            backgroundPosition: getHandSpriteBgPos(item.key),
+                            backgroundRepeat: 'no-repeat',
+                            transform: `rotate(${handRotation}deg) scale(${handFlipX ? -1 : 1}, ${handFlipY ? -1 : 1})`
+                          }}
+                        />
+                      </div>
+                      <span className="text-[10px] font-semibold text-slate-300 text-center leading-tight">
+                        {item.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Danh sách mẫu bàn tay 3-trong-1 trong src/assets/hand + tải lên */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      Mẫu bàn tay ({HAND_PACKS.length + (customHandSheet ? 1 : 0)})
+                    </span>
+                    <label className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-[10px] font-semibold cursor-pointer flex items-center gap-1">
+                      <Upload size={10} /> Tải mẫu 3 tay
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          handleUploadCustomHandSheet(e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {HAND_PACKS.map((pack) => {
+                      const active = selectedHandPackId === pack.id;
+                      return (
+                        <button
+                          key={pack.id}
+                          type="button"
+                          onClick={() => setSelectedHandPackId(pack.id)}
+                          className={`flex items-center gap-2 p-1.5 rounded-xl border text-left cursor-pointer transition-all ${
+                            active
+                              ? 'bg-emerald-500/15 border-emerald-400 text-white'
+                              : 'bg-slate-800/70 border-slate-700 text-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          <div
+                            className="w-12 h-5 rounded bg-slate-900/90 border border-slate-700 shrink-0"
+                            style={{
+                              backgroundImage: `url("${pack.url}")`,
+                              backgroundSize: 'contain',
+                              backgroundPosition: 'center',
+                              backgroundRepeat: 'no-repeat'
+                            }}
+                          />
+                          <span className="text-[10px] font-semibold truncate">{pack.label}</span>
+                        </button>
+                      );
+                    })}
+
+                    {customHandSheet && (
+                      <div
+                        className={`relative flex items-center gap-2 p-1.5 rounded-xl border cursor-pointer ${
+                          selectedHandPackId === 'custom'
+                            ? 'bg-emerald-500/15 border-emerald-400 text-white'
+                            : 'bg-slate-800/70 border-slate-700 text-slate-300'
+                        }`}
+                        onClick={() => setSelectedHandPackId('custom')}
+                      >
+                        <div
+                          className="w-12 h-5 rounded bg-slate-900/90 border border-slate-700 shrink-0"
+                          style={{
+                            backgroundImage: `url("${customHandSheet}")`,
+                            backgroundSize: 'contain',
+                            backgroundPosition: 'center',
+                            backgroundRepeat: 'no-repeat'
+                          }}
+                        />
+                        <span className="text-[10px] font-semibold truncate pr-4">Tự tải</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleClearCustomHandSheet();
+                          }}
+                          title="Xóa mẫu tự tải"
+                          className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-500/80 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer"
+                        >
+                          <X size={10} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Kích thước bàn tay */}
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+                    <span>Kích thước bàn tay (px)</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setHandSize((v) => Math.max(8, v - 4))}
+                        className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <NumberInput
+                        value={handSize}
+                        onChange={(v) => setHandSize(Math.max(8, v))}
+                        min={8}
+                        step={2}
+                        className="w-14 text-xs text-center bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-emerald-300 font-bold"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setHandSize((v) => v + 4)}
+                        className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min="16"
+                    max={Math.max(200, handSize)}
+                    step="2"
+                    value={handSize}
+                    onChange={(e) => setHandSize(Number(e.target.value))}
+                    className="accent-emerald-400 cursor-pointer"
+                  />
+                </div>
+
+                {/* Xoay bàn tay */}
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+                    <span className="flex items-center gap-1">
+                      <RotateCw size={12} /> Góc xoay
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <span className="text-sky-300 font-bold">{handRotation}°</span>
+                      <button
+                        type="button"
+                        onClick={() => setHandRotation((v) => (v - 15 < -180 ? 180 : v - 15))}
+                        className="px-1.5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-bold cursor-pointer"
+                      >
+                        -15°
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHandRotation((v) => (v + 15 > 180 ? -180 : v + 15))}
+                        className="px-1.5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-bold cursor-pointer"
+                      >
+                        +15°
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min="-180"
+                    max="180"
+                    step="5"
+                    value={handRotation}
+                    onChange={(e) => setHandRotation(Number(e.target.value))}
+                    className="accent-sky-400 cursor-pointer"
+                  />
+                </div>
+
+                {/* Lật & Reset */}
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setHandFlipX((v) => !v)}
+                    className={`py-2 px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer ${
+                      handFlipX
+                        ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    <FlipHorizontal2 size={13} /> Lật ngang
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHandFlipY((v) => !v)}
+                    className={`py-2 px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer ${
+                      handFlipY
+                        ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    <FlipVertical2 size={13} /> Lật dọc
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetHandSettings}
+                    className="py-2 px-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw size={12} /> Mặc định
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </aside>
       )}
 
@@ -1220,12 +1705,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         {/* STAGE CONTAINER (PC/Ngang: 960x540 xoay nội dung -90deg | Mobile dọc Khởi chạy: 540x960 đứng 0deg) */}
         <div
           ref={stageBoxRef}
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
-          className={`relative overflow-hidden flex items-center justify-center touch-none ${
-            isDragging ? 'cursor-none' : isAtEnd ? 'cursor-default' : 'cursor-grab'
+          className={`relative overflow-hidden flex items-center justify-center touch-none [@media(any-pointer:fine)]:cursor-none ${
+            dragPointerPos ? '[&_*]:!cursor-none' : ''
           } ${
             is916Mode
               ? 'w-full h-full bg-white'
@@ -1234,6 +1721,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
           style={{
             backgroundColor: '#16a34a',
             touchAction: 'none',
+            cursor: dragPointerPos ? 'none' : undefined,
             ...(is916Mode
               ? {}
               : {
@@ -1245,12 +1733,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
           <StageBackgroundOverlay />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/20 z-[1]" />
 
-          {/* Floating Stage Size Control (visible on stage in editor mode, hidden in 9:16 launch mode) */}
+          {/* Floating Stage Size Control (mobile editor only; hidden on PC and in 9:16 launch mode) */}
           {!is916Mode && (
             <div
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
-              className="absolute top-2.5 left-1/2 -translate-x-1/2 z-30 w-[90%] sm:w-auto sm:min-w-[230px] flex items-center gap-2 bg-slate-900/75 hover:bg-slate-900/95 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/15 shadow-lg"
+              className="flex md:hidden absolute top-2.5 left-1/2 -translate-x-1/2 z-30 w-[90%] sm:w-auto sm:min-w-[230px] items-center gap-2 bg-slate-900/75 hover:bg-slate-900/95 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/15 shadow-lg"
             >
               <button
                 type="button"
@@ -1320,7 +1808,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
               {/* PAPER BODY */}
               <div className="relative w-full flex flex-col">
-                {panels.map((panel, idx) => {
+                {panels.length === 0 ? (
+                  <div className="w-full py-12 px-4 rounded-xl border-2 border-dashed border-slate-400/50 bg-white/70 text-center text-slate-600 text-xs font-semibold">
+                    Danh sách ảnh đang trống. Hãy tải ảnh lên ở cột bên trái.
+                  </div>
+                ) : (
+                panels.map((panel, idx) => {
                   const isFoldedAway = idx < safeActiveIndex;
                   const isCurrentFull = idx === safeActiveIndex;
                   const isNextIncoming = idx === safeActiveIndex + 1;
@@ -1342,7 +1835,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       className="relative w-full"
                       style={{
                         marginTop: showPaperBg
-                          ? '0px'
+                          ? (isWaitingBelow ? '-1px' : '0px')
                           : isCurrentFull
                             ? '0px'
                             : isNextIncoming
@@ -1374,9 +1867,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                         {isCurrentFull && (
                           <div
                             ref={activeTopHalfRef}
-                            className={`relative w-full origin-bottom z-20 ${
-                              isDragging ? 'cursor-none' : !isAtEnd ? 'cursor-grab' : ''
-                            }`}
+                            className="relative w-full origin-bottom z-20"
                             style={{
                               transform: `rotateX(${-180 * p}deg)`,
                               transformStyle: 'preserve-3d'
@@ -1515,15 +2006,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                         <div
                           className={`relative w-full overflow-hidden ${
                             showPaperBg ? 'px-2.5' : 'shadow-lg'
-                          } ${
-                            isDragging
-                              ? 'cursor-none'
-                              : isCurrentFull
-                                ? (isPortraitStage ? 'cursor-ns-resize' : 'cursor-ew-resize')
-                                : ''
                           }`}
                           style={{
-                            paddingTop: showPaperBg && isWaitingBelow ? `${isNextIncoming ? (1 - nextP) * panelGapPx : panelGapPx}px` : '0px',
+                            paddingTop: showPaperBg && isWaitingBelow ? `${(isNextIncoming ? (1 - nextP) * panelGapPx : panelGapPx) + 1}px` : '0px',
                             paddingBottom: showPaperBg ? (isLastPanel ? '10px' : '4px') : '0px',
                             borderTopLeftRadius:
                               isCurrentFull && p > 0.5
@@ -1652,7 +2137,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       )}
                     </div>
                   );
-                })}
+                })
+                )}
               </div>
             </div>
           </div>
@@ -1676,7 +2162,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               </button>
 
               <span className="text-[11px] font-bold text-white px-1.5 tabular-nums shrink-0">
-                {safeActiveIndex + 1}/{panels.length}
+                {panels.length > 0 ? safeActiveIndex + 1 : 0}/{panels.length}
               </span>
 
               <button
@@ -1709,36 +2195,36 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
             </div>
           )}
 
-          {/* BÀN TAY / NGÓN TAY CHỈ HIỆN KHI ĐANG GIỮ & KÉO */}
-          {isDragging && activeDragMode && dragPointerPos && (
+          {/* BÀN TAY TRÊN PC: BÌNH THƯỜNG LUÔN HIỆN (TRỪ LÚC GẤP & DI CHUYỂN) */}
+          {dragPointerPos && activeHandSheetUrl && (
             <div
-              className="pointer-events-none select-none absolute z-50"
+              className="hidden [@media(any-pointer:fine)]:block pointer-events-none select-none absolute z-50"
               style={{
                 left: `${dragPointerPos.x}px`,
                 top: `${dragPointerPos.y}px`,
-                transform: `translate(-50%, -45%) rotate(${isPortraitStage || rotateImagesUpright ? 0 : -90}deg)`,
+                transform: `translate(-50%, -45%) rotate(${(isPortraitStage || rotateImagesUpright ? 0 : -90) + handRotation}deg)`,
                 transformOrigin: 'center center',
                 filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.35))'
               }}
             >
-              {activeDragMode === 'fold_down' ? (
-                /* Bàn tay đang nắm gập giấy */
-                <svg width="48" height="48" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M18 30V22C18 19.8 19.8 18 22 18C24.2 18 26 19.8 26 22V28" fill="#ffd1b3" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M26 26V19C26 16.8 27.8 15 30 15C32.2 15 34 16.8 34 19V27" fill="#ffd1b3" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M34 27V20C34 17.8 35.8 16 38 16C40.2 16 42 17.8 42 20V29" fill="#ffd1b3" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M42 29V24C42 21.8 43.8 20 46 20C48.2 20 50 21.8 50 24V38C50 47.9 42 54 32 54C23.5 54 16 48.2 14 40L11.5 32.5C10.8 30.4 12.1 28.2 14.3 27.8C16.2 27.4 18 28.6 18.6 30.4L20 34" fill="#ffc49e" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M18 32C22 29 29 29 33 32C35 33.5 34.5 36.5 32 37.5C28.5 38.8 23 38.2 19 36.5" fill="#ffd9c2" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              ) : (
-                /* Ngón tay trỏ giữ & di chuyển giấy */
-                <svg width="48" height="48" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M27 32V12C27 9.2 29.2 7 32 7C34.8 7 37 9.2 37 12V30" fill="#ffd1b3" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M37 26C37 23.8 38.8 22 41 22C43.2 22 45 23.8 45 26V31" fill="#ffd1b3" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M45 29C45 26.8 46.8 25 49 25C51.2 25 53 26.8 53 29V40C53 49.4 45.4 56 36 56H31C23.5 56 17.5 50.8 16 43.6L13.5 33.8C12.9 31.5 14.5 29.2 16.9 29C19 28.8 21 30.2 21.6 32.3L23.5 38L27 36" fill="#ffc49e" stroke="#3b1d0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-                  <ellipse cx="32" cy="13" rx="2.5" ry="3.5" fill="#fff2e8"/>
-                </svg>
-              )}
+              <div
+                className="pointer-events-none select-none"
+                style={{
+                  width: `${handSize}px`,
+                  height: `${handSize}px`,
+                  backgroundImage: `url("${activeHandSheetUrl}")`,
+                  backgroundSize: '300% 100%',
+                  backgroundPosition: getHandSpriteBgPos(
+                    isDragging && activeDragMode === 'fold_down'
+                      ? 'fold'
+                      : isDragging && activeDragMode === 'pull_up'
+                        ? 'move'
+                        : 'normal'
+                  ),
+                  backgroundRepeat: 'no-repeat',
+                  transform: `scale(${handFlipX ? -1 : 1}, ${handFlipY ? -1 : 1})`
+                }}
+              />
             </div>
           )}
         </div>
