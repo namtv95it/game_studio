@@ -396,6 +396,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   }, [is916Mode, mobileTab]);
   const dragProgressRef = useRef(0);
   const activeTopHalfRef = useRef(null);
+  const paperBodyRef = useRef(null);
   const activeCaptionRef = useRef(null);
   const tweenRafRef = useRef(null);
   const bulkInputRef = useRef(null);
@@ -786,12 +787,13 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     dragStartY.current = isPortraitStage ? e.clientY : e.clientX;
     startSpacerRef.current = topSpacerPx;
     const startedOnTopHalf = Boolean(activeTopHalfRef.current && activeTopHalfRef.current.contains(e.target));
+    const startedOnPaper = Boolean(paperBodyRef.current && paperBodyRef.current.contains(e.target));
     const nextMode = startedOnTopHalf && !isAtEnd ? 'fold_down' : 'pull_up';
     if (enableSound) {
       if (nextMode === 'fold_down') {
         if (sfxEnabledMap.foldStart) playPaperFoldStartSfx();
       } else {
-        if (sfxEnabledMap.paperMove) playPaperUnfoldSfx();
+        if (startedOnPaper && sfxEnabledMap.paperMove) playPaperUnfoldSfx();
       }
     }
     dragModeRef.current = nextMode;
@@ -1962,7 +1964,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               )}
 
               {/* PAPER BODY */}
-              <div className="relative w-full flex flex-col">
+              <div ref={paperBodyRef} className="relative w-full flex flex-col">
                 {panels.length === 0 ? (
                   <div className="w-full py-12 px-4 rounded-xl border-2 border-dashed border-slate-400/50 bg-white/70 text-center text-slate-600 text-xs font-semibold">
                     Danh sách ảnh đang trống. Hãy tải ảnh lên ở cột bên trái.
