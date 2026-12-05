@@ -1099,6 +1099,21 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   </button>
                 </div>
 
+                <div className="flex items-center justify-between gap-2 bg-slate-800/50 border border-slate-700/70 rounded-xl px-2.5 py-1.5">
+                  <span className="text-[11px] font-semibold text-slate-300 whitespace-nowrap">Tỉ lệ mỗi ảnh</span>
+                  <select
+                    value={panelAspect}
+                    onChange={(e) => setPanelAspect(e.target.value)}
+                    className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none cursor-pointer"
+                  >
+                    <option value="4/3">4:3 (Chuẩn truyện)</option>
+                    <option value="1/1">1:1 (Vuông)</option>
+                    <option value="16/9">16:9 (Ngang)</option>
+                    <option value="3/4">3:4 (Dọc)</option>
+                    <option value="9/16">9:16 (Dọc Shorts)</option>
+                  </select>
+                </div>
+
                 <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-1">
                   {panels.map((panel, idx) => {
                     const isFoldedAway = idx < safeActiveIndex;
@@ -1246,62 +1261,47 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[11px] font-semibold text-slate-400">Tỉ lệ mỗi ảnh</span>
-                    <select
-                      value={panelAspect}
-                      onChange={(e) => setPanelAspect(e.target.value)}
-                      className="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none"
-                    >
-                      <option value="4/3">4:3 (Chuẩn truyện)</option>
-                      <option value="1/1">1:1 (Vuông)</option>
-                      <option value="16/9">16:9 (Ngang)</option>
-                      <option value="3/4">3:4 (Dọc)</option>
-                      <option value="9/16">9:16 (Dọc Shorts)</option>
-                    </select>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-slate-400">
-                        Kích thước ({paperWidthPct}%)
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setPaperWidthPct((v) => Math.max(40, v - 4))}
-                          className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
-                          title="Thu nhỏ"
-                        >
-                          -
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPaperWidthPct((v) => Math.min(100, v + 4))}
-                          className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
-                          title="Phóng to"
-                        >
-                          +
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPaperWidthPct(63)}
-                          className="px-1.5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-semibold cursor-pointer"
-                          title="Mặc định 63%"
-                        >
-                          Mặc định
-                        </button>
-                      </div>
+                {/* Kích thước phần gấp (chỉ hiện trên mobile, trên PC đã đặt ở ngoài sidebar) */}
+                <div className="flex md:hidden flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      Kích thước ({paperWidthPct}%)
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPaperWidthPct((v) => Math.max(40, v - 4))}
+                        className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
+                        title="Thu nhỏ"
+                      >
+                        -
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaperWidthPct((v) => Math.min(100, v + 4))}
+                        className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
+                        title="Phóng to"
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaperWidthPct(63)}
+                        className="px-1.5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-semibold cursor-pointer"
+                        title="Mặc định 63%"
+                      >
+                        Mặc định
+                      </button>
                     </div>
-                    <input
-                      type="range"
-                      min="40"
-                      max="100"
-                      value={paperWidthPct}
-                      onChange={(e) => setPaperWidthPct(Number(e.target.value))}
-                      className="accent-amber-400 cursor-pointer"
-                    />
                   </div>
+                  <input
+                    type="range"
+                    min="40"
+                    max="100"
+                    value={paperWidthPct}
+                    onChange={(e) => setPaperWidthPct(Number(e.target.value))}
+                    className="accent-amber-400 cursor-pointer"
+                  />
                 </div>
 
                 {/* Chiều xoay nội dung trên PC (Quay Dọc 9:16 vs Quay Ngang 16:9) */}
