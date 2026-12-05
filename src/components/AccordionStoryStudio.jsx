@@ -310,6 +310,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [endingOverlaySpeed, setEndingOverlaySpeed] = useState(initialMeta?.endingOverlaySpeed ?? 1.4);
   const [endingOverlayScale, setEndingOverlayScale] = useState(initialMeta?.endingOverlayScale ?? 1.0);
   const [enableSound, setEnableSound] = useState(initialMeta?.enableSound ?? true);
+  const [sfxEnabledMap, setSfxEnabledMap] = useState(
+    initialMeta?.sfxEnabledMap ?? {
+      foldStart: true,
+      foldMatch: true,
+      paperMove: true,
+      mergeComplete: true
+    }
+  );
   const [autoPlayDelay, setAutoPlayDelay] = useState(initialMeta?.autoPlayDelay ?? 4);
   const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 63);
   const [panelGapPx, setPanelGapPx] = useState(initialMeta?.panelGapPx ?? 0);
@@ -467,6 +475,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         endingOverlaySpeed,
         endingOverlayScale,
         enableSound,
+        sfxEnabledMap,
         autoPlayDelay,
         paperWidthPct,
         panelGapPx,
@@ -489,7 +498,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   }, [
     paperTheme, panelAspect, showCaptions, showPaperBg, showFoldCrease,
     endingEffect, endingMotion, endingMotionSpeed, endingMotionIntensity,
-    endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, autoPlayDelay,
+    endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap, autoPlayDelay,
     paperWidthPct, panelGapPx, pcStageRotation,
     handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, panels
   ]);
@@ -511,9 +520,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       const next = prev + 1;
       if (enableSound) {
         if (next === panels.length - 1) {
-          playMergeCompleteSfx();
+          if (sfxEnabledMap.mergeComplete) playMergeCompleteSfx();
         } else {
-          playPaperFoldSfx();
+          if (sfxEnabledMap.foldMatch) playPaperFoldSfx();
         }
       }
       if (next >= panels.length - 1) {
@@ -521,7 +530,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       }
       return next;
     });
-  }, [panels.length, enableSound, endingEffect]);
+  }, [panels.length, enableSound, sfxEnabledMap, endingEffect]);
 
   const animateFoldFrom = useCallback(
     (startProgress) => {
@@ -571,17 +580,17 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     setTopSpacerPx(0);
     setActiveIndex((prev) => {
       if (prev <= 0) return 0;
-      if (enableSound) playPaperUnfoldSfx();
+      if (enableSound && sfxEnabledMap.paperMove) playPaperUnfoldSfx();
       return prev - 1;
     });
-  }, [enableSound]);
+  }, [enableSound, sfxEnabledMap.paperMove]);
 
   const handleReset = useCallback(() => {
     setIsAutoPlaying(false);
     setTopSpacerPx(0);
     setActiveIndex(0);
-    if (enableSound) playPaperUnfoldSfx();
-  }, [enableSound]);
+    if (enableSound && sfxEnabledMap.paperMove) playPaperUnfoldSfx();
+  }, [enableSound, sfxEnabledMap.paperMove]);
 
   const handleToggleAutoPlay = useCallback(() => {
     setIsAutoPlaying((prev) => {
@@ -780,9 +789,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     const nextMode = startedOnTopHalf && !isAtEnd ? 'fold_down' : 'pull_up';
     if (enableSound) {
       if (nextMode === 'fold_down') {
-        playPaperFoldStartSfx();
+        if (sfxEnabledMap.foldStart) playPaperFoldStartSfx();
       } else {
-        playPaperUnfoldSfx();
+        if (sfxEnabledMap.paperMove) playPaperUnfoldSfx();
       }
     }
     dragModeRef.current = nextMode;
@@ -844,7 +853,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       if (finalP >= 0.4) {
         animateFoldFrom(finalP);
       } else {
-        if (finalP > 0.12 && enableSound) {
+        if (finalP > 0.12 && enableSound && sfxEnabledMap.paperMove) {
           playPaperUnfoldSfx();
         }
         setDragProgress(0);
@@ -1544,6 +1553,38 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     </div>
                   </div>
                 )}
+                {/* Bật/tắt từng hiệu ứng âm thanh */}
+                <div className="flex flex-col gap-1.5 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2.5">
+                  <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
+                    <Volume2 size={12} className="text-sky-400" /> Bật/tắt từng âm thanh
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { key: 'foldStart', label: '📄 Gấp giấy' },
+                      { key: 'foldMatch', label: '✨ Gập khớp' },
+                      { key: 'paperMove', label: '✋ Di chuyển giấy' },
+                      { key: 'mergeComplete', label: '🎉 Hoàn tất cuối' }
+                    ].map((item) => {
+                      const isOn = Boolean(sfxEnabledMap[item.key]);
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() =>
+                            setSfxEnabledMap((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
+                          }
+                          className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-all ${
+                            isOn
+                              ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                              : 'bg-slate-800/80 border-slate-700 text-slate-500 line-through'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
           </div>
