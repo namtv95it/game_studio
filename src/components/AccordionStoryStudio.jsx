@@ -519,10 +519,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       }
       const next = prev + 1;
       if (enableSound) {
-        if (next === panels.length - 1) {
-          if (sfxEnabledMap.mergeComplete) playMergeCompleteSfx();
-        } else {
-          if (sfxEnabledMap.foldMatch) playPaperFoldSfx();
+        if (next === panels.length - 1 && sfxEnabledMap.mergeComplete) {
+          playMergeCompleteSfx();
+        } else if (sfxEnabledMap.foldMatch) {
+          playPaperFoldSfx();
         }
       }
       if (next >= panels.length - 1) {
