@@ -321,6 +321,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 63);
   const [panelGapPx, setPanelGapPx] = useState(initialMeta?.panelGapPx ?? 0);
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? -90); // -90 (Quay Dọc 9:16) | 0 (Quay Ngang 16:9)
+  const [imageBorderWidth, setImageBorderWidth] = useState(initialMeta?.imageBorderWidth ?? 0);
+  const [imageBorderColor, setImageBorderColor] = useState(initialMeta?.imageBorderColor ?? '#0f172a');
+  const [imageBorderStyle, setImageBorderStyle] = useState(initialMeta?.imageBorderStyle ?? 'solid');
   const [handSize, setHandSize] = useState(initialMeta?.handSize ?? 52);
   const [handFlipX, setHandFlipX] = useState(initialMeta?.handFlipX ?? false);
   const [handFlipY, setHandFlipY] = useState(initialMeta?.handFlipY ?? false);
@@ -478,6 +481,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         paperWidthPct,
         panelGapPx,
         pcStageRotation,
+        imageBorderWidth,
+        imageBorderColor,
+        imageBorderStyle,
         handSize,
         handFlipX,
         handFlipY,
@@ -498,6 +504,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     endingEffect, endingMotion, endingMotionSpeed, endingMotionIntensity,
     endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap,
     paperWidthPct, panelGapPx, pcStageRotation,
+    imageBorderWidth, imageBorderColor, imageBorderStyle,
     handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, panels
   ]);
 
@@ -1328,6 +1335,78 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   />
                 </div>
 
+                {/* Khung viền cho hình ảnh */}
+                <div className="flex flex-col gap-2 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-300">
+                      Khung viền hình ảnh
+                    </span>
+                    <span className="text-[11px] font-bold text-amber-300 tabular-nums">
+                      {imageBorderWidth === 0 ? 'Tắt' : `${imageBorderWidth}px`}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="12"
+                    step="1"
+                    value={imageBorderWidth}
+                    onChange={(e) => setImageBorderWidth(Number(e.target.value))}
+                    className="accent-amber-400 cursor-pointer"
+                  />
+                  {imageBorderWidth > 0 && (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { id: 'solid', label: 'Nét liền' },
+                          { id: 'dashed', label: 'Nét đứt' },
+                          { id: 'double', label: 'Viền đôi' }
+                        ].map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => setImageBorderStyle(st.id)}
+                            className={`py-1 px-1.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                              imageBorderStyle === st.id
+                                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                                : 'bg-slate-800 border-slate-700 text-slate-300'
+                            }`}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {['#0f172a', '#ffffff', '#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#ec4899'].map(
+                            (clr) => (
+                              <button
+                                key={clr}
+                                type="button"
+                                onClick={() => setImageBorderColor(clr)}
+                                className={`w-5 h-5 rounded-full border cursor-pointer transition-transform ${
+                                  imageBorderColor.toLowerCase() === clr
+                                    ? 'ring-2 ring-amber-400 scale-110 border-white'
+                                    : 'border-slate-500/70'
+                                }`}
+                                style={{ backgroundColor: clr }}
+                                title={clr}
+                              />
+                            )
+                          )}
+                        </div>
+                        <input
+                          type="color"
+                          value={imageBorderColor}
+                          onChange={(e) => setImageBorderColor(e.target.value)}
+                          className="w-6 h-6 rounded bg-transparent border border-slate-600 cursor-pointer shrink-0"
+                          title="Chọn màu viền tùy ý"
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     type="button"
@@ -1922,6 +2001,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   const p = isCurrentFull ? dragProgress : 0;
                   const nextP = isNextIncoming ? dragProgress : 0;
                   const nextPanel = panels[idx + 1];
+                  const imgBorderCss =
+                    imageBorderWidth > 0 ? `${imageBorderWidth}px ${imageBorderStyle} ${imageBorderColor}` : 'none';
 
                   if (isFoldedAway) return null;
 
@@ -2011,7 +2092,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             >
                               <div
                                 className="relative w-full overflow-hidden rounded-t-lg"
-                                style={{ aspectRatio: halfAspect }}
+                                style={{
+                                  aspectRatio: halfAspect,
+                                  borderTop: imgBorderCss,
+                                  borderLeft: imgBorderCss,
+                                  borderRight: imgBorderCss
+                                }}
                               >
                                 <div
                                   className="absolute top-0 left-0 w-full h-[200%]"
@@ -2074,7 +2160,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                               >
                                 <div
                                   className="relative w-full overflow-hidden rounded-t-lg"
-                                  style={{ aspectRatio: halfAspect }}
+                                  style={{
+                                    aspectRatio: halfAspect,
+                                    borderTop: imgBorderCss,
+                                    borderLeft: imgBorderCss,
+                                    borderRight: imgBorderCss
+                                  }}
                                 >
                                   <div
                                     className="absolute top-0 left-0 w-full h-[200%]"
@@ -2163,16 +2254,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             className="relative w-full overflow-hidden"
                             style={{
                               aspectRatio: halfAspect,
-                              borderTopLeftRadius:
-                                isCurrentFull && p > 0.5
-                                  ? '8px'
-                                  : isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
-                              borderTopRightRadius:
-                                isCurrentFull && p > 0.5
-                                  ? '8px'
-                                  : isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
+                              borderTopLeftRadius: isCurrentFull && p > 0.5 ? '8px' : '0px',
+                              borderTopRightRadius: isCurrentFull && p > 0.5 ? '8px' : '0px',
                               borderBottomLeftRadius: '8px',
-                              borderBottomRightRadius: '8px'
+                              borderBottomRightRadius: '8px',
+                              borderLeft: imgBorderCss,
+                              borderRight: imgBorderCss,
+                              borderBottom: imgBorderCss,
+                              borderTop: 'none'
                             }}
                           >
                             <div
