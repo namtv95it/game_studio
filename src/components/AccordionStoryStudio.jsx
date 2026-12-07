@@ -319,6 +319,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     }
   );
   const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 63);
+  const [paperRoundedCorners, setPaperRoundedCorners] = useState(initialMeta?.paperRoundedCorners ?? true);
+  const [showIntroBlankPanel, setShowIntroBlankPanel] = useState(initialMeta?.showIntroBlankPanel ?? true);
   const [panelGapPx, setPanelGapPx] = useState(initialMeta?.panelGapPx ?? 0);
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? -90); // -90 (Quay Dọc 9:16) | 0 (Quay Ngang 16:9)
   const [imageBorderWidth, setImageBorderWidth] = useState(initialMeta?.imageBorderWidth ?? 0);
@@ -337,7 +339,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   // 0 = Ảnh 1 hiển thị toàn bộ, Ảnh 2..N chỉ hiển thị Nửa Dưới
   // 1 = Ảnh 1 gấp ẩn đi, Nửa Trên Ảnh 2 ghép vào Nửa Dưới Ảnh 2 thành Ảnh 2 đầy đủ; Ảnh 3..N chỉ hiển thị Nửa Dưới
   // ...
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(() => (initialMeta?.showIntroBlankPanel ?? true ? -1 : 0));
   const [dragProgress, setDragProgress] = useState(0); // 0..1 while dragging top-to-bottom
   const [isDragging, setIsDragging] = useState(false);
   const [topSpacerPx, setTopSpacerPx] = useState(0);
@@ -426,8 +428,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     };
   }, []);
 
-  const safeActiveIndex = Math.min(activeIndex, Math.max(0, panels.length - 1));
-  const isAtEnd = safeActiveIndex >= panels.length - 1;
+  const minActiveIndex = showIntroBlankPanel ? -1 : 0;
+  const safeActiveIndex =
+    panels.length === 0 ? minActiveIndex : Math.max(minActiveIndex, Math.min(activeIndex, panels.length - 1));
+  const isAtEnd = panels.length === 0 || safeActiveIndex >= panels.length - 1;
 
   // Compute exact half aspect ratio (e.g. 4/3 -> 8/3) so Top + Bottom halves merge seamlessly!
   const [aw, ah] = panelAspect.split('/').map(Number);
@@ -479,6 +483,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         enableSound,
         sfxEnabledMap,
         paperWidthPct,
+        paperRoundedCorners,
+        showIntroBlankPanel,
         panelGapPx,
         pcStageRotation,
         imageBorderWidth,
@@ -503,7 +509,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     paperTheme, panelAspect, showCaptions, showPaperBg, showFoldCrease,
     endingEffect, endingMotion, endingMotionSpeed, endingMotionIntensity,
     endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap,
-    paperWidthPct, panelGapPx, pcStageRotation,
+    paperWidthPct, paperRoundedCorners, showIntroBlankPanel, panelGapPx, pcStageRotation,
     imageBorderWidth, imageBorderColor, imageBorderStyle,
     handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, panels
   ]);
@@ -576,17 +582,17 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const handleUnfoldPrev = useCallback(() => {
     setTopSpacerPx(0);
     setActiveIndex((prev) => {
-      if (prev <= 0) return 0;
+      if (prev <= minActiveIndex) return minActiveIndex;
       if (enableSound && sfxEnabledMap.paperMove) playPaperUnfoldSfx();
       return prev - 1;
     });
-  }, [enableSound, sfxEnabledMap.paperMove]);
+  }, [minActiveIndex, enableSound, sfxEnabledMap.paperMove]);
 
   const handleReset = useCallback(() => {
     setTopSpacerPx(0);
-    setActiveIndex(0);
+    setActiveIndex(minActiveIndex);
     if (enableSound && sfxEnabledMap.paperMove) playPaperUnfoldSfx();
-  }, [enableSound, sfxEnabledMap.paperMove]);
+  }, [minActiveIndex, enableSound, sfxEnabledMap.paperMove]);
 
   // Keyboard shortcuts for PC
   useEffect(() => {
@@ -628,7 +634,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       })
     );
     setPanels(newItems);
-    setActiveIndex(0);
+    setActiveIndex(minActiveIndex);
     setTopSpacerPx(0);
   };
 
@@ -650,7 +656,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     setPanels((prev) => {
       const next = prev.filter((p) => p.id !== id);
       if (next.length === 0) {
-        setActiveIndex(0);
+        setActiveIndex(minActiveIndex);
         setTopSpacerPx(0);
       } else {
         setActiveIndex((curr) => Math.min(curr, next.length - 1));
@@ -662,14 +668,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const handleClearAllPanels = async () => {
     await Promise.all(panels.map((p) => removeLocalImage(`${STORAGE_IMG_PREFIX}${p.id}`)));
     setPanels([]);
-    setActiveIndex(0);
+    setActiveIndex(minActiveIndex);
     setTopSpacerPx(0);
   };
 
   const handleReversePanels = () => {
     if (panels.length < 2) return;
     setPanels((prev) => [...prev].reverse());
-    setActiveIndex(0);
+    setActiveIndex(minActiveIndex);
     setTopSpacerPx(0);
   };
 
@@ -690,7 +696,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       await removeLocalImage(`${STORAGE_IMG_PREFIX}${p.id}`);
     }
     setPanels(DEMO_PANELS);
-    setActiveIndex(0);
+    setActiveIndex(minActiveIndex);
+    setTopSpacerPx(0);
   };
 
   const activeHandSheetUrl =
@@ -913,7 +920,11 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
           <div className="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-3 flex flex-col gap-2.5">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-slate-300">
-                Đang hiện đầy đủ: <span className="text-amber-300">Ảnh #{panels.length > 0 ? safeActiveIndex + 1 : 0}</span>/{panels.length}
+                Đang hiện đầy đủ:{' '}
+                <span className="text-amber-300">
+                  {panels.length === 0 ? '0' : safeActiveIndex < 0 ? 'Bìa trắng' : `Ảnh #${safeActiveIndex + 1}`}
+                </span>
+                /{panels.length}
               </span>
               <button
                 type="button"
@@ -928,7 +939,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               <button
                 type="button"
                 onClick={handleUnfoldPrev}
-                disabled={safeActiveIndex <= 0}
+                disabled={safeActiveIndex <= minActiveIndex}
                 className="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1 cursor-pointer border border-slate-700"
               >
                 <ChevronLeft size={15} /> Lùi Lại
@@ -1451,6 +1462,38 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     }`}
                   >
                     <Sparkles size={14} /> Hiệu ứng kết
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaperRoundedCorners((v) => !v)}
+                    className={`py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+                      paperRoundedCorners
+                        ? 'bg-teal-500/15 border-teal-400/50 text-teal-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                    }`}
+                  >
+                    <FileText size={14} /> Bo góc giấy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !showIntroBlankPanel;
+                      setShowIntroBlankPanel(next);
+                      setTopSpacerPx(0);
+                      setActiveIndex((curr) => {
+                        if (!next && curr < 0) return 0;
+                        if (next && curr === 0) return -1;
+                        return curr;
+                      });
+                    }}
+                    className={`py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+                      showIntroBlankPanel
+                        ? 'bg-indigo-500/15 border-indigo-400/50 text-indigo-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                    }`}
+                    title="Bật để mở đầu bằng 1 trang giấy trống trước khi gấp ra Ảnh 1"
+                  >
+                    <BookOpen size={14} /> Trang giấy đầu
                   </button>
                 </div>
 
@@ -1988,7 +2031,186 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     Danh sách ảnh đang trống. Hãy tải ảnh lên ở cột bên trái.
                   </div>
                 ) : (
-                panels.map((panel, idx) => {
+                <>
+                  {/* PURE WHITE INTRO PANEL (shown when safeActiveIndex === -1; folds down once to reveal Image 1) */}
+                  {showIntroBlankPanel && safeActiveIndex === -1 && panels[0] && (() => {
+                    const introP = dragProgress;
+                    const firstPanel = panels[0];
+                    const introBorderCss =
+                      imageBorderWidth > 0 ? `${imageBorderWidth}px ${imageBorderStyle} ${imageBorderColor}` : 'none';
+                    return (
+                      <div key="intro-white-panel" className="relative w-full">
+                        <div className="relative w-full flex flex-col" style={{ transformStyle: 'preserve-3d' }}>
+                          {/* TOP HALF FLAP: Pure white front -> Top Half of Image 1 on back */}
+                          <div
+                            ref={activeTopHalfRef}
+                            className="relative w-full origin-bottom z-20"
+                            style={{
+                              transform: introP > 0 ? `rotateX(${-180 * introP}deg)` : undefined,
+                              transformStyle: introP > 0 ? 'preserve-3d' : undefined
+                            }}
+                          >
+                            {/* FRONT FACE: Pure white */}
+                            <div
+                              className={`relative w-full overflow-hidden ${
+                                showPaperBg
+                                  ? `px-2.5 pt-1 ${paperRoundedCorners ? 'rounded-t-xl' : ''} ${showFoldCrease ? 'shadow-md' : ''}`
+                                  : 'rounded-t-lg'
+                              }`}
+                              style={{
+                                backfaceVisibility: 'hidden',
+                                borderTopLeftRadius: showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px',
+                                borderTopRightRadius: showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px',
+                                ...(showPaperBg
+                                  ? {
+                                      backgroundColor: theme.bg,
+                                      borderLeft: `1px solid ${theme.border}`,
+                                      borderRight: `1px solid ${theme.border}`,
+                                      borderTop: `1px solid ${theme.border}`,
+                                      backgroundImage:
+                                        'repeating-linear-gradient(0deg, transparent, transparent 22px, rgba(0,0,0,0.025) 22px, rgba(0,0,0,0.025) 23px)'
+                                    }
+                                  : { backgroundColor: '#ffffff' })
+                              }}
+                            >
+                              <div
+                                className="relative w-full overflow-hidden rounded-t-lg"
+                                style={{ aspectRatio: halfAspect }}
+                              />
+                              {introP > 0 && (
+                                <div
+                                  className="pointer-events-none absolute inset-0"
+                                  style={{
+                                    background: `linear-gradient(to bottom, ${theme.foldShadow}, rgba(0,0,0,0.35))`,
+                                    opacity: Math.min(1, introP * 1.4) * 0.55
+                                  }}
+                                />
+                              )}
+                            </div>
+
+                            {/* BACK FACE: Top Half of Image 1 */}
+                            <div
+                              className={`absolute inset-0 overflow-hidden ${
+                                showPaperBg
+                                  ? `px-2.5 pt-1 ${paperRoundedCorners ? 'rounded-t-xl' : ''} ${showFoldCrease ? 'shadow-md' : ''}`
+                                  : 'rounded-t-lg'
+                              }`}
+                              style={{
+                                backfaceVisibility: 'hidden',
+                                transform: 'rotateX(180deg)',
+                                borderTopLeftRadius: showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px',
+                                borderTopRightRadius: showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px',
+                                ...(showPaperBg
+                                  ? {
+                                      backgroundColor: theme.bg,
+                                      borderLeft: `1px solid ${theme.border}`,
+                                      borderRight: `1px solid ${theme.border}`,
+                                      borderTop: `1px solid ${theme.border}`,
+                                      backgroundImage:
+                                        'repeating-linear-gradient(0deg, transparent, transparent 22px, rgba(0,0,0,0.025) 22px, rgba(0,0,0,0.025) 23px)'
+                                    }
+                                  : {})
+                              }}
+                            >
+                              <div
+                                className="relative w-full overflow-hidden rounded-t-lg"
+                                style={{
+                                  aspectRatio: halfAspect,
+                                  borderTop: introBorderCss,
+                                  borderLeft: introBorderCss,
+                                  borderRight: introBorderCss
+                                }}
+                              >
+                                <div
+                                  className="absolute top-0 left-0 w-full h-[200%]"
+                                  style={{ containerType: 'size' }}
+                                >
+                                  <img
+                                    src={firstPanel.image}
+                                    alt="Nửa trên ảnh 1"
+                                    className={
+                                      rotateImagesUpright
+                                        ? 'absolute left-1/2 top-1/2 max-w-none object-cover object-center pointer-events-none'
+                                        : 'w-full h-full object-cover object-center pointer-events-none'
+                                    }
+                                    style={
+                                      rotateImagesUpright
+                                        ? {
+                                            width: '100cqh',
+                                            height: '100cqw',
+                                            transform: 'translate(-50%, -50%) rotate(90deg)'
+                                          }
+                                        : undefined
+                                    }
+                                  />
+                                </div>
+                              </div>
+                              <div
+                                className="pointer-events-none absolute inset-0"
+                                style={{
+                                  backgroundColor: '#000000',
+                                  opacity: Math.max(0, (1 - introP) * 0.45)
+                                }}
+                              />
+                            </div>
+                          </div>
+
+                          {/* BOTTOM HALF OF PURE WHITE PANEL */}
+                          <div
+                            className={`relative w-full overflow-hidden ${
+                              showPaperBg ? 'px-2.5' : 'shadow-lg'
+                            }`}
+                            style={{
+                              marginTop: introP < 0.05 ? '-1px' : '0px',
+                              paddingBottom: showPaperBg ? '4px' : '0px',
+                              borderTopLeftRadius:
+                                introP > 0.5 ? (showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px') : '0px',
+                              borderTopRightRadius:
+                                introP > 0.5 ? (showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px') : '0px',
+                              borderBottomLeftRadius: showPaperBg ? '0px' : '8px',
+                              borderBottomRightRadius: showPaperBg ? '0px' : '8px',
+                              ...(showPaperBg
+                                ? {
+                                    backgroundColor: theme.bg,
+                                    borderLeft: `1px solid ${theme.border}`,
+                                    borderRight: `1px solid ${theme.border}`,
+                                    borderTop: introP > 0.5 ? `1px solid ${theme.border}` : 'none',
+                                    backgroundImage:
+                                      'repeating-linear-gradient(0deg, transparent, transparent 22px, rgba(0,0,0,0.025) 22px, rgba(0,0,0,0.025) 23px)'
+                                  }
+                                : { backgroundColor: '#ffffff' })
+                            }}
+                          >
+                            <div
+                              className="relative w-full overflow-hidden"
+                              style={{
+                                aspectRatio: halfAspect,
+                                borderTopLeftRadius: introP > 0.5 ? '8px' : '0px',
+                                borderTopRightRadius: introP > 0.5 ? '8px' : '0px',
+                                borderBottomLeftRadius: '8px',
+                                borderBottomRightRadius: '8px'
+                              }}
+                            >
+                              {introP > 0 && (
+                                <div
+                                  className="pointer-events-none absolute inset-0"
+                                  style={{
+                                    backgroundColor: '#000000',
+                                    opacity: introP * 0.35
+                                  }}
+                                />
+                              )}
+                              {showFoldCrease && (
+                                <div className="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-black/20 z-10" />
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {panels.map((panel, idx) => {
                   const isFoldedAway = idx < safeActiveIndex;
                   const isCurrentFull = idx === safeActiveIndex;
                   const isNextIncoming = idx === safeActiveIndex + 1;
@@ -2065,19 +2287,21 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             ref={activeTopHalfRef}
                             className="relative w-full origin-bottom z-20"
                             style={{
-                              transform: `rotateX(${-180 * p}deg)`,
-                              transformStyle: 'preserve-3d'
+                              transform: p > 0 ? `rotateX(${-180 * p}deg)` : undefined,
+                              transformStyle: p > 0 ? 'preserve-3d' : undefined
                             }}
                           >
                             {/* FRONT FACE: Top Half of current image + paper backing */}
                             <div
                               className={`relative w-full overflow-hidden ${
                                 showPaperBg
-                                  ? `px-2.5 pt-1 rounded-t-xl ${showFoldCrease ? 'shadow-md' : ''}`
+                                  ? `px-2.5 pt-1 ${paperRoundedCorners ? 'rounded-t-xl' : ''} ${showFoldCrease ? 'shadow-md' : ''}`
                                   : 'rounded-t-lg'
                               }`}
                               style={{
                                 backfaceVisibility: 'hidden',
+                                borderTopLeftRadius: showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px',
+                                borderTopRightRadius: showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px',
                                 ...(showPaperBg
                                   ? {
                                       backgroundColor: theme.bg,
@@ -2140,12 +2364,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                               <div
                                 className={`absolute inset-0 overflow-hidden ${
                                   showPaperBg
-                                    ? `px-2.5 pt-1 rounded-t-xl ${showFoldCrease ? 'shadow-md' : ''}`
+                                    ? `px-2.5 pt-1 ${paperRoundedCorners ? 'rounded-t-xl' : ''} ${showFoldCrease ? 'shadow-md' : ''}`
                                     : 'rounded-t-lg'
                                 }`}
                                 style={{
                                   backfaceVisibility: 'hidden',
                                   transform: 'rotateX(180deg)',
+                                  borderTopLeftRadius: showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px',
+                                  borderTopRightRadius: showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px',
                                   ...(showPaperBg
                                     ? {
                                         backgroundColor: theme.bg,
@@ -2219,14 +2445,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             paddingBottom: showPaperBg ? (isLastPanel ? '10px' : '4px') : '0px',
                             borderTopLeftRadius:
                               isCurrentFull && p > 0.5
-                                ? showPaperBg ? '12px' : '8px'
+                                ? showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px'
                                 : !showPaperBg && isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
                             borderTopRightRadius:
                               isCurrentFull && p > 0.5
-                                ? showPaperBg ? '12px' : '8px'
+                                ? showPaperBg ? (paperRoundedCorners ? '12px' : '0px') : '8px'
                                 : !showPaperBg && isWaitingBelow && nextP < 0.5 ? '6px' : '0px',
-                            borderBottomLeftRadius: showPaperBg ? (isLastPanel ? '12px' : '0px') : '8px',
-                            borderBottomRightRadius: showPaperBg ? (isLastPanel ? '12px' : '0px') : '8px',
+                            borderBottomLeftRadius: showPaperBg ? (isLastPanel && paperRoundedCorners ? '12px' : '0px') : '8px',
+                            borderBottomRightRadius: showPaperBg ? (isLastPanel && paperRoundedCorners ? '12px' : '0px') : '8px',
                             ...(showPaperBg
                               ? {
                                   backgroundColor: theme.bg,
@@ -2493,7 +2719,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       )}
                     </div>
                   );
-                })
+                })}
+                </>
                 )}
               </div>
             </div>
@@ -2510,7 +2737,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               <button
                 type="button"
                 onClick={handleUnfoldPrev}
-                disabled={safeActiveIndex <= 0}
+                disabled={safeActiveIndex <= minActiveIndex}
                 className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-35 text-white cursor-pointer shrink-0"
                 title="Lùi lại 1 ảnh"
               >
@@ -2518,7 +2745,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               </button>
 
               <span className="text-[11px] font-bold text-white px-1.5 tabular-nums shrink-0">
-                {panels.length > 0 ? safeActiveIndex + 1 : 0}/{panels.length}
+                {panels.length > 0 ? Math.max(0, safeActiveIndex + 1) : 0}/{panels.length}
               </span>
 
               <button
