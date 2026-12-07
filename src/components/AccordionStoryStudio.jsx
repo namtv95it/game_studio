@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  BookOpen, Play, Pause, RotateCcw, Upload, Plus, Trash2,
+  BookOpen, RotateCcw, Upload, Plus, Trash2,
   ArrowUp, ArrowDown, ArrowUpDown, Volume2, VolumeX, Sparkles, Sliders,
   Layers, ChevronDown, ChevronUp, MessageSquare, FileText,
   Maximize2, ImagePlus, ChevronRight, ChevronLeft, X,
@@ -318,7 +318,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       mergeComplete: true
     }
   );
-  const [autoPlayDelay, setAutoPlayDelay] = useState(initialMeta?.autoPlayDelay ?? 4);
   const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 63);
   const [panelGapPx, setPanelGapPx] = useState(initialMeta?.panelGapPx ?? 0);
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? -90); // -90 (Quay Dọc 9:16) | 0 (Quay Ngang 16:9)
@@ -336,7 +335,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   // 1 = Ảnh 1 gấp ẩn đi, Nửa Trên Ảnh 2 ghép vào Nửa Dưới Ảnh 2 thành Ảnh 2 đầy đủ; Ảnh 3..N chỉ hiển thị Nửa Dưới
   // ...
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
   const [dragProgress, setDragProgress] = useState(0); // 0..1 while dragging top-to-bottom
   const [isDragging, setIsDragging] = useState(false);
   const [topSpacerPx, setTopSpacerPx] = useState(0);
@@ -477,7 +475,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         endingOverlayScale,
         enableSound,
         sfxEnabledMap,
-        autoPlayDelay,
         paperWidthPct,
         panelGapPx,
         pcStageRotation,
@@ -499,7 +496,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   }, [
     paperTheme, panelAspect, showCaptions, showPaperBg, showFoldCrease,
     endingEffect, endingMotion, endingMotionSpeed, endingMotionIntensity,
-    endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap, autoPlayDelay,
+    endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap,
     paperWidthPct, panelGapPx, pcStageRotation,
     handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, panels
   ]);
@@ -515,7 +512,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
     setActiveIndex((prev) => {
       if (prev >= panels.length - 1) {
-        setIsAutoPlaying(false);
         return prev;
       }
       const next = prev + 1;
@@ -526,12 +522,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
           playPaperFoldSfx();
         }
       }
-      if (next >= panels.length - 1) {
-        setIsAutoPlaying(false);
-      }
       return next;
     });
-  }, [panels.length, enableSound, sfxEnabledMap, endingEffect]);
+  }, [panels.length, enableSound, sfxEnabledMap]);
 
   const animateFoldFrom = useCallback(
     (startProgress) => {
@@ -569,15 +562,11 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   }, []);
 
   const handleFoldNext = useCallback(() => {
-    if (safeActiveIndex >= panels.length - 1) {
-      setIsAutoPlaying(false);
-      return;
-    }
+    if (safeActiveIndex >= panels.length - 1) return;
     animateFoldFrom(0);
   }, [safeActiveIndex, panels.length, animateFoldFrom]);
 
   const handleUnfoldPrev = useCallback(() => {
-    setIsAutoPlaying(false);
     setTopSpacerPx(0);
     setActiveIndex((prev) => {
       if (prev <= 0) return 0;
@@ -587,29 +576,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   }, [enableSound, sfxEnabledMap.paperMove]);
 
   const handleReset = useCallback(() => {
-    setIsAutoPlaying(false);
     setTopSpacerPx(0);
     setActiveIndex(0);
     if (enableSound && sfxEnabledMap.paperMove) playPaperUnfoldSfx();
   }, [enableSound, sfxEnabledMap.paperMove]);
-
-  const handleToggleAutoPlay = useCallback(() => {
-    setIsAutoPlaying((prev) => {
-      if (!prev && safeActiveIndex >= panels.length - 1) {
-        setActiveIndex(0);
-      }
-      return !prev;
-    });
-  }, [safeActiveIndex, panels.length]);
-
-  // Auto-Play Timer
-  useEffect(() => {
-    if (!isAutoPlaying || safeActiveIndex >= panels.length - 1) return;
-    const timer = setTimeout(() => {
-      handleFoldNext();
-    }, Math.max(0.6, autoPlayDelay) * 1000);
-    return () => clearTimeout(timer);
-  }, [isAutoPlaying, safeActiveIndex, panels.length, autoPlayDelay, handleFoldNext]);
 
   // Keyboard shortcuts for PC
   useEffect(() => {
@@ -623,9 +593,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
         e.preventDefault();
         handleUnfoldPrev();
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        handleToggleAutoPlay();
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         handleReset();
@@ -633,7 +600,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleFoldNext, handleUnfoldPrev, handleToggleAutoPlay, handleReset, setIs916Mode]);
+  }, [handleFoldNext, handleUnfoldPrev, handleReset, setIs916Mode]);
 
   // Image CRUD handlers
   const handleReplaceImage = async (panelId, file) => {
@@ -656,7 +623,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     setPanels(newItems);
     setActiveIndex(0);
     setTopSpacerPx(0);
-    setIsAutoPlaying(false);
   };
 
   const handleAppendImages = async (files) => {
@@ -679,7 +645,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       if (next.length === 0) {
         setActiveIndex(0);
         setTopSpacerPx(0);
-        setIsAutoPlaying(false);
       } else {
         setActiveIndex((curr) => Math.min(curr, next.length - 1));
       }
@@ -692,7 +657,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     setPanels([]);
     setActiveIndex(0);
     setTopSpacerPx(0);
-    setIsAutoPlaying(false);
   };
 
   const handleReversePanels = () => {
@@ -700,7 +664,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     setPanels((prev) => [...prev].reverse());
     setActiveIndex(0);
     setTopSpacerPx(0);
-    setIsAutoPlaying(false);
   };
 
   const handleMovePanel = (idx, dir) => {
@@ -721,7 +684,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     }
     setPanels(DEMO_PANELS);
     setActiveIndex(0);
-    setIsAutoPlaying(false);
   };
 
   const activeHandSheetUrl =
@@ -783,7 +745,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       cancelAnimationFrame(tweenRafRef.current);
       tweenRafRef.current = null;
     }
-    setIsAutoPlaying(false);
     dragStartY.current = isPortraitStage ? e.clientY : e.clientX;
     startSpacerRef.current = topSpacerPx;
     const startedOnTopHalf = Boolean(activeTopHalfRef.current && activeTopHalfRef.current.contains(e.target));
@@ -956,7 +917,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handleUnfoldPrev}
@@ -972,17 +933,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                 className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 disabled:opacity-45 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer shadow-lg shadow-amber-500/20"
               >
                 Gấp Tiếp <ChevronRight size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={handleToggleAutoPlay}
-                className={`py-2.5 px-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1 cursor-pointer border transition-colors ${
-                  isAutoPlaying
-                    ? 'bg-rose-600/90 border-rose-400 text-white'
-                    : 'bg-emerald-600/90 hover:bg-emerald-500 border-emerald-400/50 text-white'
-                }`}
-              >
-                {isAutoPlaying ? <><Pause size={14} /> Dừng</> : <><Play size={14} className="fill-white" /> Auto</>}
               </button>
             </div>
           </div>
@@ -1423,17 +1373,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   >
                     <Sparkles size={14} /> Hiệu ứng kết
                   </button>
-                  <div className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2 py-1">
-                    <span className="text-[10px] text-slate-400 whitespace-nowrap">Auto (s):</span>
-                    <NumberInput
-                      value={autoPlayDelay}
-                      onChange={setAutoPlayDelay}
-                      min={0.6}
-                      max={10}
-                      step={0.2}
-                      className="w-full text-xs"
-                    />
-                  </div>
                 </div>
 
                 {endingEffect && (
@@ -2499,17 +2438,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                 className="px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow whitespace-nowrap shrink-0"
               >
                 {isAtEnd ? <><RotateCcw size={12} /> Về Ảnh 1</> : <>Gấp Tiếp <ChevronRight size={13} /></>}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleAutoPlay}
-                className={`p-1.5 rounded-full text-white cursor-pointer shrink-0 ${
-                  isAutoPlaying ? 'bg-rose-500' : 'bg-emerald-500/80 hover:bg-emerald-500'
-                }`}
-                title={isAutoPlaying ? 'Dừng Auto' : 'Chạy Auto'}
-              >
-                {isAutoPlaying ? <Pause size={13} /> : <Play size={13} className="fill-white" />}
               </button>
 
               <button
