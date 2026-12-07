@@ -319,8 +319,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     }
   );
   const [paperWidthPct, setPaperWidthPct] = useState(initialMeta?.paperWidthPct ?? 63);
+  const [contentMarginTopPx, setContentMarginTopPx] = useState(initialMeta?.contentMarginTopPx ?? 80);
   const [paperRoundedCorners, setPaperRoundedCorners] = useState(initialMeta?.paperRoundedCorners ?? true);
   const [showIntroBlankPanel, setShowIntroBlankPanel] = useState(initialMeta?.showIntroBlankPanel ?? true);
+  const [autoPullUpOnFold, setAutoPullUpOnFold] = useState(initialMeta?.autoPullUpOnFold ?? false);
   const [panelGapPx, setPanelGapPx] = useState(initialMeta?.panelGapPx ?? 0);
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? -90); // -90 (Quay Dọc 9:16) | 0 (Quay Ngang 16:9)
   const [imageBorderWidth, setImageBorderWidth] = useState(initialMeta?.imageBorderWidth ?? 0);
@@ -343,6 +345,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [dragProgress, setDragProgress] = useState(0); // 0..1 while dragging top-to-bottom
   const [isDragging, setIsDragging] = useState(false);
   const [topSpacerPx, setTopSpacerPx] = useState(0);
+  const [foldPullHeight, setFoldPullHeight] = useState(0);
 
   // UI Navigation
   const [activeSection, setActiveSection] = useState('panels'); // panels | style
@@ -483,8 +486,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         enableSound,
         sfxEnabledMap,
         paperWidthPct,
+        contentMarginTopPx,
         paperRoundedCorners,
         showIntroBlankPanel,
+        autoPullUpOnFold,
         panelGapPx,
         pcStageRotation,
         imageBorderWidth,
@@ -509,7 +514,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     paperTheme, panelAspect, showCaptions, showPaperBg, showFoldCrease,
     endingEffect, endingMotion, endingMotionSpeed, endingMotionIntensity,
     endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap,
-    paperWidthPct, paperRoundedCorners, showIntroBlankPanel, panelGapPx, pcStageRotation,
+    paperWidthPct, contentMarginTopPx, paperRoundedCorners, showIntroBlankPanel, autoPullUpOnFold, panelGapPx, pcStageRotation,
     imageBorderWidth, imageBorderColor, imageBorderStyle,
     handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, panels
   ]);
@@ -519,7 +524,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     const capH = activeCaptionRef.current?.offsetHeight ? activeCaptionRef.current.offsetHeight + 6 : 0;
     const deltaPx = topH + capH;
 
-    if (deltaPx > 0) {
+    if (!autoPullUpOnFold && deltaPx > 0) {
       setTopSpacerPx((prev) => prev + deltaPx);
     }
 
@@ -537,12 +542,17 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       }
       return next;
     });
-  }, [panels.length, enableSound, sfxEnabledMap]);
+  }, [panels.length, autoPullUpOnFold, enableSound, sfxEnabledMap]);
 
   const animateFoldFrom = useCallback(
     (startProgress) => {
       if (safeActiveIndex >= panels.length - 1) return;
       if (tweenRafRef.current) cancelAnimationFrame(tweenRafRef.current);
+      if (autoPullUpOnFold) {
+        const topH = activeTopHalfRef.current?.offsetHeight || 0;
+        const capH = activeCaptionRef.current?.offsetHeight ? activeCaptionRef.current.offsetHeight + 6 : 0;
+        setFoldPullHeight(topH + capH);
+      }
 
       const duration = Math.max(180, (1 - startProgress) * 420);
       const startTime = performance.now();
@@ -565,7 +575,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
       tweenRafRef.current = requestAnimationFrame(step);
     },
-    [safeActiveIndex, panels.length, commitFoldNext]
+    [safeActiveIndex, panels.length, autoPullUpOnFold, commitFoldNext]
   );
 
   useEffect(() => {
@@ -764,6 +774,11 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     const startedOnTopHalf = Boolean(activeTopHalfRef.current && activeTopHalfRef.current.contains(e.target));
     const startedOnPaper = Boolean(paperBodyRef.current && paperBodyRef.current.contains(e.target));
     const nextMode = startedOnTopHalf && !isAtEnd ? 'fold_down' : 'pull_up';
+    if (nextMode === 'fold_down' && autoPullUpOnFold) {
+      const topH = activeTopHalfRef.current?.offsetHeight || 0;
+      const capH = activeCaptionRef.current?.offsetHeight ? activeCaptionRef.current.offsetHeight + 6 : 0;
+      setFoldPullHeight(topH + capH);
+    }
     if (enableSound) {
       if (nextMode === 'fold_down') {
         if (sfxEnabledMap.foldStart) playPaperFoldStartSfx();
@@ -993,6 +1008,48 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                 onClick={() => setPaperWidthPct((v) => Math.min(100, v + 4))}
                 className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center cursor-pointer shrink-0 border border-slate-600"
                 title="Phóng to"
+              >
+                +
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-700/60">
+              <span className="font-bold text-slate-300">
+                Margin top nội dung: <span className="text-sky-300 tabular-nums">{contentMarginTopPx}px</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setContentMarginTopPx(80)}
+                className="px-2 py-0.5 rounded-lg bg-slate-700/80 hover:bg-slate-700 text-[10px] font-semibold text-slate-300 cursor-pointer border border-slate-600/80"
+                title="Đặt lại về mặc định 80px"
+              >
+                Mặc định
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setContentMarginTopPx((v) => Math.max(0, v - 8))}
+                className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center cursor-pointer shrink-0 border border-slate-600"
+                title="Giảm margin top"
+              >
+                -
+              </button>
+              <input
+                type="range"
+                min="0"
+                max="320"
+                step="2"
+                value={contentMarginTopPx}
+                onChange={(e) => setContentMarginTopPx(Number(e.target.value))}
+                className="flex-1 accent-sky-400 cursor-pointer h-1.5"
+                title="Kéo chỉnh margin top của phần nội dung"
+              />
+              <button
+                type="button"
+                onClick={() => setContentMarginTopPx((v) => Math.min(320, v + 8))}
+                className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center cursor-pointer shrink-0 border border-slate-600"
+                title="Tăng margin top"
               >
                 +
               </button>
@@ -1494,6 +1551,24 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     title="Bật để mở đầu bằng 1 trang giấy trống trước khi gấp ra Ảnh 1"
                   >
                     <BookOpen size={14} /> Trang giấy đầu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !autoPullUpOnFold;
+                      setAutoPullUpOnFold(next);
+                      if (next && topSpacerPx > 0) {
+                        setTopSpacerPx(0);
+                      }
+                    }}
+                    className={`col-span-2 py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                      autoPullUpOnFold
+                        ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                    }`}
+                    title="Tự động trượt dải giấy lên mượt mà ngay sau khi gấp xong"
+                  >
+                    <ArrowUp size={14} /> Tự thu lên sau khi gấp: {autoPullUpOnFold ? 'Bật' : 'Tắt'}
                   </button>
                 </div>
 
@@ -2009,13 +2084,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
           >
             {/* PAPER STRIP */}
             <div
-              className="relative z-10 w-full h-full overflow-visible touch-none flex flex-col items-center pt-14 sm:pt-20 pb-0 px-2"
+              className="relative z-10 w-full h-full overflow-visible touch-none flex flex-col items-center pt-0 pb-0 px-2"
               style={{ touchAction: 'none' }}
             >
             <div
               className="relative flex flex-col items-center"
               style={{
                 width: `${paperWidthPct}%`,
+                marginTop: `${contentMarginTopPx}px`,
                 perspective: '1200px'
               }}
             >
@@ -2025,7 +2101,16 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               )}
 
               {/* PAPER BODY */}
-              <div ref={paperBodyRef} className="relative w-full flex flex-col">
+              <div
+                ref={paperBodyRef}
+                className="relative w-full flex flex-col"
+                style={{
+                  transform:
+                    autoPullUpOnFold && dragProgress > 0 && foldPullHeight > 0
+                      ? `translateY(${-dragProgress * foldPullHeight}px)`
+                      : undefined
+                }}
+              >
                 {panels.length === 0 ? (
                   <div className="w-full py-12 px-4 rounded-xl border-2 border-dashed border-slate-400/50 bg-white/70 text-center text-slate-600 text-xs font-semibold">
                     Danh sách ảnh đang trống. Hãy tải ảnh lên ở cột bên trái.
