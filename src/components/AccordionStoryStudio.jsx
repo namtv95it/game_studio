@@ -4,7 +4,7 @@ import {
   ArrowUp, ArrowDown, ArrowUpDown, Volume2, VolumeX, Sparkles, Sliders,
   Layers, ChevronDown, ChevronUp, MessageSquare, FileText,
   Maximize2, ImagePlus, ChevronRight, ChevronLeft, X,
-  Hand, FlipHorizontal2, FlipVertical2, RotateCw
+  Hand, FlipHorizontal2, FlipVertical2, RotateCw, GripVertical
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import NumberInput from './NumberInput';
@@ -350,6 +350,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   // UI Navigation
   const [activeSection, setActiveSection] = useState('panels'); // panels | style
   const [mobileTab, setMobileTab] = useState('stage'); // stage | panels | settings
+  const [isFileDragOver, setIsFileDragOver] = useState(false);
+  const [draggedPanelIdx, setDraggedPanelIdx] = useState(null);
+  const [dragOverPanelIdx, setDragOverPanelIdx] = useState(null);
 
   const dragStartY = useRef(null);
   const dragModeRef = useRef(null); // 'fold_down' | 'pull_up'
@@ -648,17 +651,24 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     setTopSpacerPx(0);
   };
 
-  const handleAppendImages = async (files) => {
-    if (!files || files.length === 0) return;
-    const baseTs = Date.now();
+  const handleAppendImages = async (files, insertAtIdx = null) => {
+    const imageFiles = Array.from(files || []).filter((f) => f.type?.startsWith('image/'));
+    if (imageFiles.length === 0) return;
     const newItems = await Promise.all(
-      Array.from(files).map(async (file, i) => {
-        const id = `story-${baseTs}-${i}`;
+      imageFiles.map(async (file, i) => {
+        const id = `story-${crypto.randomUUID()}-${i}`;
         const dataUrl = await saveLocalImage(`${STORAGE_IMG_PREFIX}${id}`, file);
         return { id, caption: '', image: dataUrl, hasCustomImage: true };
       })
     );
-    setPanels((prev) => [...prev, ...newItems]);
+    setPanels((prev) => {
+      if (insertAtIdx === null || insertAtIdx < 0 || insertAtIdx >= prev.length) {
+        return [...prev, ...newItems];
+      }
+      const next = [...prev];
+      next.splice(insertAtIdx, 0, ...newItems);
+      return next;
+    });
   };
 
   const handleDeletePanel = async (id) => {
@@ -1074,7 +1084,32 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
             </button>
 
             {(activeSection === 'panels' || mobileTab === 'panels') && (
-              <div className="p-3.5 pt-2 md:pt-0 flex flex-col gap-2.5">
+              <div
+                onDragOver={(e) => {
+                  if (e.dataTransfer?.types?.includes('Files')) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+                    if (!isFileDragOver) setIsFileDragOver(true);
+                  }
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) {
+                    setIsFileDragOver(false);
+                    setDragOverPanelIdx(null);
+                  }
+                }}
+                onDrop={(e) => {
+                  if (e.dataTransfer?.files?.length) {
+                    e.preventDefault();
+                    setIsFileDragOver(false);
+                    setDragOverPanelIdx(null);
+                    handleAppendImages(e.dataTransfer.files);
+                  }
+                }}
+                className={`p-3.5 pt-2 md:pt-0 flex flex-col gap-2.5 transition-colors rounded-b-2xl ${
+                  isFileDragOver ? 'bg-amber-500/10 ring-1 ring-inset ring-amber-400/50' : ''
+                }`}
+              >
                 <p className="text-[11px] text-slate-400 leading-relaxed">
                   Ban đầu <b className="text-slate-200">Ảnh #1</b> hiện đầy đủ, các ảnh dưới chỉ lộ <b className="text-slate-200">nửa dưới</b>. Mỗi lần gấp sẽ ẩn ảnh trên và ghép nửa trên của ảnh tiếp theo thành ảnh đầy đủ!
                 </p>
@@ -1149,14 +1184,60 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     return (
                       <div
                         key={panel.id}
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggedPanelIdx(idx);
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragEnd={() => {
+                          setDraggedPanelIdx(null);
+                          setDragOverPanelIdx(null);
+                        }}
+                        onDragOver={(e) => {
+                          if (e.dataTransfer?.types?.includes('Files') || draggedPanelIdx !== null) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (dragOverPanelIdx !== idx) setDragOverPanelIdx(idx);
+                          }
+                        }}
+                        onDrop={(e) => {
+                          if (e.dataTransfer?.files?.length) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsFileDragOver(false);
+                            setDragOverPanelIdx(null);
+                            handleAppendImages(e.dataTransfer.files);
+                            return;
+                          }
+                          if (draggedPanelIdx !== null && draggedPanelIdx !== idx) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setPanels((prev) => {
+                              const next = [...prev];
+                              const [moved] = next.splice(draggedPanelIdx, 1);
+                              next.splice(idx, 0, moved);
+                              return next;
+                            });
+                          }
+                          setDraggedPanelIdx(null);
+                          setDragOverPanelIdx(null);
+                        }}
                         className={`p-2 rounded-xl border flex items-center gap-2 transition-colors ${
-                          isCurrentFull
-                            ? 'bg-slate-800/90 border-amber-500/70'
-                            : isFoldedAway
-                              ? 'bg-slate-900/30 border-slate-800 opacity-55'
-                              : 'bg-slate-800/50 border-slate-700/80'
-                        }`}
+                          dragOverPanelIdx === idx
+                            ? 'bg-amber-500/15 border-amber-400 ring-1 ring-amber-400/60'
+                            : isCurrentFull
+                              ? 'bg-slate-800/90 border-amber-500/70'
+                              : isFoldedAway
+                                ? 'bg-slate-900/30 border-slate-800 opacity-55'
+                                : 'bg-slate-800/50 border-slate-700/80'
+                        } ${draggedPanelIdx === idx ? 'opacity-45' : ''}`}
                       >
+                        <span
+                          className="text-slate-500 hover:text-slate-300 cursor-grab active:cursor-grabbing shrink-0"
+                          title="Kéo để đổi thứ tự hoặc thả ảnh mới vào đây"
+                        >
+                          <GripVertical size={13} />
+                        </span>
                         <div className="relative w-14 h-11 rounded-lg overflow-hidden bg-slate-900 border border-slate-700 shrink-0">
                           <img src={panel.image} alt={`Ảnh ${idx + 1}`} className="w-full h-full object-cover" />
                           <span className="absolute top-0.5 left-0.5 bg-black/75 text-[9px] font-bold px-1 rounded text-white">
@@ -1237,9 +1318,13 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                 <button
                   type="button"
                   onClick={() => addPanelInputRef.current?.click()}
-                  className="w-full py-2 rounded-xl border border-dashed border-slate-600 hover:border-amber-400 text-slate-300 hover:text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className={`w-full py-2.5 px-3 rounded-xl border-2 border-dashed text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    isFileDragOver
+                      ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                      : 'border-slate-600 hover:border-amber-400 text-slate-300 hover:text-amber-300'
+                  }`}
                 >
-                  <Plus size={14} /> Thêm Ảnh Mới
+                  <Plus size={14} /> {isFileDragOver ? 'Thả ảnh vào đây để thêm vào cuối' : 'Kéo thả ảnh (thêm vào cuối) hoặc bấm để thêm'}
                 </button>
               </div>
             )}
