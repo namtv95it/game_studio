@@ -1968,15 +1968,15 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => setHandSize((v) => Math.max(8, v - 4))}
+                        onClick={() => setHandSize((v) => Math.max(0, v - 4))}
                         className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center cursor-pointer"
                       >
                         -
                       </button>
                       <NumberInput
                         value={handSize}
-                        onChange={(v) => setHandSize(Math.max(8, v))}
-                        min={8}
+                        onChange={(v) => setHandSize(Math.max(0, v))}
+                        min={0}
                         step={2}
                         className="w-14 text-xs text-center bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-emerald-300 font-bold"
                       />
