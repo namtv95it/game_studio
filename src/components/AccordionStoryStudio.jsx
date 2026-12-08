@@ -323,6 +323,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [paperRoundedCorners, setPaperRoundedCorners] = useState(initialMeta?.paperRoundedCorners ?? true);
   const [showIntroBlankPanel, setShowIntroBlankPanel] = useState(initialMeta?.showIntroBlankPanel ?? true);
   const [autoPullUpOnFold, setAutoPullUpOnFold] = useState(initialMeta?.autoPullUpOnFold ?? false);
+  const [allowMouseDragMove, setAllowMouseDragMove] = useState(initialMeta?.allowMouseDragMove ?? true);
   const [panelGapPx, setPanelGapPx] = useState(initialMeta?.panelGapPx ?? 0);
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? -90); // -90 (Quay Dọc 9:16) | 0 (Quay Ngang 16:9)
   const [imageBorderWidth, setImageBorderWidth] = useState(initialMeta?.imageBorderWidth ?? 0);
@@ -490,6 +491,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         paperRoundedCorners,
         showIntroBlankPanel,
         autoPullUpOnFold,
+        allowMouseDragMove,
         panelGapPx,
         pcStageRotation,
         imageBorderWidth,
@@ -514,7 +516,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     paperTheme, panelAspect, showCaptions, showPaperBg, showFoldCrease,
     endingEffect, endingMotion, endingMotionSpeed, endingMotionIntensity,
     endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap,
-    paperWidthPct, contentMarginTopPx, paperRoundedCorners, showIntroBlankPanel, autoPullUpOnFold, panelGapPx, pcStageRotation,
+    paperWidthPct, contentMarginTopPx, paperRoundedCorners, showIntroBlankPanel, autoPullUpOnFold, allowMouseDragMove, panelGapPx, pcStageRotation,
     imageBorderWidth, imageBorderColor, imageBorderStyle,
     handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, panels
   ]);
@@ -774,6 +776,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     const startedOnTopHalf = Boolean(activeTopHalfRef.current && activeTopHalfRef.current.contains(e.target));
     const startedOnPaper = Boolean(paperBodyRef.current && paperBodyRef.current.contains(e.target));
     const nextMode = startedOnTopHalf && !isAtEnd ? 'fold_down' : 'pull_up';
+    if (nextMode === 'pull_up' && !allowMouseDragMove) {
+      return;
+    }
     if (nextMode === 'fold_down' && autoPullUpOnFold) {
       const topH = activeTopHalfRef.current?.offsetHeight || 0;
       const capH = activeCaptionRef.current?.offsetHeight ? activeCaptionRef.current.offsetHeight + 6 : 0;
@@ -1569,6 +1574,18 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     title="Tự động trượt dải giấy lên mượt mà ngay sau khi gấp xong"
                   >
                     <ArrowUp size={14} /> Tự thu lên sau khi gấp: {autoPullUpOnFold ? 'Bật' : 'Tắt'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAllowMouseDragMove((v) => !v)}
+                    className={`col-span-2 py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                      allowMouseDragMove
+                        ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                    }`}
+                    title="Cho phép hoặc khóa thao tác kéo di chuyển dải giấy bằng chuột"
+                  >
+                    <Hand size={14} /> Di chuyển bằng chuột: {allowMouseDragMove ? 'Bật' : 'Tắt'}
                   </button>
                 </div>
 
