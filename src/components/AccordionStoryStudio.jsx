@@ -295,6 +295,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     }
     return DEMO_PANELS;
   });
+  const [channelIntroImage, setChannelIntroImage] = useState(null);
 
   // Visual & Playback Settings
   const [paperTheme, setPaperTheme] = useState(initialMeta?.paperTheme ?? 'cream');
@@ -333,7 +334,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [autoPullUpOnFold, setAutoPullUpOnFold] = useState(initialMeta?.autoPullUpOnFold ?? false);
   const [allowMouseDragMove, setAllowMouseDragMove] = useState(initialMeta?.allowMouseDragMove ?? true);
   const [showGapDivider, setShowGapDivider] = useState(initialMeta?.showGapDivider ?? false);
-  const [gapDividerText, setGapDividerText] = useState(initialMeta?.gapDividerText ?? 'SpeedyFlip');
+  const [gapDividerText, setGapDividerText] = useState(initialMeta?.gapDividerText ?? 'Speedy Flip');
   const [gapDividerIcon, setGapDividerIcon] = useState(initialMeta?.gapDividerIcon ?? 'none'); // 'none' | 'youtube' | 'facebook' | 'tiktok' | 'instagram'
   const [gapDividerFontSize, setGapDividerFontSize] = useState(initialMeta?.gapDividerFontSize ?? 11);
   const [gapDividerColor, setGapDividerColor] = useState(initialMeta?.gapDividerColor ?? '#64748b');
@@ -437,13 +438,17 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     });
   }, []);
 
-  // Hydrate custom 3-in-1 hand sprite sheet from IndexedDB
+  // Hydrate custom 3-in-1 hand sprite sheet & channel intro image from IndexedDB
   useEffect(() => {
     let cancelled = false;
     const hydrateHands = async () => {
-      const savedSheet = await loadLocalImage('story_hand_sheet');
+      const [savedSheet, savedIntro] = await Promise.all([
+        loadLocalImage('story_hand_sheet'),
+        loadLocalImage('story_channel_intro')
+      ]);
       if (!cancelled) {
         setCustomHandSheet(savedSheet || null);
+        setChannelIntroImage(savedIntro || null);
       }
     };
     hydrateHands();
@@ -452,10 +457,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     };
   }, []);
 
+  const displayPanels = channelIntroImage
+    ? [{ id: 'channel-intro', caption: '', image: channelIntroImage, isChannelIntro: true }, ...panels]
+    : panels;
+
   const minActiveIndex = showIntroBlankPanel ? -1 : 0;
   const safeActiveIndex =
-    panels.length === 0 ? minActiveIndex : Math.max(minActiveIndex, Math.min(activeIndex, panels.length - 1));
-  const isAtEnd = panels.length === 0 || safeActiveIndex >= panels.length - 1;
+    displayPanels.length === 0 ? minActiveIndex : Math.max(minActiveIndex, Math.min(activeIndex, displayPanels.length - 1));
+  const isAtEnd = displayPanels.length === 0 || safeActiveIndex >= displayPanels.length - 1;
 
   // Compute exact half aspect ratio (e.g. 4/3 -> 8/3) so Top + Bottom halves merge seamlessly!
   const [aw, ah] = panelAspect.split('/').map(Number);
@@ -568,12 +577,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     }
 
     setActiveIndex((prev) => {
-      if (prev >= panels.length - 1) {
+      if (prev >= displayPanels.length - 1) {
         return prev;
       }
       const next = prev + 1;
       if (enableSound) {
-        if (next === panels.length - 1 && sfxEnabledMap.mergeComplete) {
+        if (next === displayPanels.length - 1 && sfxEnabledMap.mergeComplete) {
           playMergeCompleteSfx();
         } else if (sfxEnabledMap.foldMatch) {
           playPaperFoldSfx();
@@ -581,11 +590,11 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       }
       return next;
     });
-  }, [panels.length, autoPullUpOnFold, enableSound, sfxEnabledMap]);
+  }, [displayPanels.length, autoPullUpOnFold, enableSound, sfxEnabledMap]);
 
   const animateFoldFrom = useCallback(
     (startProgress) => {
-      if (safeActiveIndex >= panels.length - 1) return;
+      if (safeActiveIndex >= displayPanels.length - 1) return;
       if (tweenRafRef.current) cancelAnimationFrame(tweenRafRef.current);
       if (autoPullUpOnFold) {
         const topH = activeTopHalfRef.current?.offsetHeight || 0;
@@ -614,7 +623,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
       tweenRafRef.current = requestAnimationFrame(step);
     },
-    [safeActiveIndex, panels.length, autoPullUpOnFold, commitFoldNext]
+    [safeActiveIndex, displayPanels.length, autoPullUpOnFold, commitFoldNext]
   );
 
   useEffect(() => {
@@ -665,6 +674,21 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   }, [handleFoldNext, handleUnfoldPrev, handleReset, setIs916Mode]);
 
   // Image CRUD handlers
+  const handleUploadChannelIntro = async (file) => {
+    if (!file) return;
+    const dataUrl = await saveLocalImage('story_channel_intro', file);
+    setChannelIntroImage(dataUrl);
+    setActiveIndex(0);
+    setTopSpacerPx(0);
+  };
+
+  const handleClearChannelIntro = async () => {
+    await removeLocalImage('story_channel_intro');
+    setChannelIntroImage(null);
+    setActiveIndex(0);
+    setTopSpacerPx(0);
+  };
+
   const handleReplaceImage = async (panelId, file) => {
     if (!file) return;
     const dataUrl = await saveLocalImage(`${STORAGE_IMG_PREFIX}${panelId}`, file);
@@ -1153,6 +1177,46 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   Ban đầu <b className="text-slate-200">Ảnh #1</b> hiện đầy đủ, các ảnh dưới chỉ lộ <b className="text-slate-200">nửa dưới</b>. Mỗi lần gấp sẽ ẩn ảnh trên và ghép nửa trên của ảnh tiếp theo thành ảnh đầy đủ!
                 </p>
 
+                {/* Ô ảnh đặc biệt: Ảnh giới thiệu kênh (luôn ở vị trí #1) */}
+                <div className="p-2 rounded-xl border border-amber-400/40 bg-amber-500/10 flex items-center gap-2">
+                  <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-amber-400/40 shrink-0 flex items-center justify-center">
+                    {channelIntroImage ? (
+                      <img src={channelIntroImage} alt="Giới thiệu kênh" className="w-full h-full object-cover" />
+                    ) : (
+                      <Sparkles size={15} className="text-amber-300/70" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 flex flex-col gap-1">
+                    <span className="text-[11px] font-bold text-amber-200 truncate">
+                      Ảnh giới thiệu kênh (luôn #1)
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <label className="px-2 py-0.5 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 text-[10px] font-semibold text-amber-100 cursor-pointer flex items-center gap-1">
+                        <Upload size={10} /> {channelIntroImage ? 'Đổi ảnh' : 'Tải ảnh lên'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            handleUploadChannelIntro(e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                      {channelIntroImage && (
+                        <button
+                          type="button"
+                          onClick={handleClearChannelIntro}
+                          className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 cursor-pointer"
+                          title="Xóa ảnh giới thiệu kênh"
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="flex gap-2">
                   <input
                     ref={bulkInputRef}
@@ -1179,6 +1243,46 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   >
                     Mẫu Demo
                   </button>
+                </div>
+
+                {/* Ô ảnh đặc biệt: Ảnh giới thiệu kênh (luôn ở vị trí #1) */}
+                <div className="p-2 rounded-xl border border-amber-400/40 bg-amber-500/10 flex items-center gap-2">
+                  <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-amber-400/40 shrink-0 flex items-center justify-center">
+                    {channelIntroImage ? (
+                      <img src={channelIntroImage} alt="Giới thiệu kênh" className="w-full h-full object-cover" />
+                    ) : (
+                      <Sparkles size={15} className="text-amber-300/70" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 flex flex-col gap-1">
+                    <span className="text-[11px] font-bold text-amber-200 truncate">
+                      Ảnh giới thiệu kênh (luôn #1)
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <label className="px-2 py-0.5 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 text-[10px] font-semibold text-amber-100 cursor-pointer flex items-center gap-1">
+                        <Upload size={10} /> {channelIntroImage ? 'Đổi ảnh' : 'Tải ảnh lên'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            handleUploadChannelIntro(e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                      {channelIntroImage && (
+                        <button
+                          type="button"
+                          onClick={handleClearChannelIntro}
+                          className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 cursor-pointer"
+                          title="Xóa ảnh giới thiệu kênh"
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="flex gap-2">
@@ -1289,7 +1393,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                           />
                         </label>
                         <div className="flex items-center gap-1 flex-wrap justify-end">
-                          {['#0f172a', '#ffffff', '#fef08a', '#dc2626', '#0284c7', '#7c3aed'].map((c) => (
+                          {['#000000', '#0f172a', '#ffffff', '#fef08a', '#dc2626', '#0284c7', '#7c3aed'].map((c) => (
                             <button
                               key={c}
                               type="button"
@@ -1314,7 +1418,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                           />
                         </label>
                         <div className="flex items-center gap-1 flex-wrap justify-end">
-                          {['#ffffff', '#0f172a', '#fde047', '#38bdf8', '#f43f5e', '#4ade80'].map((c) => (
+                          {['#ffffff', '#000000', '#0f172a', '#fde047', '#38bdf8', '#f43f5e', '#4ade80'].map((c) => (
                             <button
                               key={c}
                               type="button"
@@ -1794,7 +1898,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             />
                           </label>
                           <div className="flex items-center gap-1 flex-wrap justify-end">
-                            {['#64748b', '#1e293b', '#dc2626', '#d97706', '#16a34a', '#0284c7', '#7c3aed', '#db2777'].map((c) => (
+                            {['#000000', '#64748b', '#1e293b', '#dc2626', '#d97706', '#16a34a', '#0284c7', '#7c3aed', '#db2777'].map((c) => (
                               <button
                                 key={c}
                                 type="button"
@@ -1923,7 +2027,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       </div>
                       <div className="flex items-center justify-between gap-1.5 pt-0.5">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          {['#0f172a', '#ffffff', '#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#ec4899'].map(
+                          {['#000000', '#0f172a', '#ffffff', '#64748b', '#ef4444', '#f97316', '#f59e0b', '#eab308', '#10b981', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'].map(
                             (clr) => (
                               <button
                                 key={clr}
@@ -2600,7 +2704,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       : undefined
                 }}
               >
-                {panels.length === 0 ? (
+                {displayPanels.length === 0 ? (
                   <div className="w-full py-12 px-4 rounded-xl border-2 border-dashed border-slate-400/50 bg-white/70 text-center text-slate-600 text-xs font-semibold">
                     Danh sách ảnh đang trống. Hãy tải ảnh lên ở cột bên trái.
                   </div>
@@ -2784,19 +2888,19 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     );
                   })()}
 
-                  {panels.map((panel, idx) => {
+                  {displayPanels.map((panel, idx) => {
                   const isFoldedAway = idx < safeActiveIndex;
                   const isCurrentFull = idx === safeActiveIndex;
                   const isNextIncoming = idx === safeActiveIndex + 1;
                   const isWaitingBelow = idx > safeActiveIndex;
-                  const isLastPanel = idx === panels.length - 1;
+                  const isLastPanel = idx === displayPanels.length - 1;
                   const isFinalSparkle = isAtEnd && isCurrentFull && endingEffect;
 
                   // Only the TOP HALF of the current image folds downward (0deg -> -180deg)
                   // around the middle seam, landing directly over BottomHalf(idx) with TopHalf(idx + 1) on its back!
                   const p = isCurrentFull ? dragProgress : 0;
                   const nextP = isNextIncoming ? dragProgress : 0;
-                  const nextPanel = panels[idx + 1];
+                  const nextPanel = displayPanels[idx + 1];
                   const imgBorderCss =
                     imageBorderWidth > 0 ? `${imageBorderWidth}px ${imageBorderStyle} ${imageBorderColor}` : 'none';
 
