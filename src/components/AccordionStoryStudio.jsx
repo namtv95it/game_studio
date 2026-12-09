@@ -1245,46 +1245,6 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   </button>
                 </div>
 
-                {/* Ô ảnh đặc biệt: Ảnh giới thiệu kênh (luôn ở vị trí #1) */}
-                <div className="p-2 rounded-xl border border-amber-400/40 bg-amber-500/10 flex items-center gap-2">
-                  <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-amber-400/40 shrink-0 flex items-center justify-center">
-                    {channelIntroImage ? (
-                      <img src={channelIntroImage} alt="Giới thiệu kênh" className="w-full h-full object-cover" />
-                    ) : (
-                      <Sparkles size={15} className="text-amber-300/70" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0 flex flex-col gap-1">
-                    <span className="text-[11px] font-bold text-amber-200 truncate">
-                      Ảnh giới thiệu kênh (luôn #1)
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <label className="px-2 py-0.5 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 text-[10px] font-semibold text-amber-100 cursor-pointer flex items-center gap-1">
-                        <Upload size={10} /> {channelIntroImage ? 'Đổi ảnh' : 'Tải ảnh lên'}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => {
-                            handleUploadChannelIntro(e.target.files?.[0]);
-                            e.target.value = '';
-                          }}
-                          className="hidden"
-                        />
-                      </label>
-                      {channelIntroImage && (
-                        <button
-                          type="button"
-                          onClick={handleClearChannelIntro}
-                          className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 cursor-pointer"
-                          title="Xóa ảnh giới thiệu kênh"
-                        >
-                          <Trash2 size={11} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
                 <div className="flex gap-2">
                   <button
                     type="button"
