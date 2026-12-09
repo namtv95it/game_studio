@@ -300,6 +300,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [paperTheme, setPaperTheme] = useState(initialMeta?.paperTheme ?? 'cream');
   const [panelAspect, setPanelAspect] = useState(initialMeta?.panelAspect ?? '1/1');
   const [showCaptions, setShowCaptions] = useState(initialMeta?.showCaptions ?? false);
+  const [captionStyle, setCaptionStyle] = useState(initialMeta?.captionStyle ?? 'glass'); // 'glass' | 'solid' | 'outline' | 'comic'
+  const [captionPosition, setCaptionPosition] = useState(initialMeta?.captionPosition ?? 'bottom'); // 'bottom' | 'top'
+  const [captionBgColor, setCaptionBgColor] = useState(initialMeta?.captionBgColor ?? '#0f172a');
+  const [captionBgOpacity, setCaptionBgOpacity] = useState(initialMeta?.captionBgOpacity ?? 0.78);
+  const [captionTextColor, setCaptionTextColor] = useState(initialMeta?.captionTextColor ?? '#ffffff');
+  const [captionFontSize, setCaptionFontSize] = useState(initialMeta?.captionFontSize ?? 12);
+  const [captionRadius, setCaptionRadius] = useState(initialMeta?.captionRadius ?? 12);
+  const [captionOffsetPx, setCaptionOffsetPx] = useState(initialMeta?.captionOffsetPx ?? 10);
   const [showPaperBg, setShowPaperBg] = useState(initialMeta?.showPaperBg ?? true);
   const [showFoldCrease, setShowFoldCrease] = useState(initialMeta?.showFoldCrease ?? false);
   const [endingEffect, setEndingEffect] = useState(initialMeta?.endingEffect ?? false);
@@ -324,6 +332,15 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [showIntroBlankPanel, setShowIntroBlankPanel] = useState(initialMeta?.showIntroBlankPanel ?? true);
   const [autoPullUpOnFold, setAutoPullUpOnFold] = useState(initialMeta?.autoPullUpOnFold ?? false);
   const [allowMouseDragMove, setAllowMouseDragMove] = useState(initialMeta?.allowMouseDragMove ?? true);
+  const [showGapDivider, setShowGapDivider] = useState(initialMeta?.showGapDivider ?? false);
+  const [gapDividerText, setGapDividerText] = useState(initialMeta?.gapDividerText ?? 'SpeedyFlip');
+  const [gapDividerIcon, setGapDividerIcon] = useState(initialMeta?.gapDividerIcon ?? 'none'); // 'none' | 'youtube' | 'facebook' | 'tiktok' | 'instagram'
+  const [gapDividerFontSize, setGapDividerFontSize] = useState(initialMeta?.gapDividerFontSize ?? 11);
+  const [gapDividerColor, setGapDividerColor] = useState(initialMeta?.gapDividerColor ?? '#64748b');
+  const [gapDividerOpacity, setGapDividerOpacity] = useState(initialMeta?.gapDividerOpacity ?? 0.7);
+  const [gapDividerDecor, setGapDividerDecor] = useState(initialMeta?.gapDividerDecor ?? 'dashed'); // 'none' | 'dashed' | 'solid' | 'dots' | 'stars' | 'custom'
+  const [gapDividerDecorCustom, setGapDividerDecorCustom] = useState(initialMeta?.gapDividerDecorCustom ?? '✨');
+  const [gapDividerDecorRepeat, setGapDividerDecorRepeat] = useState(initialMeta?.gapDividerDecorRepeat ?? false);
   const [panelGapPx, setPanelGapPx] = useState(initialMeta?.panelGapPx ?? 0);
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? -90); // -90 (Quay Dọc 9:16) | 0 (Quay Ngang 16:9)
   const [imageBorderWidth, setImageBorderWidth] = useState(initialMeta?.imageBorderWidth ?? 0);
@@ -478,6 +495,14 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         paperTheme,
         panelAspect,
         showCaptions,
+        captionStyle,
+        captionPosition,
+        captionBgColor,
+        captionBgOpacity,
+        captionTextColor,
+        captionFontSize,
+        captionRadius,
+        captionOffsetPx,
         showPaperBg,
         showFoldCrease,
         endingEffect,
@@ -495,6 +520,15 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         showIntroBlankPanel,
         autoPullUpOnFold,
         allowMouseDragMove,
+        showGapDivider,
+        gapDividerText,
+        gapDividerIcon,
+        gapDividerFontSize,
+        gapDividerColor,
+        gapDividerOpacity,
+        gapDividerDecor,
+        gapDividerDecorCustom,
+        gapDividerDecorRepeat,
         panelGapPx,
         pcStageRotation,
         imageBorderWidth,
@@ -516,10 +550,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       // Ignore quota errors
     }
   }, [
-    paperTheme, panelAspect, showCaptions, showPaperBg, showFoldCrease,
+    paperTheme, panelAspect, showCaptions, captionStyle, captionPosition, captionBgColor, captionBgOpacity, captionTextColor, captionFontSize, captionRadius, captionOffsetPx, showPaperBg, showFoldCrease,
     endingEffect, endingMotion, endingMotionSpeed, endingMotionIntensity,
     endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap,
-    paperWidthPct, contentMarginTopPx, paperRoundedCorners, showIntroBlankPanel, autoPullUpOnFold, allowMouseDragMove, panelGapPx, pcStageRotation,
+    paperWidthPct, contentMarginTopPx, paperRoundedCorners, showIntroBlankPanel, autoPullUpOnFold, allowMouseDragMove, showGapDivider, gapDividerText, gapDividerIcon, gapDividerFontSize, gapDividerColor, gapDividerOpacity, gapDividerDecor, gapDividerDecorCustom, gapDividerDecorRepeat, panelGapPx, pcStageRotation,
     imageBorderWidth, imageBorderColor, imageBorderStyle,
     handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, panels
   ]);
@@ -1181,6 +1215,170 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   </select>
                 </div>
 
+                {/* Bật/tắt & Cấu hình Style Lời Dẫn Ảnh */}
+                <div className="flex flex-col gap-2 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowCaptions((v) => !v)}
+                    className={`w-full py-1.5 px-2.5 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                      showCaptions
+                        ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                        : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <MessageSquare size={13} /> Lời dẫn ảnh: {showCaptions ? 'Bật' : 'Tắt'}
+                  </button>
+
+                  {showCaptions && (
+                    <div className="flex flex-col gap-2 pt-1 border-t border-slate-700/60">
+                      <div className="grid grid-cols-2 gap-1">
+                        {[
+                          { id: 'glass', label: '✨ Kính mờ' },
+                          { id: 'solid', label: '🎨 Nền đặc' },
+                          { id: 'outline', label: '🔲 Viền sáng' },
+                          { id: 'comic', label: '💬 Truyện tranh' }
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setCaptionStyle(opt.id)}
+                            className={`py-1 px-2 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                              captionStyle === opt.id
+                                ? 'bg-sky-500/25 border-sky-400 text-sky-100'
+                                : 'bg-slate-900/70 border-slate-700 text-slate-300 hover:border-slate-500'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setCaptionPosition('bottom')}
+                          className={`py-1 px-2 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                            captionPosition === 'bottom'
+                              ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                              : 'bg-slate-900/70 border-slate-700 text-slate-400'
+                          }`}
+                        >
+                          ⬇️ Dưới ảnh
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCaptionPosition('top')}
+                          className={`py-1 px-2 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                            captionPosition === 'top'
+                              ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                              : 'bg-slate-900/70 border-slate-700 text-slate-400'
+                          }`}
+                        >
+                          ⬆️ Trên ảnh
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-1 text-[10px] text-slate-300 shrink-0">
+                          <span>Nền:</span>
+                          <input
+                            type="color"
+                            value={captionBgColor}
+                            onChange={(e) => setCaptionBgColor(e.target.value)}
+                            className="w-5 h-5 rounded border border-slate-600 bg-transparent cursor-pointer"
+                          />
+                        </label>
+                        <div className="flex items-center gap-1 flex-wrap justify-end">
+                          {['#0f172a', '#ffffff', '#fef08a', '#dc2626', '#0284c7', '#7c3aed'].map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => setCaptionBgColor(c)}
+                              className={`w-4 h-4 rounded-full border cursor-pointer ${
+                                captionBgColor.toLowerCase() === c ? 'border-white ring-1 ring-sky-400' : 'border-white/30'
+                              }`}
+                              style={{ backgroundColor: c }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-1 text-[10px] text-slate-300 shrink-0">
+                          <span>Chữ:</span>
+                          <input
+                            type="color"
+                            value={captionTextColor}
+                            onChange={(e) => setCaptionTextColor(e.target.value)}
+                            className="w-5 h-5 rounded border border-slate-600 bg-transparent cursor-pointer"
+                          />
+                        </label>
+                        <div className="flex items-center gap-1 flex-wrap justify-end">
+                          {['#ffffff', '#0f172a', '#fde047', '#38bdf8', '#f43f5e', '#4ade80'].map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => setCaptionTextColor(c)}
+                              className={`w-4 h-4 rounded-full border cursor-pointer ${
+                                captionTextColor.toLowerCase() === c ? 'border-white ring-1 ring-sky-400' : 'border-white/30'
+                              }`}
+                              style={{ backgroundColor: c }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <label className="flex flex-col gap-0.5 text-[9px] text-slate-300">
+                          <span>Cỡ: <b className="text-sky-300">{captionFontSize}px</b></span>
+                          <input
+                            type="range"
+                            min="10"
+                            max="24"
+                            value={captionFontSize}
+                            onChange={(e) => setCaptionFontSize(Number(e.target.value))}
+                            className="accent-sky-400 cursor-pointer"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-[9px] text-slate-300">
+                          <span>Mờ nền: <b className="text-sky-300">{Math.round(captionBgOpacity * 100)}%</b></span>
+                          <input
+                            type="range"
+                            min="0.2"
+                            max="1"
+                            step="0.05"
+                            value={captionBgOpacity}
+                            onChange={(e) => setCaptionBgOpacity(Number(e.target.value))}
+                            className="accent-sky-400 cursor-pointer"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-[9px] text-slate-300">
+                          <span>Bo góc: <b className="text-sky-300">{captionRadius}px</b></span>
+                          <input
+                            type="range"
+                            min="0"
+                            max="20"
+                            value={captionRadius}
+                            onChange={(e) => setCaptionRadius(Number(e.target.value))}
+                            className="accent-sky-400 cursor-pointer"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-[9px] text-slate-300">
+                          <span>{captionPosition === 'top' ? 'Cách trên' : 'Cách dưới'}: <b className="text-amber-300">{captionOffsetPx}px</b></span>
+                          <input
+                            type="range"
+                            min="0"
+                            max="80"
+                            value={captionOffsetPx}
+                            onChange={(e) => setCaptionOffsetPx(Number(e.target.value))}
+                            className="accent-amber-400 cursor-pointer"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-1">
                   {panels.map((panel, idx) => {
                     const isFoldedAway = idx < safeActiveIndex;
@@ -1251,18 +1449,36 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                         </div>
 
                         <div className="flex-1 min-w-0 flex flex-col gap-1">
-                          <input
-                            type="text"
-                            value={panel.caption}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setPanels((prev) =>
-                                prev.map((p) => (p.id === panel.id ? { ...p, caption: val } : p))
-                              );
-                            }}
-                            placeholder={`Lời dẫn ảnh #${idx + 1} (tùy chọn)...`}
-                            className="w-full bg-slate-900/80 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-sky-400"
-                          />
+                          {showCaptions && (
+                            <div className="relative">
+                              <textarea
+                                rows={2}
+                                value={panel.caption}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setPanels((prev) =>
+                                    prev.map((p) => (p.id === panel.id ? { ...p, caption: val } : p))
+                                  );
+                                }}
+                                placeholder={`Nhập lời dẫn ảnh #${idx + 1}...`}
+                                className="w-full bg-slate-900/80 border border-slate-700 rounded-lg px-2 py-1 pr-6 text-[11px] text-white focus:outline-none focus:border-sky-400 resize-none leading-snug"
+                              />
+                              {panel.caption && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPanels((prev) =>
+                                      prev.map((p) => (p.id === panel.id ? { ...p, caption: '' } : p))
+                                    )
+                                  }
+                                  title="Xóa lời dẫn"
+                                  className="absolute top-1 right-1 w-4 h-4 rounded-full bg-slate-700 hover:bg-rose-500 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+                                >
+                                  <X size={10} />
+                                </button>
+                              )}
+                            </div>
+                          )}
                           <div className="flex items-center gap-1">
                             <label className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-semibold text-slate-200 cursor-pointer flex items-center gap-1">
                               <Upload size={10} /> Đổi ảnh
@@ -1491,6 +1707,177 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     onChange={(e) => setPanelGapPx(Number(e.target.value))}
                     className="accent-sky-400 cursor-pointer"
                   />
+
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-700/60">
+                    <button
+                      type="button"
+                      onClick={() => setShowGapDivider((v) => !v)}
+                      className={`flex-1 py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-all ${
+                        showGapDivider
+                          ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                          : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      📝 Chữ chèn khoảng trống: {showGapDivider ? 'Bật' : 'Tắt'}
+                    </button>
+                  </div>
+
+                  {showGapDivider && (
+                    <div className="flex flex-col gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={gapDividerText}
+                        onChange={(e) => setGapDividerText(e.target.value)}
+                        placeholder="Nhập chữ chèn giữa các ảnh..."
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400"
+                      />
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[10px] text-slate-400">Icon trước chữ:</span>
+                        <div className="grid grid-cols-5 gap-1">
+                          {[
+                            { id: 'none', label: 'Không' },
+                            { id: 'youtube', label: 'YouTube' },
+                            { id: 'facebook', label: 'Facebook' },
+                            { id: 'tiktok', label: 'TikTok' },
+                            { id: 'instagram', label: 'Insta' }
+                          ].map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setGapDividerIcon(opt.id)}
+                              className={`py-1 px-1 rounded-lg border text-[10px] font-semibold cursor-pointer truncate ${
+                                gapDividerIcon === opt.id
+                                  ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                                  : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="flex flex-col gap-0.5 text-[10px] text-slate-300">
+                          <span>Cỡ chữ: <b className="text-sky-300">{gapDividerFontSize}px</b></span>
+                          <input
+                            type="range"
+                            min="8"
+                            max="24"
+                            step="1"
+                            value={gapDividerFontSize}
+                            onChange={(e) => setGapDividerFontSize(Number(e.target.value))}
+                            className="accent-sky-400 cursor-pointer"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-[10px] text-slate-300">
+                          <span>Độ mờ: <b className="text-sky-300">{Math.round(gapDividerOpacity * 100)}%</b></span>
+                          <input
+                            type="range"
+                            min="0.2"
+                            max="1"
+                            step="0.05"
+                            value={gapDividerOpacity}
+                            onChange={(e) => setGapDividerOpacity(Number(e.target.value))}
+                            className="accent-sky-400 cursor-pointer"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="flex items-center gap-1.5 text-[10px] text-slate-300 shrink-0">
+                            <span>Màu chữ:</span>
+                            <input
+                              type="color"
+                              value={gapDividerColor}
+                              onChange={(e) => setGapDividerColor(e.target.value)}
+                              className="w-6 h-5 rounded border border-slate-600 bg-transparent cursor-pointer"
+                            />
+                          </label>
+                          <div className="flex items-center gap-1 flex-wrap justify-end">
+                            {['#64748b', '#1e293b', '#dc2626', '#d97706', '#16a34a', '#0284c7', '#7c3aed', '#db2777'].map((c) => (
+                              <button
+                                key={c}
+                                type="button"
+                                onClick={() => setGapDividerColor(c)}
+                                className={`w-4 h-4 rounded-full border cursor-pointer transition-transform ${
+                                  gapDividerColor.toLowerCase() === c
+                                    ? 'border-white scale-115 ring-1 ring-sky-400'
+                                    : 'border-white/30 hover:scale-110'
+                                }`}
+                                style={{ backgroundColor: c }}
+                                title={c}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        <span className="text-[10px] text-slate-400">Trang trí 2 bên:</span>
+                        <div className="grid grid-cols-3 gap-1">
+                          {[
+                            { id: 'none', label: 'Không' },
+                            { id: 'dashed', label: '- - Nét đứt' },
+                            { id: 'solid', label: '── Nét liền' },
+                            { id: 'dots', label: '••• Chấm' },
+                            { id: 'stars', label: '✦ Ngôi sao' },
+                            { id: 'custom', label: '😀 Tự nhập' }
+                          ].map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setGapDividerDecor(opt.id)}
+                              className={`py-1 px-1.5 rounded-lg border text-[10px] font-semibold cursor-pointer truncate ${
+                                gapDividerDecor === opt.id
+                                  ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                                  : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                        {gapDividerDecor === 'custom' && (
+                          <div className="flex flex-col gap-1.5">
+                            <input
+                              type="text"
+                              value={gapDividerDecorCustom}
+                              onChange={(e) => setGapDividerDecorCustom(e.target.value)}
+                              placeholder="Nhập ký tự hoặc emoji (VD: 🔥, ⚡, ✂️)..."
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-sky-400"
+                            />
+                            <div className="flex flex-wrap gap-1">
+                              {['😄', '😂', '😍', '😢', '😡', '😱', '😎', '🥳', '✨', '🔥', '⚡', '💖', '⭐', '✂️', '🎉', '👑', '💎', '🌸', '🦋', '👉'].map((em) => (
+                                <button
+                                  key={em}
+                                  type="button"
+                                  onClick={() => setGapDividerDecorCustom(em)}
+                                  className={`w-7 h-6 rounded-md border text-xs flex items-center justify-center cursor-pointer transition-all ${
+                                    gapDividerDecorCustom === em
+                                      ? 'bg-sky-500/25 border-sky-400 scale-105'
+                                      : 'bg-slate-800/80 border-slate-700 hover:border-slate-500'
+                                  }`}
+                                  title={`Chọn ${em}`}
+                                >
+                                  {em}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {(gapDividerDecor === 'dots' || gapDividerDecor === 'stars' || gapDividerDecor === 'custom') && (
+                          <button
+                            type="button"
+                            onClick={() => setGapDividerDecorRepeat((v) => !v)}
+                            className={`py-1 px-2 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                              gapDividerDecorRepeat
+                                ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                                : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            ↔️ Lặp đầy thanh ngang: {gapDividerDecorRepeat ? 'Bật' : 'Tắt'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Khung viền cho hình ảnh */}
@@ -2653,6 +3040,153 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                               : {})
                           }}
                         >
+                          {/* Văn bản chèn vào khoảng trống giữa các ảnh */}
+                          {showPaperBg && isWaitingBelow && showGapDivider && panelGapPx > 0 && gapDividerText.trim() && (
+                            <div
+                              className="pointer-events-none absolute top-0 left-0 right-0 flex items-center justify-center gap-2 px-3 overflow-hidden select-none"
+                              style={{
+                                height: `${isNextIncoming ? (1 - nextP) * panelGapPx : panelGapPx}px`,
+                                opacity: (isNextIncoming ? Math.max(0, 1 - nextP) : 1) * gapDividerOpacity,
+                                color: gapDividerColor
+                              }}
+                            >
+                              {(gapDividerDecor === 'dashed' || gapDividerDecor === 'solid') && (
+                                <span
+                                  className={`flex-1 border-t opacity-50 ${
+                                    gapDividerDecor === 'dashed' ? 'border-dashed' : 'border-solid'
+                                  }`}
+                                  style={{ borderColor: gapDividerColor }}
+                                />
+                              )}
+                              {gapDividerDecor === 'dots' && (
+                                <span
+                                  className={`opacity-60 tracking-[0.25em] ${gapDividerDecorRepeat ? 'flex-1 overflow-hidden whitespace-nowrap text-center' : ''}`}
+                                  style={{ fontSize: `${Math.max(8, gapDividerFontSize - 1)}px` }}
+                                >
+                                  {gapDividerDecorRepeat ? '•'.repeat(30) : '•••'}
+                                </span>
+                              )}
+                              {gapDividerDecor === 'stars' && (
+                                <span
+                                  className={`opacity-70 ${gapDividerDecorRepeat ? 'flex-1 overflow-hidden whitespace-nowrap text-center tracking-[0.2em]' : ''}`}
+                                  style={{ fontSize: `${Math.max(8, gapDividerFontSize)}px` }}
+                                >
+                                  {gapDividerDecorRepeat ? '✦'.repeat(24) : '✦ ✦'}
+                                </span>
+                              )}
+                              {gapDividerDecor === 'custom' && gapDividerDecorCustom && (
+                                <span
+                                  className={gapDividerDecorRepeat ? 'flex-1 overflow-hidden whitespace-nowrap text-center tracking-[0.15em]' : ''}
+                                  style={{ fontSize: `${Math.max(8, gapDividerFontSize)}px` }}
+                                >
+                                  {gapDividerDecorRepeat ? `${gapDividerDecorCustom} `.repeat(20) : gapDividerDecorCustom}
+                                </span>
+                              )}
+                              <span
+                                className="inline-flex items-center gap-1.5 font-bold tracking-widest whitespace-nowrap shrink-0"
+                                style={{ fontSize: `${gapDividerFontSize}px`, lineHeight: 1 }}
+                              >
+                                {gapDividerIcon === 'youtube' && (
+                                  <svg
+                                    width={Math.max(12, gapDividerFontSize + 3)}
+                                    height={Math.max(12, gapDividerFontSize + 3)}
+                                    viewBox="0 0 24 24"
+                                    className="shrink-0"
+                                  >
+                                    <path
+                                      fill="#FF0000"
+                                      d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8z"
+                                    />
+                                    <path fill="#FFFFFF" d="M9.6 15.6V8.4L15.8 12l-6.2 3.6z" />
+                                  </svg>
+                                )}
+                                {gapDividerIcon === 'facebook' && (
+                                  <svg
+                                    width={Math.max(12, gapDividerFontSize + 2)}
+                                    height={Math.max(12, gapDividerFontSize + 2)}
+                                    viewBox="0 0 24 24"
+                                    className="shrink-0"
+                                  >
+                                    <circle cx="12" cy="12" r="11" fill="#1877F2" />
+                                    <path
+                                      fill="#FFFFFF"
+                                      d="M15.4 12.7l.4-2.7h-2.6V8.2c0-.7.4-1.5 1.5-1.5h1.2V4.4s-1.1-.2-2.1-.2c-2.2 0-3.6 1.3-3.6 3.7v2.1H7.8v2.7h2.4v6.6h3v-6.6h2.2z"
+                                    />
+                                  </svg>
+                                )}
+                                {gapDividerIcon === 'tiktok' && (
+                                  <svg
+                                    width={Math.max(12, gapDividerFontSize + 2)}
+                                    height={Math.max(12, gapDividerFontSize + 2)}
+                                    viewBox="0 0 24 24"
+                                    className="shrink-0"
+                                  >
+                                    <rect x="1" y="1" width="22" height="22" rx="6" fill="#0f172a" />
+                                    <path
+                                      fill="#25F4EE"
+                                      d="M15.8 6.4a4.1 4.1 0 0 0 2.4 1.3v2.3a6.3 6.3 0 0 1-2.4-.7v4.3a4.6 4.6 0 1 1-4.6-4.6c.3 0 .6 0 .8.1v2.4a2.2 2.2 0 1 0 1.5 2.1V5.2h2.3v1.2z"
+                                      transform="translate(-0.5, -0.3)"
+                                    />
+                                    <path
+                                      fill="#FE2C55"
+                                      d="M15.8 6.4a4.1 4.1 0 0 0 2.4 1.3v2.3a6.3 6.3 0 0 1-2.4-.7v4.3a4.6 4.6 0 1 1-4.6-4.6c.3 0 .6 0 .8.1v2.4a2.2 2.2 0 1 0 1.5 2.1V5.2h2.3v1.2z"
+                                      transform="translate(0.5, 0.3)"
+                                    />
+                                    <path
+                                      fill="#FFFFFF"
+                                      d="M15.8 6.4a4.1 4.1 0 0 0 2.4 1.3v2.3a6.3 6.3 0 0 1-2.4-.7v4.3a4.6 4.6 0 1 1-4.6-4.6c.3 0 .6 0 .8.1v2.4a2.2 2.2 0 1 0 1.5 2.1V5.2h2.3v1.2z"
+                                    />
+                                  </svg>
+                                )}
+                                {gapDividerIcon === 'instagram' && (
+                                  <svg
+                                    width={Math.max(12, gapDividerFontSize + 2)}
+                                    height={Math.max(12, gapDividerFontSize + 2)}
+                                    viewBox="0 0 24 24"
+                                    className="shrink-0"
+                                  >
+                                    <rect x="2" y="2" width="20" height="20" rx="6" fill="#E4405F" />
+                                    <circle cx="12" cy="12" r="4.2" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+                                    <circle cx="17.2" cy="6.8" r="1.2" fill="#FFFFFF" />
+                                  </svg>
+                                )}
+                                <span>{gapDividerText}</span>
+                              </span>
+                              {(gapDividerDecor === 'dashed' || gapDividerDecor === 'solid') && (
+                                <span
+                                  className={`flex-1 border-t opacity-50 ${
+                                    gapDividerDecor === 'dashed' ? 'border-dashed' : 'border-solid'
+                                  }`}
+                                  style={{ borderColor: gapDividerColor }}
+                                />
+                              )}
+                              {gapDividerDecor === 'dots' && (
+                                <span
+                                  className={`opacity-60 tracking-[0.25em] ${gapDividerDecorRepeat ? 'flex-1 overflow-hidden whitespace-nowrap text-center' : ''}`}
+                                  style={{ fontSize: `${Math.max(8, gapDividerFontSize - 1)}px` }}
+                                >
+                                  {gapDividerDecorRepeat ? '•'.repeat(30) : '•••'}
+                                </span>
+                              )}
+                              {gapDividerDecor === 'stars' && (
+                                <span
+                                  className={`opacity-70 ${gapDividerDecorRepeat ? 'flex-1 overflow-hidden whitespace-nowrap text-center tracking-[0.2em]' : ''}`}
+                                  style={{ fontSize: `${Math.max(8, gapDividerFontSize)}px` }}
+                                >
+                                  {gapDividerDecorRepeat ? '✦'.repeat(24) : '✦ ✦'}
+                                </span>
+                              )}
+                              {gapDividerDecor === 'custom' && gapDividerDecorCustom && (
+                                <span
+                                  className={gapDividerDecorRepeat ? 'flex-1 overflow-hidden whitespace-nowrap text-center tracking-[0.15em]' : ''}
+                                  style={{ fontSize: `${Math.max(8, gapDividerFontSize)}px` }}
+                                >
+                                  {gapDividerDecorRepeat ? `${gapDividerDecorCustom} `.repeat(20) : gapDividerDecorCustom}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
                           {/* Subtle horizontal fold crease line between panels on the continuous paper strip */}
                           {showPaperBg && isWaitingBelow && showFoldCrease && (
                             <div
@@ -2888,22 +3422,43 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             )}
                           </>
                         )}
+                        {/* Floating Caption Pill on active FULL image */}
+                        {showCaptions && isCurrentFull && panel.caption?.trim() && (() => {
+                          const hex = captionBgColor.replace('#', '');
+                          const r = parseInt(hex.substring(0, 2), 16) || 15;
+                          const g = parseInt(hex.substring(2, 4), 16) || 23;
+                          const b = parseInt(hex.substring(4, 6), 16) || 42;
+                          const rgbaBg = `rgba(${r}, ${g}, ${b}, ${captionStyle === 'outline' ? Math.min(0.35, captionBgOpacity) : captionBgOpacity})`;
+                          return (
+                            <div
+                              ref={activeCaptionRef}
+                              className={`pointer-events-none absolute left-1/2 z-30 max-w-[90%] px-3 py-1.5 text-center font-bold whitespace-pre-line transition-opacity duration-200 ${
+                                captionStyle === 'glass'
+                                  ? 'backdrop-blur-md border border-white/25 shadow-lg'
+                                  : captionStyle === 'outline'
+                                    ? 'backdrop-blur-sm border-2 border-white/80 shadow-md'
+                                    : captionStyle === 'comic'
+                                      ? 'border-2 border-slate-950 shadow-[3px_3px_0px_#020617]'
+                                      : 'shadow-lg'
+                              }`}
+                              style={{
+                                ...(captionPosition === 'top'
+                                  ? { top: `${captionOffsetPx}px` }
+                                  : { bottom: `${captionOffsetPx}px` }),
+                                transform: 'translateX(-50%)',
+                                opacity: p > 0.15 ? 0 : 1,
+                                backgroundColor: rgbaBg,
+                                color: captionTextColor,
+                                fontSize: `${captionFontSize}px`,
+                                lineHeight: 1.35,
+                                borderRadius: `${captionRadius}px`
+                              }}
+                            >
+                              {panel.caption}
+                            </div>
+                          );
+                        })()}
                       </div>
-
-                      {/* Caption only shown on the active FULL image */}
-                      {showCaptions && isCurrentFull && panel.caption?.trim() && (
-                        <div
-                          ref={activeCaptionRef}
-                          className="mt-1.5 px-2.5 py-1 rounded-lg border text-center text-[11px] sm:text-xs font-bold animate-[fadeIn_0.3s_ease-out]"
-                          style={{
-                            backgroundColor: theme.captionBg,
-                            borderColor: theme.captionBorder,
-                            color: theme.text
-                          }}
-                        >
-                          {panel.caption}
-                        </div>
-                      )}
                     </div>
                   );
                 })}
