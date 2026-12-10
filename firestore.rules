@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    match /users/{userId} {
+      // Người dùng chỉ được đọc hồ sơ của chính mình; Admin được đọc tất cả
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+      // Khi đăng nhập lần đầu, người dùng chỉ được tạo hồ sơ ở trạng thái 'pending' và role 'user'
+      // (hoặc dùng VITE_ADMIN_EMAILS để nâng quyền bootstrap trên giao diện nếu cần)
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && (
+          (request.resource.data.status == 'pending' && request.resource.data.role == 'user')
+          || request.auth.token.email == 'namtv95.it@gmail.com'
+        );
+
+      // Người dùng thường chỉ được cập nhật thông tin cơ bản (lastLoginAt, displayName, photoURL),
+      // không được tự sửa status hoặc role; Admin được quyền cập nhật mọi trường
+      allow update: if isAdmin()
+        || (isSignedIn() && request.auth.uid == userId && request.auth.token.email == 'namtv95.it@gmail.com')
+        || (
+        isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.role == resource.data.role
+      );
+
+      allow delete: if isAdmin();
+    }
+  }
+}
