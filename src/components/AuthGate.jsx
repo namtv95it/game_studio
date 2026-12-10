@@ -102,6 +102,15 @@ export default function AuthGate({ children }) {
 
     const initAndSubscribe = async () => {
       try {
+        const normalizedEmail = (authUser.email || '').trim().toLowerCase();
+        let preApprovedData = null;
+        if (normalizedEmail) {
+          const preSnap = await getDoc(doc(db, 'allowed_emails', normalizedEmail)).catch(() => null);
+          if (preSnap && preSnap.exists()) {
+            preApprovedData = preSnap.data();
+          }
+        }
+
         const snap = await getDoc(userRef);
         if (!snap.exists()) {
           await setDoc(userRef, {
@@ -109,8 +118,8 @@ export default function AuthGate({ children }) {
             email: authUser.email || '',
             displayName: authUser.displayName || authUser.email?.split('@')[0] || 'Người dùng',
             photoURL: authUser.photoURL || '',
-            role: bootstrapAdmin ? 'admin' : 'user',
-            status: bootstrapAdmin ? 'approved' : 'pending',
+            role: bootstrapAdmin ? 'admin' : (preApprovedData?.role || 'user'),
+            status: (bootstrapAdmin || preApprovedData) ? 'approved' : 'pending',
             createdAt: serverTimestamp(),
             lastLoginAt: serverTimestamp()
           });
@@ -120,6 +129,9 @@ export default function AuthGate({ children }) {
           if (bootstrapAdmin && (data.role !== 'admin' || data.status !== 'approved')) {
             updates.role = 'admin';
             updates.status = 'approved';
+          } else if (preApprovedData && data.status === 'pending') {
+            updates.status = 'approved';
+            if (preApprovedData.role) updates.role = preApprovedData.role;
           }
           await updateDoc(userRef, updates).catch(() => {});
         }

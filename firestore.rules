@@ -7,34 +7,51 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() && (
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        request.auth.token.email == 'namtv95.it@gmail.com'
+        || (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        )
       );
     }
 
+    function isPreApprovedEmail() {
+      return isSignedIn()
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/allowed_emails/$(request.auth.token.email));
+    }
+
+    match /allowed_emails/{emailKey} {
+      allow read: if isSignedIn() && (request.auth.token.email == emailKey || isAdmin());
+      allow write: if isAdmin();
+    }
+
     match /users/{userId} {
-      // Người dùng chỉ được đọc hồ sơ của chính mình; Admin được đọc tất cả
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
 
-      // Khi đăng nhập lần đầu, người dùng chỉ được tạo hồ sơ ở trạng thái 'pending' và role 'user'
-      // (hoặc dùng VITE_ADMIN_EMAILS để nâng quyền bootstrap trên giao diện nếu cần)
       allow create: if isSignedIn()
         && request.auth.uid == userId
         && request.resource.data.uid == userId
         && (
           (request.resource.data.status == 'pending' && request.resource.data.role == 'user')
           || request.auth.token.email == 'namtv95.it@gmail.com'
+          || isPreApprovedEmail()
         );
 
-      // Người dùng thường chỉ được cập nhật thông tin cơ bản (lastLoginAt, displayName, photoURL),
-      // không được tự sửa status hoặc role; Admin được quyền cập nhật mọi trường
       allow update: if isAdmin()
         || (isSignedIn() && request.auth.uid == userId && request.auth.token.email == 'namtv95.it@gmail.com')
         || (
-        isSignedIn()
-        && request.auth.uid == userId
-        && request.resource.data.status == resource.data.status
-        && request.resource.data.role == resource.data.role
-      );
+          isSignedIn()
+          && request.auth.uid == userId
+          && isPreApprovedEmail()
+          && request.resource.data.status == 'approved'
+        )
+        || (
+          isSignedIn()
+          && request.auth.uid == userId
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.role == resource.data.role
+        );
 
       allow delete: if isAdmin();
     }
