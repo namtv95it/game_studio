@@ -307,6 +307,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [channelIntroTitleWeight, setChannelIntroTitleWeight] = useState(initialMeta?.channelIntroTitleWeight ?? '900');
   const [channelIntroAlign, setChannelIntroAlign] = useState(initialMeta?.channelIntroAlign ?? 'center'); // 'top' | 'center' | 'bottom'
   const [channelIntroGap, setChannelIntroGap] = useState(initialMeta?.channelIntroGap ?? 8);
+  const [channelIntroTemplate, setChannelIntroTemplate] = useState(initialMeta?.channelIntroTemplate ?? 'gradient'); // 'minimal' | 'gradient' | 'comic'
+  const [channelIntroTransform, setChannelIntroTransform] = useState(initialMeta?.channelIntroTransform ?? 'none'); // 'none' | 'uppercase' | 'lowercase' | 'capitalize'
+  const [isChannelIntroExpanded, setIsChannelIntroExpanded] = useState(false);
+  const channelIntroCardRef = useRef(null);
 
   // Visual & Playback Settings
   const [paperTheme, setPaperTheme] = useState(initialMeta?.paperTheme ?? 'cream');
@@ -441,6 +445,18 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const bulkInputRef = useRef(null);
   const addPanelInputRef = useRef(null);
 
+  // Auto-collapse Channel Intro settings card when clicking outside
+  useEffect(() => {
+    if (!isChannelIntroExpanded) return;
+    const handleClickOutside = (e) => {
+      if (channelIntroCardRef.current && !channelIntroCardRef.current.contains(e.target)) {
+        setIsChannelIntroExpanded(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleClickOutside);
+    return () => document.removeEventListener('pointerdown', handleClickOutside);
+  }, [isChannelIntroExpanded]);
+
   // Preload hand sprite sheets so pack & state transitions have zero flicker
   useEffect(() => {
     HAND_PACKS.forEach((pack) => {
@@ -573,6 +589,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         channelIntroTitleWeight,
         channelIntroAlign,
         channelIntroGap,
+        channelIntroTemplate,
+        channelIntroTransform,
         panels: panels.map((p) => ({
           id: p.id,
           caption: p.caption,
@@ -590,7 +608,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     paperWidthPct, contentMarginTopPx, paperRoundedCorners, showIntroBlankPanel, autoPullUpOnFold, allowMouseDragMove, showGapDivider, gapDividerText, gapDividerIcon, gapDividerFontSize, gapDividerColor, gapDividerOpacity, gapDividerDecor, gapDividerDecorCustom, gapDividerDecorRepeat, panelGapPx, pcStageRotation,
     imageBorderWidth, imageBorderColor, imageBorderStyle,
     handSize, handFlipX, handFlipY, handRotation, selectedHandPackId,
-    channelIntroMode, channelIntroTitle, channelIntroSubtitle, channelIntroTextColor, channelIntroBgColor, channelIntroUsePaperBg, channelIntroTitleSize, channelIntroSubtitleSize, channelIntroTitleWeight, channelIntroAlign, channelIntroGap, panels
+    channelIntroMode, channelIntroTitle, channelIntroSubtitle, channelIntroTextColor, channelIntroBgColor, channelIntroUsePaperBg, channelIntroTitleSize, channelIntroSubtitleSize, channelIntroTitleWeight, channelIntroAlign, channelIntroGap, channelIntroTemplate, channelIntroTransform, panels
   ]);
 
   const commitFoldNext = useCallback(() => {
@@ -1197,15 +1215,31 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                 </p>
 
                 {/* Ô ảnh đặc biệt: Giới thiệu kênh (luôn ở vị trí #1) */}
-                <div className="p-2.5 rounded-xl border border-amber-400/40 bg-amber-500/10 flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-amber-200 truncate">
-                      Giới thiệu kênh (luôn #1)
-                    </span>
+                <div
+                  ref={channelIntroCardRef}
+                  className="p-2.5 rounded-xl border border-amber-400/40 bg-amber-500/10 flex flex-col gap-2"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (channelIntroMode !== 'off') setIsChannelIntroExpanded((v) => !v);
+                      }}
+                      className="text-[11px] font-bold text-amber-200 truncate flex items-center gap-1 cursor-pointer text-left"
+                      title={channelIntroMode !== 'off' ? 'Bấm để mở rộng / thu gọn' : undefined}
+                    >
+                      <span>Giới thiệu kênh (#1)</span>
+                      {channelIntroMode !== 'off' && (
+                        isChannelIntroExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />
+                      )}
+                    </button>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => setChannelIntroMode('off')}
+                        onClick={() => {
+                          setChannelIntroMode('off');
+                          setIsChannelIntroExpanded(false);
+                        }}
                         className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${
                           channelIntroMode === 'off'
                             ? 'bg-slate-600/60 border-slate-400 text-white'
@@ -1216,7 +1250,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       </button>
                       <button
                         type="button"
-                        onClick={() => setChannelIntroMode('image')}
+                        onClick={() => {
+                          setChannelIntroMode('image');
+                          setIsChannelIntroExpanded(true);
+                        }}
                         className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${
                           channelIntroMode === 'image'
                             ? 'bg-amber-500/30 border-amber-400 text-amber-100'
@@ -1227,7 +1264,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       </button>
                       <button
                         type="button"
-                        onClick={() => setChannelIntroMode('text')}
+                        onClick={() => {
+                          setChannelIntroMode('text');
+                          setIsChannelIntroExpanded(true);
+                        }}
                         className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${
                           channelIntroMode === 'text'
                             ? 'bg-sky-500/30 border-sky-400 text-sky-100'
@@ -1239,7 +1279,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                     </div>
                   </div>
 
-                  {channelIntroMode === 'image' && (
+                  {isChannelIntroExpanded && channelIntroMode === 'image' && (
                     <div className="flex items-center gap-2">
                       <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-amber-400/40 shrink-0 flex items-center justify-center">
                         {channelIntroImage ? (
@@ -1274,7 +1314,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       </div>
                     </div>
                   )}
-                  {channelIntroMode === 'text' && (
+                  {isChannelIntroExpanded && channelIntroMode === 'text' && (
                     <div className="flex flex-col gap-1.5 pt-1 border-t border-amber-400/20">
                       <input
                         type="text"
@@ -1424,6 +1464,44 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             {pos.label}
                           </button>
                         ))}
+                      </div>
+
+                      <div className="flex flex-col gap-1 pt-0.5">
+                        <span className="text-[9px] text-slate-300">Kiểu thiết kế:</span>
+                        <div className="grid grid-cols-3 gap-1">
+                          {[
+                            { id: 'gradient', label: '🌈 Gradient' },
+                            { id: 'comic', label: '💥 Truyện' },
+                            { id: 'minimal', label: 'Tối giản' }
+                          ].map((tpl) => (
+                            <button
+                              key={tpl.id}
+                              type="button"
+                              onClick={() => setChannelIntroTemplate(tpl.id)}
+                              className={`py-1 px-1 rounded-lg border text-[9px] font-semibold cursor-pointer truncate ${
+                                channelIntroTemplate === tpl.id
+                                  ? 'bg-amber-500/25 border-amber-400 text-amber-100'
+                                  : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              {tpl.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <span className="text-[9px] text-slate-300 shrink-0">Kiểu chữ:</span>
+                        <select
+                          value={channelIntroTransform}
+                          onChange={(e) => setChannelIntroTransform(e.target.value)}
+                          className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white focus:outline-none cursor-pointer"
+                        >
+                          <option value="none">Nguyên bản</option>
+                          <option value="uppercase">CHỮ HOA (UPPER)</option>
+                          <option value="lowercase">chữ thường (lower)</option>
+                          <option value="capitalize">Viết Hoa Đầu Từ</option>
+                        </select>
                       </div>
                     </div>
                   )}
@@ -3149,6 +3227,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                               backgroundColor: channelIntroUsePaperBg ? 'transparent' : channelIntroBgColor,
                                               color: channelIntroTextColor,
                                               gap: `${channelIntroGap}px`,
+                                              fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+                                              textTransform: channelIntroTransform,
                                               ...(rotateImagesUpright
                                                 ? {
                                                     width: '100cqh',
@@ -3158,25 +3238,83 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                                 : {})
                                             }}
                                           >
-                                            {channelIntroTitle.trim() && (
-                                              <div
-                                                className="tracking-wide leading-tight"
-                                                style={{
-                                                  fontSize: `${channelIntroTitleSize}px`,
-                                                  fontWeight: Number(channelIntroTitleWeight)
-                                                }}
-                                              >
-                                                {channelIntroTitle}
-                                              </div>
-                                            )}
-                                            {channelIntroSubtitle.trim() && (
-                                              <div
-                                                className="font-semibold opacity-85 leading-snug max-w-[88%]"
-                                                style={{ fontSize: `${channelIntroSubtitleSize}px` }}
-                                              >
-                                                {channelIntroSubtitle}
-                                              </div>
-                                            )}
+                                            <div
+                                              className={`flex flex-col items-center justify-center ${
+                                                channelIntroTemplate === 'badge'
+                                                  ? 'px-6 py-4 rounded-2xl border-2 border-dashed'
+                                                  : ''
+                                              }`}
+                                              style={{
+                                                gap: `${channelIntroGap}px`,
+                                                ...(channelIntroTemplate === 'badge'
+                                                  ? {
+                                                      borderColor: channelIntroTextColor,
+                                                      backgroundColor: 'rgba(255,255,255,0.06)'
+                                                    }
+                                                  : {})
+                                              }}
+                                            >
+                                              {channelIntroTemplate === 'gradient' && (
+                                                <div className="flex items-center gap-2 text-xs opacity-80">
+                                                  <span>✦</span>
+                                                  <span className="w-8 h-[2px] rounded-full" style={{ backgroundColor: channelIntroTextColor }} />
+                                                  <span>✦</span>
+                                                </div>
+                                              )}
+                                              {channelIntroTitle.trim() && (
+                                                <div
+                                                  className={`tracking-wide leading-tight ${
+                                                    channelIntroTemplate === 'gradient'
+                                                      ? 'bg-gradient-to-r from-sky-400 via-purple-400 to-pink-500 bg-clip-text text-transparent'
+                                                      : ''
+                                                  }`}
+                                                  style={{
+                                                    fontSize: `${channelIntroTitleSize}px`,
+                                                    fontWeight: Number(channelIntroTitleWeight),
+                                                    ...(channelIntroTemplate === 'comic'
+                                                      ? {
+                                                          WebkitTextStroke: '1.5px #0f172a',
+                                                          textShadow: '3px 3px 0px #0f172a'
+                                                        }
+                                                      : channelIntroTemplate === 'neon'
+                                                        ? {
+                                                            textShadow: `0 0 10px ${channelIntroTextColor}, 0 0 22px ${channelIntroTextColor}`
+                                                          }
+                                                        : {})
+                                                  }}
+                                                >
+                                                  {channelIntroTitle}
+                                                </div>
+                                              )}
+                                              {channelIntroSubtitle.trim() && (
+                                                <div
+                                                  className={`font-semibold leading-snug max-w-[90%] ${
+                                                    channelIntroTemplate === 'gradient' || channelIntroTemplate === 'comic'
+                                                      ? 'px-3.5 py-1 rounded-full'
+                                                      : 'opacity-85'
+                                                  }`}
+                                                  style={{
+                                                    fontSize: `${channelIntroSubtitleSize}px`,
+                                                    ...(channelIntroTemplate === 'gradient'
+                                                      ? {
+                                                          backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                                                          color: '#ffffff',
+                                                          boxShadow: '0 4px 12px rgba(0,0,0,0.18)'
+                                                        }
+                                                      : channelIntroTemplate === 'comic'
+                                                        ? {
+                                                            backgroundColor: '#fde047',
+                                                            color: '#0f172a',
+                                                            border: '2px solid #0f172a',
+                                                            boxShadow: '2px 2px 0px #0f172a'
+                                                          }
+                                                        : {})
+                                                  }}
+                                                >
+                                                  {channelIntroSubtitle}
+                                                </div>
+                                              )}
+                                            </div>
                                           </div>
                                         ) : (
                                           <img
@@ -3507,6 +3645,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                           backgroundColor: channelIntroUsePaperBg ? 'transparent' : channelIntroBgColor,
                                           color: channelIntroTextColor,
                                           gap: `${channelIntroGap}px`,
+                                          fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+                                          textTransform: channelIntroTransform,
                                           ...(rotateImagesUpright
                                             ? {
                                                 width: '100cqh',
@@ -3516,25 +3656,83 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                             : {})
                                         }}
                                       >
-                                        {channelIntroTitle.trim() && (
-                                          <div
-                                            className="tracking-wide leading-tight"
-                                            style={{
-                                              fontSize: `${channelIntroTitleSize}px`,
-                                              fontWeight: Number(channelIntroTitleWeight)
-                                            }}
-                                          >
-                                            {channelIntroTitle}
-                                          </div>
-                                        )}
-                                        {channelIntroSubtitle.trim() && (
-                                          <div
-                                            className="font-semibold opacity-85 leading-snug max-w-[88%]"
-                                            style={{ fontSize: `${channelIntroSubtitleSize}px` }}
-                                          >
-                                            {channelIntroSubtitle}
-                                          </div>
-                                        )}
+                                        <div
+                                          className={`flex flex-col items-center justify-center ${
+                                            channelIntroTemplate === 'badge'
+                                              ? 'px-6 py-4 rounded-2xl border-2 border-dashed'
+                                              : ''
+                                          }`}
+                                          style={{
+                                            gap: `${channelIntroGap}px`,
+                                            ...(channelIntroTemplate === 'badge'
+                                              ? {
+                                                  borderColor: channelIntroTextColor,
+                                                  backgroundColor: 'rgba(255,255,255,0.06)'
+                                                }
+                                              : {})
+                                          }}
+                                        >
+                                          {channelIntroTemplate === 'gradient' && (
+                                            <div className="flex items-center gap-2 text-xs opacity-80">
+                                              <span>✦</span>
+                                              <span className="w-8 h-[2px] rounded-full" style={{ backgroundColor: channelIntroTextColor }} />
+                                              <span>✦</span>
+                                            </div>
+                                          )}
+                                          {channelIntroTitle.trim() && (
+                                            <div
+                                              className={`tracking-wide leading-tight ${
+                                                channelIntroTemplate === 'gradient'
+                                                  ? 'bg-gradient-to-r from-sky-400 via-purple-400 to-pink-500 bg-clip-text text-transparent'
+                                                  : ''
+                                              }`}
+                                              style={{
+                                                fontSize: `${channelIntroTitleSize}px`,
+                                                fontWeight: Number(channelIntroTitleWeight),
+                                                ...(channelIntroTemplate === 'comic'
+                                                  ? {
+                                                      WebkitTextStroke: '1.5px #0f172a',
+                                                      textShadow: '3px 3px 0px #0f172a'
+                                                    }
+                                                  : channelIntroTemplate === 'neon'
+                                                    ? {
+                                                        textShadow: `0 0 10px ${channelIntroTextColor}, 0 0 22px ${channelIntroTextColor}`
+                                                      }
+                                                    : {})
+                                              }}
+                                            >
+                                              {channelIntroTitle}
+                                            </div>
+                                          )}
+                                          {channelIntroSubtitle.trim() && (
+                                            <div
+                                              className={`font-semibold leading-snug max-w-[90%] ${
+                                                channelIntroTemplate === 'gradient' || channelIntroTemplate === 'comic'
+                                                  ? 'px-3.5 py-1 rounded-full'
+                                                  : 'opacity-85'
+                                              }`}
+                                              style={{
+                                                fontSize: `${channelIntroSubtitleSize}px`,
+                                                ...(channelIntroTemplate === 'gradient'
+                                                  ? {
+                                                      backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                                                      color: '#ffffff',
+                                                      boxShadow: '0 4px 12px rgba(0,0,0,0.18)'
+                                                    }
+                                                  : channelIntroTemplate === 'comic'
+                                                    ? {
+                                                        backgroundColor: '#fde047',
+                                                        color: '#0f172a',
+                                                        border: '2px solid #0f172a',
+                                                        boxShadow: '2px 2px 0px #0f172a'
+                                                      }
+                                                    : {})
+                                              }}
+                                            >
+                                              {channelIntroSubtitle}
+                                            </div>
+                                          )}
+                                        </div>
                                       </div>
                                     ) : (
                                       <img
