@@ -296,6 +296,17 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     return DEMO_PANELS;
   });
   const [channelIntroImage, setChannelIntroImage] = useState(null);
+  const [channelIntroMode, setChannelIntroMode] = useState(initialMeta?.channelIntroMode ?? 'image'); // 'image' | 'text'
+  const [channelIntroTitle, setChannelIntroTitle] = useState(initialMeta?.channelIntroTitle ?? 'SpeedyFlip');
+  const [channelIntroSubtitle, setChannelIntroSubtitle] = useState(initialMeta?.channelIntroSubtitle ?? 'Flip Fast. Feel Every Story.');
+  const [channelIntroTextColor, setChannelIntroTextColor] = useState(initialMeta?.channelIntroTextColor ?? '#ffffff');
+  const [channelIntroBgColor, setChannelIntroBgColor] = useState(initialMeta?.channelIntroBgColor ?? '#0f172a');
+  const [channelIntroUsePaperBg, setChannelIntroUsePaperBg] = useState(initialMeta?.channelIntroUsePaperBg ?? false);
+  const [channelIntroTitleSize, setChannelIntroTitleSize] = useState(initialMeta?.channelIntroTitleSize ?? 26);
+  const [channelIntroSubtitleSize, setChannelIntroSubtitleSize] = useState(initialMeta?.channelIntroSubtitleSize ?? 13);
+  const [channelIntroTitleWeight, setChannelIntroTitleWeight] = useState(initialMeta?.channelIntroTitleWeight ?? '900');
+  const [channelIntroAlign, setChannelIntroAlign] = useState(initialMeta?.channelIntroAlign ?? 'center'); // 'top' | 'center' | 'bottom'
+  const [channelIntroGap, setChannelIntroGap] = useState(initialMeta?.channelIntroGap ?? 8);
 
   // Visual & Playback Settings
   const [paperTheme, setPaperTheme] = useState(initialMeta?.paperTheme ?? 'cream');
@@ -457,9 +468,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     };
   }, []);
 
-  const displayPanels = channelIntroImage
-    ? [{ id: 'channel-intro', caption: '', image: channelIntroImage, isChannelIntro: true }, ...panels]
-    : panels;
+  const displayPanels =
+    channelIntroMode === 'text'
+      ? [{ id: 'channel-intro', caption: '', isChannelIntro: true, isChannelIntroText: true }, ...panels]
+      : channelIntroMode === 'image' && channelIntroImage
+        ? [{ id: 'channel-intro', caption: '', image: channelIntroImage, isChannelIntro: true, isChannelIntroText: false }, ...panels]
+        : panels;
 
   const minActiveIndex = showIntroBlankPanel ? -1 : 0;
   const safeActiveIndex =
@@ -548,6 +562,17 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         handFlipY,
         handRotation,
         selectedHandPackId,
+        channelIntroMode,
+        channelIntroTitle,
+        channelIntroSubtitle,
+        channelIntroTextColor,
+        channelIntroBgColor,
+        channelIntroUsePaperBg,
+        channelIntroTitleSize,
+        channelIntroSubtitleSize,
+        channelIntroTitleWeight,
+        channelIntroAlign,
+        channelIntroGap,
         panels: panels.map((p) => ({
           id: p.id,
           caption: p.caption,
@@ -564,7 +589,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap,
     paperWidthPct, contentMarginTopPx, paperRoundedCorners, showIntroBlankPanel, autoPullUpOnFold, allowMouseDragMove, showGapDivider, gapDividerText, gapDividerIcon, gapDividerFontSize, gapDividerColor, gapDividerOpacity, gapDividerDecor, gapDividerDecorCustom, gapDividerDecorRepeat, panelGapPx, pcStageRotation,
     imageBorderWidth, imageBorderColor, imageBorderStyle,
-    handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, panels
+    handSize, handFlipX, handFlipY, handRotation, selectedHandPackId,
+    channelIntroMode, channelIntroTitle, channelIntroSubtitle, channelIntroTextColor, channelIntroBgColor, channelIntroUsePaperBg, channelIntroTitleSize, channelIntroSubtitleSize, channelIntroTitleWeight, channelIntroAlign, channelIntroGap, panels
   ]);
 
   const commitFoldNext = useCallback(() => {
@@ -1170,44 +1196,237 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   Ban đầu <b className="text-slate-200">Ảnh #1</b> hiện đầy đủ, các ảnh dưới chỉ lộ <b className="text-slate-200">nửa dưới</b>. Mỗi lần gấp sẽ ẩn ảnh trên và ghép nửa trên của ảnh tiếp theo thành ảnh đầy đủ!
                 </p>
 
-                {/* Ô ảnh đặc biệt: Ảnh giới thiệu kênh (luôn ở vị trí #1) */}
-                <div className="p-2 rounded-xl border border-amber-400/40 bg-amber-500/10 flex items-center gap-2">
-                  <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-amber-400/40 shrink-0 flex items-center justify-center">
-                    {channelIntroImage ? (
-                      <img src={channelIntroImage} alt="Giới thiệu kênh" className="w-full h-full object-cover" />
-                    ) : (
-                      <Sparkles size={15} className="text-amber-300/70" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0 flex flex-col gap-1">
+                {/* Ô ảnh đặc biệt: Giới thiệu kênh (luôn ở vị trí #1) */}
+                <div className="p-2.5 rounded-xl border border-amber-400/40 bg-amber-500/10 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold text-amber-200 truncate">
-                      Ảnh giới thiệu kênh (luôn #1)
+                      Giới thiệu kênh (luôn #1)
                     </span>
-                    <div className="flex items-center gap-1.5">
-                      <label className="px-2 py-0.5 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 text-[10px] font-semibold text-amber-100 cursor-pointer flex items-center gap-1">
-                        <Upload size={10} /> {channelIntroImage ? 'Đổi ảnh' : 'Tải ảnh lên'}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => {
-                            handleUploadChannelIntro(e.target.files?.[0]);
-                            e.target.value = '';
-                          }}
-                          className="hidden"
-                        />
-                      </label>
-                      {channelIntroImage && (
-                        <button
-                          type="button"
-                          onClick={handleClearChannelIntro}
-                          className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 cursor-pointer"
-                          title="Xóa ảnh giới thiệu kênh"
-                        >
-                          <Trash2 size={11} />
-                        </button>
-                      )}
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setChannelIntroMode('off')}
+                        className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                          channelIntroMode === 'off'
+                            ? 'bg-slate-600/60 border-slate-400 text-white'
+                            : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Tắt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChannelIntroMode('image')}
+                        className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                          channelIntroMode === 'image'
+                            ? 'bg-amber-500/30 border-amber-400 text-amber-100'
+                            : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        🖼️ Ảnh
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChannelIntroMode('text')}
+                        className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                          channelIntroMode === 'text'
+                            ? 'bg-sky-500/30 border-sky-400 text-sky-100'
+                            : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        📝 Văn bản
+                      </button>
                     </div>
                   </div>
+
+                  {channelIntroMode === 'image' && (
+                    <div className="flex items-center gap-2">
+                      <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-amber-400/40 shrink-0 flex items-center justify-center">
+                        {channelIntroImage ? (
+                          <img src={channelIntroImage} alt="Giới thiệu kênh" className="w-full h-full object-cover" />
+                        ) : (
+                          <Sparkles size={15} className="text-amber-300/70" />
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <label className="px-2 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 text-[10px] font-semibold text-amber-100 cursor-pointer flex items-center gap-1">
+                          <Upload size={10} /> {channelIntroImage ? 'Đổi ảnh' : 'Tải ảnh lên'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => {
+                              handleUploadChannelIntro(e.target.files?.[0]);
+                              e.target.value = '';
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        {channelIntroImage && (
+                          <button
+                            type="button"
+                            onClick={handleClearChannelIntro}
+                            className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 cursor-pointer"
+                            title="Xóa ảnh giới thiệu kênh"
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {channelIntroMode === 'text' && (
+                    <div className="flex flex-col gap-1.5 pt-1 border-t border-amber-400/20">
+                      <input
+                        type="text"
+                        value={channelIntroTitle}
+                        onChange={(e) => setChannelIntroTitle(e.target.value)}
+                        placeholder="Title (VD: SpeedyFlip)..."
+                        className="w-full bg-slate-900/90 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white focus:outline-none focus:border-amber-400"
+                      />
+                      <input
+                        type="text"
+                        value={channelIntroSubtitle}
+                        onChange={(e) => setChannelIntroSubtitle(e.target.value)}
+                        placeholder="Subtitle (VD: Flip Fast. Feel Every Story.)..."
+                        className="w-full bg-slate-900/90 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-amber-400"
+                      />
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => setChannelIntroUsePaperBg((v) => !v)}
+                          className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                            channelIntroUsePaperBg
+                              ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100'
+                              : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          📄 Dùng nền giấy: {channelIntroUsePaperBg ? 'Bật' : 'Tắt'}
+                        </button>
+                        {!channelIntroUsePaperBg && (
+                          <div className="flex items-center gap-1 text-[10px] text-slate-300">
+                            <span>Nền:</span>
+                            <input
+                              type="color"
+                              value={channelIntroBgColor}
+                              onChange={(e) => setChannelIntroBgColor(e.target.value)}
+                              className="w-5 h-5 rounded border border-slate-600 bg-transparent cursor-pointer"
+                            />
+                            {['#0f172a', '#000000', '#ffffff', '#dc2626', '#0284c7'].map((c) => (
+                              <button
+                                key={c}
+                                type="button"
+                                onClick={() => setChannelIntroBgColor(c)}
+                                className={`w-3.5 h-3.5 rounded-full border cursor-pointer ${
+                                  channelIntroBgColor.toLowerCase() === c ? 'border-white ring-1 ring-amber-400' : 'border-white/30'
+                                }`}
+                                style={{ backgroundColor: c }}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex items-center gap-1 text-[10px] text-slate-300">
+                          <span>Chữ:</span>
+                          <input
+                            type="color"
+                            value={channelIntroTextColor}
+                            onChange={(e) => setChannelIntroTextColor(e.target.value)}
+                            className="w-5 h-5 rounded border border-slate-600 bg-transparent cursor-pointer"
+                          />
+                          {['#ffffff', '#000000', '#fde047', '#38bdf8'].map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => setChannelIntroTextColor(c)}
+                              className={`w-3.5 h-3.5 rounded-full border cursor-pointer ${
+                                channelIntroTextColor.toLowerCase() === c ? 'border-white ring-1 ring-amber-400' : 'border-white/30'
+                              }`}
+                              style={{ backgroundColor: c }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5 pt-1">
+                        <label className="flex flex-col gap-0.5 text-[9px] text-slate-300">
+                          <span>Cỡ Title: <b className="text-amber-300">{channelIntroTitleSize}px</b></span>
+                          <input
+                            type="range"
+                            min="14"
+                            max="52"
+                            value={channelIntroTitleSize}
+                            onChange={(e) => setChannelIntroTitleSize(Number(e.target.value))}
+                            className="accent-amber-400 cursor-pointer"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-[9px] text-slate-300">
+                          <span>Cỡ Subtitle: <b className="text-amber-300">{channelIntroSubtitleSize}px</b></span>
+                          <input
+                            type="range"
+                            min="10"
+                            max="30"
+                            value={channelIntroSubtitleSize}
+                            onChange={(e) => setChannelIntroSubtitleSize(Number(e.target.value))}
+                            className="accent-amber-400 cursor-pointer"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-[9px] text-slate-300">
+                          <span>Khoảng cách: <b className="text-sky-300">{channelIntroGap}px</b></span>
+                          <input
+                            type="range"
+                            min="0"
+                            max="36"
+                            value={channelIntroGap}
+                            onChange={(e) => setChannelIntroGap(Number(e.target.value))}
+                            className="accent-sky-400 cursor-pointer"
+                          />
+                        </label>
+                        <div className="flex flex-col gap-0.5 text-[9px] text-slate-300">
+                          <span>Độ đậm Title:</span>
+                          <div className="grid grid-cols-3 gap-1">
+                            {[
+                              { id: '500', label: 'Vừa' },
+                              { id: '700', label: 'Đậm' },
+                              { id: '900', label: 'Cực đậm' }
+                            ].map((w) => (
+                              <button
+                                key={w.id}
+                                type="button"
+                                onClick={() => setChannelIntroTitleWeight(w.id)}
+                                className={`py-0.5 rounded border text-[9px] font-semibold cursor-pointer ${
+                                  channelIntroTitleWeight === w.id
+                                    ? 'bg-amber-500/25 border-amber-400 text-amber-100'
+                                    : 'bg-slate-800 border-slate-700 text-slate-400'
+                                }`}
+                              >
+                                {w.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1">
+                        {[
+                          { id: 'top', label: '⬆️ Trên' },
+                          { id: 'center', label: '⏺️ Giữa' },
+                          { id: 'bottom', label: '⬇️ Dưới' }
+                        ].map((pos) => (
+                          <button
+                            key={pos.id}
+                            type="button"
+                            onClick={() => setChannelIntroAlign(pos.id)}
+                            className={`py-1 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                              channelIntroAlign === pos.id
+                                ? 'bg-sky-500/25 border-sky-400 text-sky-100'
+                                : 'bg-slate-800/80 border-slate-700 text-slate-400'
+                            }`}
+                          >
+                            {pos.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex gap-2">
@@ -2913,24 +3132,72 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                         className="absolute top-0 left-0 w-full h-[200%]"
                                         style={{ containerType: 'size' }}
                                       >
-                                        <img
-                                          src={panel.image}
-                                          alt={`Nửa trên ảnh ${idx + 1}`}
-                                          className={
-                                            rotateImagesUpright
-                                              ? 'absolute left-1/2 top-1/2 max-w-none object-cover object-center pointer-events-none'
-                                              : 'w-full h-full object-cover object-center pointer-events-none'
-                                          }
-                                          style={
-                                            rotateImagesUpright
-                                              ? {
-                                                width: '100cqh',
-                                                height: '100cqw',
-                                                transform: 'translate(-50%, -50%) rotate(90deg)'
-                                              }
-                                              : undefined
-                                          }
-                                        />
+                                        {panel.isChannelIntroText ? (
+                                          <div
+                                            className={`${
+                                              rotateImagesUpright
+                                                ? 'absolute left-1/2 top-1/2'
+                                                : 'w-full h-full'
+                                            } flex flex-col items-center text-center px-6 select-none pointer-events-none ${
+                                              channelIntroAlign === 'top'
+                                                ? 'justify-start pt-7'
+                                                : channelIntroAlign === 'bottom'
+                                                  ? 'justify-end pb-7'
+                                                  : 'justify-center py-4'
+                                            }`}
+                                            style={{
+                                              backgroundColor: channelIntroUsePaperBg ? 'transparent' : channelIntroBgColor,
+                                              color: channelIntroTextColor,
+                                              gap: `${channelIntroGap}px`,
+                                              ...(rotateImagesUpright
+                                                ? {
+                                                    width: '100cqh',
+                                                    height: '100cqw',
+                                                    transform: 'translate(-50%, -50%) rotate(90deg)'
+                                                  }
+                                                : {})
+                                            }}
+                                          >
+                                            {channelIntroTitle.trim() && (
+                                              <div
+                                                className="tracking-wide leading-tight"
+                                                style={{
+                                                  fontSize: `${channelIntroTitleSize}px`,
+                                                  fontWeight: Number(channelIntroTitleWeight)
+                                                }}
+                                              >
+                                                {channelIntroTitle}
+                                              </div>
+                                            )}
+                                            {channelIntroSubtitle.trim() && (
+                                              <div
+                                                className="font-semibold opacity-85 leading-snug max-w-[88%]"
+                                                style={{ fontSize: `${channelIntroSubtitleSize}px` }}
+                                              >
+                                                {channelIntroSubtitle}
+                                              </div>
+                                            )}
+                                          </div>
+                                        ) : (
+                                          <img
+                                            src={panel.image}
+                                            alt={`Nửa trên ảnh ${idx + 1}`}
+                                            className={
+                                              rotateImagesUpright
+                                                ? 'absolute left-1/2 top-1/2 max-w-none object-cover object-center pointer-events-none'
+                                                : 'w-full h-full object-cover object-center pointer-events-none'
+                                            }
+                                            style={
+                                              rotateImagesUpright
+                                                ? {
+                                                  width: '100cqh',
+                                                  height: '100cqw',
+                                                  transform: 'translate(-50%, -50%) rotate(90deg)'
+                                                }
+                                                : undefined
+                                            }
+                                          />
+                                        )}
                                       </div>
                                     </div>
                                     {/* Subtle paper shadow as front face tilts forward */}
@@ -3223,24 +3490,72 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                     className="absolute bottom-0 left-0 w-full h-[200%]"
                                     style={{ containerType: 'size' }}
                                   >
-                                    <img
-                                      src={panel.image}
-                                      alt={`Nửa dưới ảnh ${idx + 1}`}
-                                      className={
-                                        rotateImagesUpright
-                                          ? 'absolute left-1/2 top-1/2 max-w-none object-cover object-center pointer-events-none'
-                                          : 'w-full h-full object-cover object-center pointer-events-none'
-                                      }
-                                      style={
-                                        rotateImagesUpright
-                                          ? {
-                                            width: '100cqh',
-                                            height: '100cqw',
-                                            transform: 'translate(-50%, -50%) rotate(90deg)'
-                                          }
-                                          : undefined
-                                      }
-                                    />
+                                    {panel.isChannelIntroText ? (
+                                      <div
+                                        className={`${
+                                          rotateImagesUpright
+                                            ? 'absolute left-1/2 top-1/2'
+                                            : 'w-full h-full'
+                                        } flex flex-col items-center text-center px-6 select-none pointer-events-none ${
+                                          channelIntroAlign === 'top'
+                                            ? 'justify-start pt-7'
+                                            : channelIntroAlign === 'bottom'
+                                              ? 'justify-end pb-7'
+                                              : 'justify-center py-4'
+                                        }`}
+                                        style={{
+                                          backgroundColor: channelIntroUsePaperBg ? 'transparent' : channelIntroBgColor,
+                                          color: channelIntroTextColor,
+                                          gap: `${channelIntroGap}px`,
+                                          ...(rotateImagesUpright
+                                            ? {
+                                                width: '100cqh',
+                                                height: '100cqw',
+                                                transform: 'translate(-50%, -50%) rotate(90deg)'
+                                              }
+                                            : {})
+                                        }}
+                                      >
+                                        {channelIntroTitle.trim() && (
+                                          <div
+                                            className="tracking-wide leading-tight"
+                                            style={{
+                                              fontSize: `${channelIntroTitleSize}px`,
+                                              fontWeight: Number(channelIntroTitleWeight)
+                                            }}
+                                          >
+                                            {channelIntroTitle}
+                                          </div>
+                                        )}
+                                        {channelIntroSubtitle.trim() && (
+                                          <div
+                                            className="font-semibold opacity-85 leading-snug max-w-[88%]"
+                                            style={{ fontSize: `${channelIntroSubtitleSize}px` }}
+                                          >
+                                            {channelIntroSubtitle}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <img
+                                        src={panel.image}
+                                        alt={`Nửa dưới ảnh ${idx + 1}`}
+                                        className={
+                                          rotateImagesUpright
+                                            ? 'absolute left-1/2 top-1/2 max-w-none object-cover object-center pointer-events-none'
+                                            : 'w-full h-full object-cover object-center pointer-events-none'
+                                        }
+                                        style={
+                                          rotateImagesUpright
+                                            ? {
+                                              width: '100cqh',
+                                              height: '100cqw',
+                                              transform: 'translate(-50%, -50%) rotate(90deg)'
+                                            }
+                                            : undefined
+                                        }
+                                      />
+                                    )}
                                   </div>
 
                                   {/* Shadow cast onto BottomHalf as TopHalf folds down over it */}
