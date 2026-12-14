@@ -4,7 +4,7 @@ import {
   ArrowUp, ArrowDown, ArrowUpDown, Volume2, VolumeX, Sparkles, Sliders,
   Layers, ChevronDown, ChevronUp, MessageSquare, FileText,
   Maximize2, ImagePlus, ChevronRight, ChevronLeft, X,
-  Hand, FlipHorizontal2, FlipVertical2, RotateCw, GripVertical
+  Hand, FlipHorizontal2, FlipVertical2, RotateCw, GripVertical, Download
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import NumberInput from './NumberInput';
@@ -369,6 +369,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [selectedHandPackId, setSelectedHandPackId] = useState(
     initialMeta?.selectedHandPackId ?? DEFAULT_HAND_PACK_ID
   );
+  const [handGridCols, setHandGridCols] = useState(initialMeta?.handGridCols ?? 3);
   const [customHandSheet, setCustomHandSheet] = useState(null);
 
   // Active full image index:
@@ -578,6 +579,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         handFlipY,
         handRotation,
         selectedHandPackId,
+        handGridCols,
         channelIntroMode,
         channelIntroTitle,
         channelIntroSubtitle,
@@ -607,7 +609,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap,
     paperWidthPct, contentMarginTopPx, paperRoundedCorners, showIntroBlankPanel, autoPullUpOnFold, allowMouseDragMove, showGapDivider, gapDividerText, gapDividerIcon, gapDividerFontSize, gapDividerColor, gapDividerOpacity, gapDividerDecor, gapDividerDecorCustom, gapDividerDecorRepeat, panelGapPx, pcStageRotation,
     imageBorderWidth, imageBorderColor, imageBorderStyle,
-    handSize, handFlipX, handFlipY, handRotation, selectedHandPackId,
+    handSize, handFlipX, handFlipY, handRotation, selectedHandPackId, handGridCols,
     channelIntroMode, channelIntroTitle, channelIntroSubtitle, channelIntroTextColor, channelIntroBgColor, channelIntroUsePaperBg, channelIntroTitleSize, channelIntroSubtitleSize, channelIntroTitleWeight, channelIntroAlign, channelIntroGap, channelIntroTemplate, channelIntroTransform, panels
   ]);
 
@@ -2589,69 +2591,107 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
                 {/* Danh sách mẫu bàn tay 3-trong-1 trong src/assets/hand + tải lên */}
                 <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-1.5 flex-wrap">
                     <span className="text-[11px] font-semibold text-slate-400">
                       Mẫu bàn tay ({HAND_PACKS.length + (customHandSheet ? 1 : 0)})
                     </span>
-                    <label className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-[10px] font-semibold cursor-pointer flex items-center gap-1">
-                      <Upload size={10} /> Tải mẫu 3 tay
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          handleUploadCustomHandSheet(e.target.files?.[0]);
-                          e.target.value = '';
-                        }}
-                        className="hidden"
-                      />
-                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {HAND_PACKS[0]?.url && (
+                        <a
+                          href={HAND_PACKS[0].url}
+                          download="3-ban-tay-mac-dinh.webp"
+                          className="px-2 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-[10px] font-semibold cursor-pointer flex items-center gap-1"
+                          title="Tải về ảnh bàn tay mặc định để tham khảo kích thước"
+                        >
+                          <Download size={10} /> Tải về mẫu
+                        </a>
+                      )}
+                      <label className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-[10px] font-semibold cursor-pointer flex items-center gap-1">
+                        <Upload size={10} /> Tải mẫu 3 tay
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            handleUploadCustomHandSheet(e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[10px] text-slate-400">Hiển thị:</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[2, 3, 4].map((cols) => (
+                        <button
+                          key={cols}
+                          type="button"
+                          onClick={() => setHandGridCols(cols)}
+                          className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                            handGridCols === cols
+                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                              : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {cols} cột
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div
+                    className={`grid gap-2 ${
+                      handGridCols === 2 ? 'grid-cols-2' : handGridCols === 3 ? 'grid-cols-3' : 'grid-cols-4'
+                    }`}
+                  >
                     {HAND_PACKS.map((pack) => {
                       const active = selectedHandPackId === pack.id;
+                      const iconSizeClass =
+                        handGridCols === 2 ? 'w-20 h-20' : handGridCols === 3 ? 'w-14 h-14' : 'w-11 h-11';
                       return (
                         <button
                           key={pack.id}
                           type="button"
                           onClick={() => setSelectedHandPackId(pack.id)}
-                          className={`flex items-center gap-2 p-1.5 rounded-xl border text-left cursor-pointer transition-all ${active
-                              ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                              : 'bg-slate-800/70 border-slate-700 text-slate-300 hover:border-slate-500'
+                          title={pack.label}
+                          className={`aspect-square p-1.5 rounded-xl border flex items-center justify-center cursor-pointer transition-all ${active
+                              ? 'bg-emerald-500/20 border-emerald-400 ring-1 ring-emerald-400/60'
+                              : 'bg-slate-800/70 border-slate-700 hover:border-slate-500'
                             }`}
                         >
                           <div
-                            className="w-12 h-5 rounded bg-slate-900/90 border border-slate-700 shrink-0"
+                            className={iconSizeClass}
                             style={{
                               backgroundImage: `url("${pack.url}")`,
-                              backgroundSize: 'contain',
-                              backgroundPosition: 'center',
+                              backgroundSize: '300% 100%',
+                              backgroundPosition: '0% 50%',
                               backgroundRepeat: 'no-repeat'
                             }}
                           />
-                          <span className="text-[10px] font-semibold truncate">{pack.label}</span>
                         </button>
                       );
                     })}
 
                     {customHandSheet && (
                       <div
-                        className={`relative flex items-center gap-2 p-1.5 rounded-xl border cursor-pointer ${selectedHandPackId === 'custom'
-                            ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                            : 'bg-slate-800/70 border-slate-700 text-slate-300'
+                        className={`relative aspect-square p-1.5 rounded-xl border flex items-center justify-center cursor-pointer ${selectedHandPackId === 'custom'
+                            ? 'bg-emerald-500/20 border-emerald-400 ring-1 ring-emerald-400/60'
+                            : 'bg-slate-800/70 border-slate-700 hover:border-slate-500'
                           }`}
                         onClick={() => setSelectedHandPackId('custom')}
+                        title="Mẫu tự tải"
                       >
                         <div
-                          className="w-12 h-5 rounded bg-slate-900/90 border border-slate-700 shrink-0"
+                          className={handGridCols === 2 ? 'w-20 h-20' : handGridCols === 3 ? 'w-14 h-14' : 'w-11 h-11'}
                           style={{
                             backgroundImage: `url("${customHandSheet}")`,
-                            backgroundSize: 'contain',
-                            backgroundPosition: 'center',
+                            backgroundSize: '300% 100%',
+                            backgroundPosition: '0% 50%',
                             backgroundRepeat: 'no-repeat'
                           }}
                         />
-                        <span className="text-[10px] font-semibold truncate pr-4">Tự tải</span>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -2659,7 +2699,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                             handleClearCustomHandSheet();
                           }}
                           title="Xóa mẫu tự tải"
-                          className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-500/80 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer"
+                          className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500/90 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer shadow"
                         >
                           <X size={10} />
                         </button>
