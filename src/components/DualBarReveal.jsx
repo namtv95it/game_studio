@@ -1,12 +1,159 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  Upload, RotateCcw, Sliders, Maximize2, Minimize2, X,
+  Upload, RotateCcw, Sliders, Maximize2, Check,
   Sparkles, Columns2, Eye, MoveHorizontal, Lock, Unlock, Image as ImageIcon
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
-import NumberInput from './NumberInput';
+import darkTexture from '../assets/dual-bar/nen-den-van-doc.png';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 import handKatanaRightImg from '../assets/dual-bar/hand-katana-right.png';
+import realHandImg from '../assets/dual-bar/tay-that-cam-gay.png';
+
+const DEFAULT_BLUE = '#0585ce';
+const PANEL_COLORS = [
+  ['Xanh gốc', DEFAULT_BLUE],
+  ['Xanh trời', '#65c8ff'],
+  ['Xanh ngọc', '#32d6cb'],
+  ['Xanh lá', '#86df78'],
+  ['Vàng', '#ffdb57'],
+  ['Cam đào', '#ffab73'],
+  ['Hồng', '#ff91bd'],
+  ['Tím nhạt', '#bc9cff'],
+];
+
+// Build the gestures once per take. Time is in ms, travel in % of image width.
+const TEASE_MS = 3360;
+const CHOICE_KEYS = ['dual_bar_choice_left', 'dual_bar_choice_right'];
+const TOP_ITEMS = [
+  { name: 'Ảnh trái', x: 170, y: 127, w: 202, h: 211 },
+  { name: 'Ảnh phải', x: 386, y: 127, w: 202, h: 211 },
+  { name: 'Tim xanh', x: 170, y: 218, w: 44, h: 44, icon: '💙' },
+  { name: 'Tim đỏ', x: 386, y: 218, w: 44, h: 44, icon: '❤️' }
+];
+function defaultItem({x, y}) {
+  return {x, y, size: 100, visible: true};
+}
+function itemStyle(i, item) {
+  const width = TOP_ITEMS[i].w * item.size / 100;
+  const height = TOP_ITEMS[i].h * item.size / 100;
+  return {width, height, left: item.x - width / 2, top: item.y - height / 2};
+}
+function createTake() {
+  const jitter = (range) => (Math.random() * 2 - 1) * range;
+  const lead = Math.random() < 0.5 ? 1 : -1;
+  const beats = [
+    [320, 0], [630, 2.1], [870, 0.1], [1210, 4.2], [1450, 0.4],
+    [1660, 1.8], [1900, 0], [2340, 5.6], [2660, 0.2], [2990, 1.2],
+    [3190, 0.15]
+  ];
+  const shared = beats.map(([time, x]) => [time + jitter(38), x]);
+  function hand(side) {
+    const horizontal = [[0, 0]];
+    for (const [time, x] of shared) {
+      const delay = side * lead * 32 + jitter(42);
+      const travel = x * (1 + jitter(0.35));
+      horizontal.push([time + delay, travel]);
+    }
+    // Wrist motion follows a separate rhythm, continuing through horizontal pauses.
+    const vertical = [[0, 0]];
+    const direction = Math.random() < 0.5 ? -1 : 1;
+    for (let i = 1; i <= 7; i++) {
+      vertical.push([i * 410 + jitter(110), direction * (-1) ** i * (6 + jitter(4))]);
+    }
+    horizontal.push([TEASE_MS, 0]);
+    vertical.push([TEASE_MS, 0]);
+    return { horizontal, vertical };
+  }
+  return [hand(-1), hand(1)];
+}
+
+function sampleTrack(track, ms) {
+  for (let i = 1; i < track.length; i++) {
+    const [end, b] = track[i];
+    if (ms > end) continue;
+    const [start, a] = track[i - 1];
+    const t = (ms - start) / (end - start);
+    return a + (b - a) * t * t * (3 - 2 * t);
+  }
+  return track.at(-1)[1];
+}
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, Math.round(value)));
+
+function RodControl({ label, value, onChange, min, unit = 'px', span }) {
+  const [draft, setDraft] = useState(null);
+  const [origin, setOrigin] = useState(null);
+  const update = n => {
+    if (Number.isFinite(n)) onChange(Math.max(min ?? -Infinity, Math.round(n)));
+  };
+  // A relative slider recenters on release, so repeated drags have no upper bound.
+  const center = origin ?? value;
+  const button = 'w-8 h-8 rounded-lg bg-slate-700 hover:bg-slate-600 text-base cursor-pointer disabled:opacity-30';
+  return (
+    <div className="grid gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium text-slate-200">{label}</span>
+        <div className="flex items-center gap-1">
+          <button type="button" aria-label={'Giảm ' + label} disabled={value <= min}
+            className={button} onClick={e => update(value - (e.shiftKey ? 10 : 1))}>−</button>
+          <label className="flex items-center bg-slate-950 border border-slate-700 focus-within:border-sky-400 rounded-lg h-8 px-2">
+            <input type="number" aria-label={label} value={draft ?? value} min={min}
+              className="w-16 bg-transparent text-center outline-none tabular-nums text-sky-200"
+              onFocus={e => e.target.select()}
+              onChange={e => {
+                setDraft(e.target.value);
+                if (e.target.value) update(e.target.valueAsNumber);
+              }}
+              onBlur={() => setDraft(null)}
+              onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+            <span className="text-[10px] text-slate-400">{unit}</span>
+          </label>
+          <button type="button" aria-label={'Tăng ' + label} className={button}
+            onClick={e => update(value + (e.shiftKey ? 10 : 1))}>+</button>
+        </div>
+      </div>
+      <input type="range" aria-label={'Kéo chỉnh ' + label} aria-valuetext={value + unit}
+        min={-span} max={span} value={value - center}
+        onPointerDown={() => setOrigin(value)} onPointerUp={() => setOrigin(null)}
+        onPointerCancel={() => setOrigin(null)} onBlur={() => setOrigin(null)}
+        onChange={e => update(center + Number(e.target.value))}
+        className="w-full accent-sky-400 cursor-ew-resize touch-none" />
+    </div>
+  );
+}
+
+function LayoutField({ label, value, min, max, onChange, unit = 'px', compact = false }) {
+  const [draft, setDraft] = useState(null);
+  return (
+    <div className="flex items-center gap-2 text-xs text-slate-300">
+      <span className={compact ? '' : 'w-14'}>{label}</span>
+      {!compact && <input type="range" aria-label={label} min={min} max={max} value={value}
+        onChange={e => onChange(Number(e.target.value))}
+        className="min-w-0 flex-1 accent-sky-400 cursor-pointer" />}
+      <label className="flex items-center rounded-lg bg-slate-950/70 border border-slate-700 focus-within:border-sky-400 px-2 py-1.5">
+        <input type="number" aria-label={'Nhập ' + label} value={draft ?? value} min={min} max={max}
+          className="w-12 text-white bg-transparent outline-none tabular-nums"
+          onFocus={e => e.target.select()}
+          onChange={e => {
+            const raw = e.target.value;
+            setDraft(raw);
+            if (raw && Number(raw) >= min && Number(raw) <= max) onChange(Math.round(Number(raw)));
+          }}
+          onBlur={() => {
+            if (draft) onChange(clamp(Number(draft), min, max));
+            setDraft(null);
+          }}
+          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        <span className="text-slate-500 text-[10px]">{unit}</span>
+      </label>
+    </div>
+  );
+}
+
+function frameHeight(width, aspect) {
+  const [w, h] = aspect.split('/').map(Number);
+  return width * h / w;
+}
 
 const STORAGE_META_KEY = 'game_studio_dual_bar_reveal_v2';
 const STORAGE_REVEAL_IMG_KEY = 'dual_bar_reveal_img';
@@ -18,13 +165,6 @@ const makeSvgUrl = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 // Built-in demo pair: vibrant full-color character vs. clean blue-tinted line-art cover
 const DEMO_REVEAL_SVG = makeSvgUrl(`
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 620">
-    <defs>
-      <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#0284c7"/>
-        <stop offset="100%" stop-color="#0369a1"/>
-      </linearGradient>
-    </defs>
-    <rect width="500" height="620" fill="url(#bgGrad)"/>
     <!-- Boy -->
     <g stroke="#0f172a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
       <ellipse cx="165" cy="510" rx="58" ry="18" fill="#075985" opacity="0.45" stroke="none"/>
@@ -64,7 +204,6 @@ const DEMO_REVEAL_SVG = makeSvgUrl(`
 
 const DEMO_COVER_SVG = makeSvgUrl(`
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 620">
-    <rect width="500" height="620" fill="#0284c7"/>
     <!-- Boy Outline -->
     <g fill="none" stroke="#082f49" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
       <path d="M105 320 Q165 290 225 320 L235 425 L95 425 Z"/>
@@ -97,12 +236,13 @@ const DEMO_COVER_SVG = makeSvgUrl(`
 `);
 
 const ROD_PRESETS = [
-  { id: 'hand_katana', label: 'Tay cầm kiếm' },
+  { id: 'hand_katana', label: 'Tay cầm kiếm', src: handKatanaRightImg, width: 342, height: 1024, edge: 29 },
+  { id: 'real_hand', label: 'Tay thật cầm que', src: realHandImg, width: 725, height: 2169, edge: 54 },
   { id: 'neon', label: 'Đũa Sáng Neon' },
   { id: 'wood', label: 'Thanh Gỗ Vẽ' }
 ];
 
-function RodGraphic({ preset, side, glowColor, glowEnabled, customRodImg }) {
+function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg }) {
   const isRight = side === 'right';
   const isLeft = side === 'left';
 
@@ -113,23 +253,21 @@ function RodGraphic({ preset, side, glowColor, glowEnabled, customRodImg }) {
         alt={`Que ${side}`}
         className="w-full h-full object-contain pointer-events-none select-none"
         style={{
-          transform: isRight ? 'scaleX(-1)' : undefined,
-          filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.45))'
+          transform: isRight ? 'scaleX(-1)' : undefined
         }}
       />
     );
   }
 
-  if (preset === 'hand_katana') {
+  if (hand) {
     return (
       <img
-        src={handKatanaRightImg}
+        src={hand.src}
         alt={`Tay cầm que ${side}`}
         className="w-full h-full object-contain pointer-events-none select-none"
         style={{
           // Uploaded image is Right Hand (blade edge on left); mirror horizontally for Left Hand
-          transform: isLeft ? 'scaleX(-1)' : undefined,
-          filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.5))'
+          transform: isLeft ? 'scaleX(-1)' : undefined
         }}
       />
     );
@@ -215,12 +353,37 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [initialMeta] = useState(() => {
     try {
       const raw = localStorage.getItem(STORAGE_META_KEY);
-      return raw ? JSON.parse(raw) : null;
+      const saved = raw ? JSON.parse(raw) : {};
+      if (saved?.referenceLayout === 2) return saved;
+      // Apply the reference layout once; subsequent edits keep their own positions.
+      return {
+        ...saved, imageWidthPct: 68, imageAspect: '3/4', imageOffset: {x: 3, y: 50},
+        blue: {width: 405, height: 554, x: 9, y: 41, color: saved?.blue?.color ?? DEFAULT_BLUE},
+        darkStage: true, rodFrame: {width: 405, height: 534},
+        rodBase: {width: 340, height: 158}, rodWidthPx: 340, rodHeightPct: 158,
+        rodSizePct: 87, rodOffsetYPx: 26, minGapPx: 6, rodPreset: saved?.rodPreset ?? 'real_hand'
+      };
     } catch {
       return null;
     }
   });
 
+  const [choices, setChoices] = useState([null, null]);
+  const [showChoices, setShowChoices] = useState(initialMeta?.showChoices ?? true);
+  const [topItems, setTopItems] = useState(() => initialMeta?.topItems ?? TOP_ITEMS.map(defaultItem));
+  const [selected, setSelected] = useState(0);
+  const activeItem = topItems[selected];
+  const updateItem = (i, patch) => setTopItems(prev =>
+    prev.map((item, j) => i === j ? {...item, ...patch} : item));
+  const useRevealForChoice = (index) => {
+    // A null override follows the current color image, including future uploads.
+    setChoices(prev => prev.map((src, i) => i === index ? null : src));
+    return removeLocalImage(CHOICE_KEYS[index]);
+  };
+  const resetTopItem = (index) => {
+    updateItem(index, defaultItem(TOP_ITEMS[index]));
+    if (index < CHOICE_KEYS.length) return useRevealForChoice(index);
+  };
   const [revealImage, setRevealImage] = useState(DEMO_REVEAL_SVG);
   const [coverImage, setCoverImage] = useState(DEMO_COVER_SVG);
   const [customRodImage, setCustomRodImage] = useState(null);
@@ -229,12 +392,37 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
 
   const [imageWidthPct, setImageWidthPct] = useState(initialMeta?.imageWidthPct ?? 82);
   const [imageAspect, setImageAspect] = useState(initialMeta?.imageAspect ?? '3/4');
+  // Preserve the existing composition when migrating from a single shared frame.
+  const [rodFrame] = useState(() => initialMeta?.rodFrame ?? {
+    width: 540 * imageWidthPct / 100,
+    height: frameHeight(540 * imageWidthPct / 100, imageAspect)
+  });
+  const [imageOffset, setImageOffset] = useState(initialMeta?.imageOffset ?? { x: 0, y: 0 });
+  const [blue, setBlue] = useState(initialMeta?.blue ?? {
+    width: Math.round(rodFrame.width), height: Math.round(rodFrame.height), x: 0, y: 0
+  });
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? 0); // 0 (Đứng) | -90 (Xoay ngang nét)
 
+  const [darkStage, setDarkStage] = useState(initialMeta?.darkStage ?? true);
+  const [editBlue, setEditBlue] = useState(false);
+  const panelColor = (blue.color ?? DEFAULT_BLUE).toLowerCase();
+  const setPanelColor = color => setBlue(prev => ({ ...prev, color }));
+  const [editing, setEditing] = useState(false);
+  const arranging = editing && !is916Mode;
+  const arrangingTop = arranging && editing === 'choices';
+  const position = editBlue ? blue : imageOffset;
+  const moveLayer = (x, y) => {
+    const offset = { x: clamp(x, -270, 270), y: clamp(y, -480, 480) };
+    if (editBlue) setBlue(prev => ({ ...prev, ...offset }));
+    else setImageOffset(offset);
+  };
   const [rodPreset, setRodPreset] = useState(initialMeta?.rodPreset ?? 'hand_katana');
-  const [rodWidthPx, setRodWidthPx] = useState(initialMeta?.rodWidthPx ?? 250);
-  const [rodHeightPct, setRodHeightPct] = useState(initialMeta?.rodHeightPct ?? 132);
+  // Use the user's last independent dimensions as the fixed 100% reference.
+  const rodWidthPx = initialMeta?.rodWidthPx ?? 250;
+  const rodHeightPct = initialMeta?.rodHeightPct ?? 132;
+  const [rodSizePct, setRodSizePct] = useState(initialMeta?.rodSizePct ?? 100);
   const [rodOffsetYPx, setRodOffsetYPx] = useState(initialMeta?.rodOffsetYPx ?? -22);
+  const [rodBase] = useState(() => initialMeta?.rodBase ?? { width: rodWidthPx, height: rodHeightPct });
   const [minGapPx, setMinGapPx] = useState(initialMeta?.minGapPx ?? 2);
   const [syncSymmetric, setSyncSymmetric] = useState(initialMeta?.syncSymmetric ?? true);
   const [glowEnabled, setGlowEnabled] = useState(initialMeta?.glowEnabled ?? false);
@@ -261,12 +449,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [rev, cov, rod] = await Promise.all([
+      const [rev, cov, rod, ...savedChoices] = await Promise.all([
         loadLocalImage(STORAGE_REVEAL_IMG_KEY),
         loadLocalImage(STORAGE_COVER_IMG_KEY),
-        loadLocalImage(STORAGE_ROD_IMG_KEY)
+        loadLocalImage(STORAGE_ROD_IMG_KEY),
+        ...CHOICE_KEYS.map(key => loadLocalImage(key))
       ]);
       if (cancelled) return;
+      setChoices(savedChoices);
       if (rev) setRevealImage(rev);
       if (cov) setCoverImage(cov);
       if (rod) setCustomRodImage(rod);
@@ -282,14 +472,17 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       localStorage.setItem(
         STORAGE_META_KEY,
         JSON.stringify({
+          referenceLayout: 2, showChoices, topItems,
           coverMode,
           coverTintColor,
           imageWidthPct,
           imageAspect,
+          rodFrame, imageOffset, blue, darkStage, rodBase,
           pcStageRotation,
           rodPreset,
           rodWidthPx,
           rodHeightPct,
+          rodSizePct,
           rodOffsetYPx,
           minGapPx,
           syncSymmetric,
@@ -301,14 +494,16 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       // Ignore quota errors
     }
   }, [
-    coverMode,
+    showChoices, topItems, coverMode,
     coverTintColor,
     imageWidthPct,
     imageAspect,
+    rodFrame, imageOffset, blue, darkStage, rodBase,
     pcStageRotation,
     rodPreset,
     rodWidthPx,
     rodHeightPct,
+    rodSizePct,
     rodOffsetYPx,
     minGapPx,
     syncSymmetric,
@@ -316,8 +511,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     glowColor
   ]);
 
+
   // Responsive 540x960 stage scaling
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     const updateScale = () => {
       if (!stageWrapperRef.current) return;
       const rect = stageWrapperRef.current.getBoundingClientRect();
@@ -327,7 +523,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       const availW = Math.max(100, rawW - pad);
       const availH = Math.max(100, rawH - pad);
 
-      const portraitMode = rawW < 768 || pcStageRotation === 0;
+      const portraitMode = is916Mode ? availH > availW : rawW < 768 || pcStageRotation === 0;
       setIsPortraitStage(portraitMode);
 
       const baseW = portraitMode ? 540 : 960;
@@ -346,29 +542,114 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     };
   }, [is916Mode, mobileTab, pcStageRotation]);
 
+  const frameRef = useRef(null);
+  const [motion, setMotion] = useState(null);
+  const stopTake = useCallback(() => {
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+    setMotion(null);
+  }, []);
+  useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
+
+  const playTake = useCallback(([left, right], tease = false) => {
+    setEditing(false);
+    stopTake();
+    dragInfoRef.current = null;
+    const peak = Math.max(left.horizontal.at(-1)[0], right.horizontal.at(-1)[0]);
+    // Reverse together on the first frame where both hands reach the edges.
+    let returnStart;
+    let start = performance.now();
+    function tick(now) {
+      let ms = Math.max(0, now - start);
+      if (tease && ms >= TEASE_MS) {
+        [left, right] = createTake();
+        start = now;
+        ms = 0;
+      }
+      if (!tease && ms >= peak) {
+        returnStart ??= now;
+        const t = Math.min(1, (now - returnStart) / 260);
+        const closed = 50 * t * t * (3 - 2 * t);
+        setLeftPct(closed);
+        setRightPct(100 - closed);
+        if (t === 1) {
+          // Resume with a fresh gesture in the same animation loop, at the closed pose.
+          tease = true;
+          [left, right] = createTake();
+          start = now;
+          ms = 0;
+        }
+      } else {
+        setLeftPct(50 - sampleTrack(left.horizontal, ms));
+        setRightPct(50 + sampleTrack(right.horizontal, ms));
+      }
+      setMotion({ left: sampleTrack(left.vertical, ms), right: sampleTrack(right.vertical, ms) });
+      frameRef.current = requestAnimationFrame(tick);
+    }
+    tick(start);
+  }, [stopTake]);
+
+  const toggleTake = useCallback(() => {
+    if (frameRef.current !== null) {
+      stopTake();
+      setLeftPct(50);
+      setRightPct(50);
+    } else playTake(createTake(), true);
+  }, [playTake, stopTake]);
+
+  const openAndReturn = useCallback(() => {
+    const duration = Math.max(1, 380 * Math.max(leftPct, 100 - rightPct) / 50);
+    const hand = (x, y) => ({
+      horizontal: [[0, x], [duration, 50]],
+      vertical: [[0, y ?? 0], [duration + 260, 0]]
+    });
+    playTake([hand(50 - leftPct, motion?.left), hand(rightPct - 50, motion?.right)]);
+  }, [leftPct, rightPct, motion, playTake]);
+
   const setSymmetricOpen = useCallback((openPct) => {
+    stopTake();
     const clamped = Math.max(0, Math.min(100, openPct));
     const halfSpread = (clamped / 100) * 50;
     setLeftPct(50 - halfSpread);
     setRightPct(50 + halfSpread);
-  }, []);
+  }, [stopTake]);
 
-  const handleReset = useCallback(() => {
-    setLeftPct(50);
-    setRightPct(50);
-  }, []);
+  const handleReset = useCallback(() => setSymmetricOpen(0), [setSymmetricOpen]);
+
+  React.useLayoutEffect(() => {
+    if (!is916Mode) return;
+    dragInfoRef.current = null;
+    setEditing(false);
+
+    handleReset();
+  }, [is916Mode, handleReset]);
+
+  const exitStage = useCallback(() => {
+    handleReset();
+    setIs916Mode(false);
+  }, [handleReset, setIs916Mode]);
 
   const currentOpenPct = Math.round(((rightPct - leftPct) / 100) * 100);
 
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.isContentEditable) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       if (e.key === 'Escape') {
-        setIs916Mode(false);
+        setEditing(false);
+        exitStage();
+      } else if (e.code === 'KeyT') {
+        e.preventDefault();
+        if (!e.repeat) openAndReturn();
+      } else if (e.code === 'KeyP') {
+        e.preventDefault();
+        if (!e.repeat) toggleTake();
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         handleReset();
+      } else if (is916Mode) {
+        return;
       } else if (e.key === 'ArrowRight' || e.key === ' ') {
         e.preventDefault();
         setSymmetricOpen(currentOpenPct + 12);
@@ -379,7 +660,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentOpenPct, handleReset, setIs916Mode, setSymmetricOpen]);
+  }, [currentOpenPct, handleReset, exitStage, is916Mode, openAndReturn, setSymmetricOpen, toggleTake]);
 
   const handleUploadReveal = async (file) => {
     if (!file) return;
@@ -414,9 +695,11 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   };
 
   // Dragging rods horizontally (supports both 0° portrait and -90° PC rotated stage)
-  const isRotated90 = !isPortraitStage && pcStageRotation === -90;
+  const isRotated90 = !isPortraitStage;
 
   const startDrag = (e, mode) => {
+    if (is916Mode) return;
+    stopTake();
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const coord = isRotated90 ? e.clientY : e.clientX;
@@ -428,10 +711,47 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     };
   };
 
+  const beginLayoutDrag = (e, index) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (index !== undefined) setSelected(index);
+    dragInfoRef.current = {
+      mode: 'layout', resize: e.target.dataset.resize === 'true',
+      index, item: topItems[index],
+      x: e.clientX, y: e.clientY, position, size: imageWidthPct
+    };
+  };
+
   const handlePointerMove = (e) => {
     const info = dragInfoRef.current;
     if (!info || !imageAreaRef.current) return;
 
+    if (info.mode === 'layout') {
+      if (!arranging) return;
+      const dx = (e.clientX - info.x) / stageScale;
+      const dy = (e.clientY - info.y) / stageScale;
+      const x = isRotated90 ? -dy : dx;
+      const y = isRotated90 ? dx : dy;
+      if (info.item) {
+        const {index, item} = info;
+        if (info.resize) {
+          const {w, h} = TOP_ITEMS[index];
+          const delta = 200 * (x * w + y * h) / (w * w + h * h);
+          updateItem(index, {size: clamp(item.size + delta, 10, 300)});
+        } else {
+          updateItem(index, {x: clamp(item.x + x, 0, 540), y: clamp(item.y + y, 0, 960)});
+        }
+      } else if (!info.resize) moveLayer(info.position.x + x, info.position.y + y);
+      else if (editBlue) setBlue({ ...info.position,
+        width: clamp(info.position.width + 2 * x, 20, 540),
+        height: clamp(info.position.height + 2 * y, 20, 960)
+      });
+      else {
+        const ratio = imageHeight / imageWidth;
+        setImageWidthPct(clamp(info.size + 2 * (x + y * ratio) / (5.4 * (1 + ratio * ratio)), 10, 150));
+      }
+      return;
+    }
     const rect = imageAreaRef.current.getBoundingClientRect();
     const axisSpan = Math.max(80, isRotated90 ? rect.height : rect.width);
     const coord = isRotated90 ? e.clientY : e.clientX;
@@ -459,16 +779,43 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   };
 
   const handleWheel = (e) => {
+    if (is916Mode) return;
     e.preventDefault();
+    if (arranging) return;
     const step = e.deltaY < 0 ? 6 : -6;
     setSymmetricOpen(currentOpenPct + step);
   };
 
   // Compute CSS clip-path for the middle band between Left Rod and Right Rod
-  const minGapHalfPct = (minGapPx / 540) * 50;
-  const effectiveLeftPct = Math.max(0, Math.min(50, leftPct - (leftPct === 50 ? minGapHalfPct : 0)));
-  const effectiveRightPct = Math.min(100, Math.max(50, rightPct + (rightPct === 50 ? minGapHalfPct : 0)));
-  const revealClipPath = `inset(0% ${Math.max(0, 100 - effectiveRightPct)}% 0% ${effectiveLeftPct}%)`;
+  const imageWidth = 540 * imageWidthPct / 100;
+  const blueStyle = { width: blue.width, height: blue.height,
+    left: (540 - blue.width) / 2 + blue.x, top: (960 - blue.height) / 2 + blue.y };
+  const imageHeight = frameHeight(imageWidth, imageAspect);
+  const imageStyle = {
+    width: imageWidth, height: imageHeight,
+    left: (540 - imageWidth) / 2 + imageOffset.x,
+    top: (960 - imageHeight) / 2 + imageOffset.y
+  };
+  // Expand the travel only when necessary to reveal an off-center PNG completely.
+  const rodCenter = 287;
+  const travelWidth = Math.min(2 * rodCenter, Math.max(rodFrame.width,
+    imageWidth + 2 * Math.abs(270 + imageOffset.x - rodCenter)));
+  const minGapHalfPct = (minGapPx / travelWidth) * 50;
+  const effectiveLeftPct = Math.min(50 - minGapHalfPct, leftPct);
+  const effectiveRightPct = Math.max(50 + minGapHalfPct, rightPct);
+  // Measure the inner edge relative to the center after object-contain scaling.
+  const hand = !customRodImage && ROD_PRESETS.find(p => p.id === rodPreset && p.src);
+  const rodHeight = rodFrame.height * rodBase.height / 100;
+  const sizeFactor = rodSizePct / 100;
+  const stretchX = sizeFactor * rodWidthPx / rodBase.width;
+  const stretchY = sizeFactor * rodHeightPct / rodBase.height;
+  const scale = hand ? Math.min(rodBase.width / hand.width, rodHeight / hand.height) : 0;
+  const inset = rodBase.width / 2 - (hand ? (hand.width / 2 - hand.edge) * scale : 0);
+  const edge = pct => Math.max(0, Math.min(imageWidth, rodCenter + (pct - 50) * travelWidth / 100 - imageStyle.left));
+  const leftEdge = edge(effectiveLeftPct);
+  const rightEdge = edge(effectiveRightPct);
+  const revealClipPath = `inset(0 ${imageWidth - rightEdge}px 0 ${leftEdge}px)`;
+  const coverClipPath = `polygon(0 0, 100% 0, 100% 100%, ${rightEdge}px 100%, ${rightEdge}px 0, ${leftEdge}px 0, ${leftEdge}px 100%, 0 100%)`;
 
   return (
     <div className="w-full h-full flex flex-col md:flex-row bg-slate-950 text-slate-100 overflow-hidden select-none">
@@ -551,7 +898,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSymmetricOpen(100)}
+                  onClick={openAndReturn}
                   className="px-2 py-0.5 rounded-lg bg-sky-600/80 hover:bg-sky-500 text-[11px] font-semibold text-white cursor-pointer"
                 >
                   Mở hết
@@ -568,6 +915,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
             />
           </div>
 
+          <p className="text-[11px] text-slate-300 leading-relaxed">
+            Khi quay · P nhứ / dừng · T tách, khép rồi nhứ tiếp · Esc thoát
+          </p>
           {/* SECTION 1: IMAGES */}
           <div
             className={`${
@@ -674,10 +1024,113 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   </div>
                 )}
 
-                {/* Image size & aspect */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="flex flex-col gap-1 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2">
-                    <span className="text-[10px] font-semibold text-slate-400">Tỉ lệ khung ảnh</span>
+                <div className="grid gap-3 border-t border-slate-700 pt-3">
+                  <label className="flex items-center gap-2 cursor-pointer text-slate-200">
+                    <input type="checkbox" className="accent-sky-500" checked={darkStage}
+                      onChange={e => setDarkStage(e.target.checked)} />
+                    Nền đen vân dọc
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" className="accent-sky-500" checked={showChoices} onChange={e => {
+                      setShowChoices(e.target.checked);
+                      if (arrangingTop) setEditing(false);
+                    }} />
+                    Hiện hai ảnh và trái tim
+                  </label>
+                  {showChoices && <details onToggle={e => {
+                    if (!e.currentTarget.open && arrangingTop) setEditing(false);
+                  }}>
+                    <summary className="cursor-pointer text-sky-300">Chỉnh ảnh và trái tim phía trên</summary>
+                    <div className="grid gap-3 mt-3 rounded-xl bg-slate-950/50 p-2.5">
+                      <div className="grid grid-cols-2 gap-1">
+                        {TOP_ITEMS.map((item, i) => (
+                          <button key={item.name} type="button" aria-pressed={selected === i}
+                            onClick={() => setSelected(i)}
+                            className="py-2 cursor-pointer rounded-lg bg-slate-800 aria-pressed:bg-sky-600">
+                            {item.icon} {item.name}{!topItems[i].visible && ' (ẩn)'}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <label className="flex gap-2 items-center">
+                          <input type="checkbox" checked={activeItem.visible} onChange={e => {
+                            updateItem(selected, {visible: e.target.checked});
+                            if (arrangingTop) setEditing(false);
+                          }} />
+                          Hiện {TOP_ITEMS[selected].name.toLowerCase()}
+                        </label>
+                        <button type="button" className="text-sky-300 cursor-pointer"
+                          title={selected < CHOICE_KEYS.length ? 'Dùng lại ảnh màu và đặt lại vị trí, kích thước' : 'Đặt lại vị trí và kích thước'}
+                          onClick={() => resetTopItem(selected)}>Đặt lại</button>
+                      </div>
+                    {CHOICE_KEYS.map((key, i) => i === selected && (
+                      <div key={key} className="flex gap-2 items-center mb-2">
+                        <img className="w-10 h-10 object-contain" alt="" src={choices[i] || revealImage} />
+                        <label className="cursor-pointer p-2 bg-slate-800 rounded-lg">
+                          {i ? 'Thay ảnh bên phải' : 'Thay ảnh bên trái'}
+                          <input type="file" className="hidden" accept="image/*" onChange={async e => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            const url = await saveLocalImage(key, file);
+                            setChoices(prev => prev.map((v, j) => i === j ? url : v));
+                          }} />
+                        </label>
+                        {choices[i] && <button type="button" onClick={() => useRevealForChoice(i)}>Dùng ảnh màu</button>}
+                      </div>
+                    ))}
+                      {activeItem.visible && <>
+                        <LayoutField label="Cỡ" min={10} max={300} unit="%" value={activeItem.size}
+                          onChange={size => updateItem(selected, {size})} />
+                        <div className="flex justify-between">
+                          <LayoutField compact label="Tâm X" min={0} max={540} value={activeItem.x}
+                            onChange={x => updateItem(selected, {x})} />
+                          <LayoutField compact label="Tâm Y" min={0} max={960} value={activeItem.y}
+                            onChange={y => updateItem(selected, {y})} />
+                        </div>
+                        <button type="button" className="rounded-lg py-2 bg-sky-600 text-white font-semibold cursor-pointer"
+                          onClick={() => { stopTake(); setEditing(arrangingTop ? false : 'choices'); setMobileTab('stage'); }}>
+                          {arrangingTop ? 'Xong' : 'Kéo ảnh và tim trực tiếp'}
+                        </button>
+                      </>}
+                    </div>
+                  </details>}
+                  <div className="grid grid-cols-2 bg-slate-950/80 rounded-xl p-1 gap-1">
+                    {['Ảnh PNG', 'Nền xanh'].map((name, i) => (
+                      <button type="button" key={name} aria-pressed={editBlue === Boolean(i)}
+                        onClick={() => { setEditBlue(Boolean(i)); if (arrangingTop) setEditing(false); }}
+                        className="py-2 rounded-lg font-semibold text-slate-400 aria-pressed:bg-sky-600 aria-pressed:text-white cursor-pointer">
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                  {editBlue ? (
+                    <>
+                      <div className="space-y-2">
+                        <label className="flex items-center gap-2">
+                          Màu nền
+                          <span className="ml-auto font-mono text-xs uppercase text-slate-300">{panelColor}</span>
+                          <input type="color" aria-label="Màu nền tùy chỉnh" value={panelColor}
+                            onChange={e => setPanelColor(e.target.value)} className="w-9 h-7 cursor-pointer rounded" />
+                        </label>
+                        <div role="group" aria-label="Màu nền có sẵn" className="grid grid-cols-8 gap-1.5">
+                          {PANEL_COLORS.map(([name, color]) => (
+                            <button key={color} type="button" title={name} aria-label={name}
+                              aria-pressed={panelColor === color} onClick={() => setPanelColor(color)}
+                              style={{ backgroundColor: color }}
+                              className="flex h-8 items-center justify-center rounded-md cursor-pointer hover:ring-1 hover:ring-white aria-pressed:ring-2 aria-pressed:ring-white focus-visible:outline-offset-4">
+                              {panelColor === color && <Check size={16} strokeWidth={3} className="text-slate-950" />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <LayoutField label="Rộng" min={20} max={540} value={blue.width} onChange={width => setBlue({...blue, width})} />
+                      <LayoutField label="Cao" min={20} max={960} value={blue.height} onChange={height => setBlue({...blue, height})} />
+                    </>
+                  ) : (
+                    <>
+                      <LayoutField label="Cỡ ảnh" min={10} max={150} unit="%" value={imageWidthPct} onChange={setImageWidthPct} />
+                      <label className="flex items-center justify-between text-slate-300">Tỉ lệ khung ảnh
                     <select
                       value={imageAspect}
                       onChange={(e) => setImageAspect(e.target.value)}
@@ -689,21 +1142,18 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       <option value="4/3">4:3 (Ngang)</option>
                       <option value="9/16">9:16 (Toàn khung)</option>
                     </select>
+                      </label>
+                    </>
+                  )}
+                  <div className="flex items-center justify-between gap-1">
+                    <LayoutField compact label="X" min={-270} max={270} value={position.x} onChange={x => moveLayer(x, position.y)} />
+                    <LayoutField compact label="Y" min={-480} max={480} value={position.y} onChange={y => moveLayer(position.x, y)} />
+                    <button type="button" className="text-sky-300 cursor-pointer hover:underline" onClick={() => moveLayer(0, 0)}>Căn giữa</button>
                   </div>
-                  <div className="flex flex-col gap-1 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2">
-                    <div className="flex items-center justify-between text-[10px] font-semibold text-slate-400">
-                      <span>Kích thước ảnh</span>
-                      <span className="text-sky-300">{imageWidthPct}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="50"
-                      max="100"
-                      value={imageWidthPct}
-                      onChange={(e) => setImageWidthPct(Number(e.target.value))}
-                      className="accent-sky-400 cursor-pointer mt-1"
-                    />
-                  </div>
+                  <button type="button" className="rounded-lg py-2 bg-sky-500/15 text-sky-200 font-semibold hover:bg-sky-500/30 cursor-pointer"
+                    onClick={() => { stopTake(); setEditing(editing !== true); setMobileTab('stage'); }}>
+                    {editing === true ? 'Xong' : editBlue ? 'Kéo nền trực tiếp' : 'Kéo ảnh trực tiếp'}
+                  </button>
                 </div>
               </div>
             )}
@@ -730,7 +1180,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               <div className="p-3.5 pt-2 md:pt-0 flex flex-col gap-3 text-xs">
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[11px] font-semibold text-slate-400">Mẫu que</span>
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5">
                     {ROD_PRESETS.map((p) => (
                       <button
                         key={p.id}
@@ -764,73 +1214,19 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   </label>
                 </div>
 
-                {/* Rod dimensions */}
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="flex flex-col gap-1 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2 text-[11px] text-slate-300">
-                    <span className="flex justify-between">
-                      <span>Rộng que</span>
-                      <b className="text-sky-300">{rodWidthPx}px</b>
-                    </span>
-                    <input
-                      type="range"
-                      min="20"
-                      max="340"
-                      value={rodWidthPx}
-                      onChange={(e) => setRodWidthPx(Number(e.target.value))}
-                      className="accent-sky-400 cursor-pointer"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2 text-[11px] text-slate-300">
-                    <span className="flex justify-between">
-                      <span>Cao que</span>
-                      <b className="text-sky-300">{rodHeightPct}%</b>
-                    </span>
-                    <input
-                      type="range"
-                      min="60"
-                      max="160"
-                      value={rodHeightPct}
-                      onChange={(e) => setRodHeightPct(Number(e.target.value))}
-                      className="accent-sky-400 cursor-pointer"
-                    />
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="flex flex-col gap-1 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2 text-[11px] text-slate-300">
-                    <span className="flex justify-between">
-                      <span>Vị trí dọc que</span>
-                      <b className="text-amber-300">{rodOffsetYPx}px</b>
-                    </span>
-                    <input
-                      type="range"
-                      min="-120"
-                      max="140"
-                      value={rodOffsetYPx}
-                      onChange={(e) => setRodOffsetYPx(Number(e.target.value))}
-                      className="accent-amber-400 cursor-pointer"
-                    />
-                  </label>
-                  <div className="flex flex-col gap-1 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2 text-[11px] text-slate-300">
-                    <span className="flex justify-between items-center">
-                      <span>Khe hở nhỏ nhất</span>
-                      <NumberInput
-                        value={minGapPx}
-                        onChange={(v) => setMinGapPx(Math.max(0, Math.min(40, v)))}
-                        min={0}
-                        max={40}
-                        className="w-12 text-center bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-sky-300 font-bold"
-                      />
-                    </span>
-                    <input
-                      type="range"
-                      min="0"
-                      max="40"
-                      value={minGapPx}
-                      onChange={(e) => setMinGapPx(Number(e.target.value))}
-                      className="accent-sky-400 cursor-pointer"
-                    />
+                <div className="grid gap-3 border-t border-slate-700 pt-3">
+                  <div className="flex items-center justify-between">
+                    <strong>Chỉnh hai que</strong>
+                    <button type="button" className="text-sky-300 hover:underline cursor-pointer" onClick={() => {
+                      setRodSizePct(87);
+                      setRodOffsetYPx(26);
+                      setMinGapPx(6);
+                    }}>Đặt lại</button>
                   </div>
+                  <p className="text-[11px] text-slate-400">Nhập số hoặc kéo nhiều lần để chỉnh tiếp. Giữ Shift khi bấm − / + để đổi 10 đơn vị.</p>
+                  <RodControl label="Kích thước que" value={rodSizePct} min={1} span={50} unit="%" onChange={setRodSizePct} />
+                  <RodControl label="Lên / xuống" value={rodOffsetYPx} span={180} onChange={setRodOffsetYPx} />
+                  <RodControl label="Khe tối thiểu" value={minGapPx} min={0} span={50} onChange={setMinGapPx} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -898,30 +1294,20 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
             : 'flex-1 min-h-0 w-full relative bg-slate-950 p-2 sm:p-4'
         }`}
       >
-        {is916Mode && (
-          <button
-            type="button"
-            onClick={() => setIs916Mode(false)}
-            className="fixed top-3 right-3 z-[60] p-2 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white border border-white/20 backdrop-blur-sm opacity-30 hover:opacity-100 transition-opacity cursor-pointer shadow-lg"
-            title="Thoát chế độ 9:16 (ESC)"
-          >
-            <X size={16} />
-          </button>
-        )}
-
         <div
           ref={stageBoxRef}
+          onDoubleClick={is916Mode ? exitStage : undefined}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
           onWheel={handleWheel}
           className={`relative overflow-hidden flex items-center justify-center touch-none ${
             is916Mode
-              ? 'w-full h-full'
+              ? 'w-full h-full cursor-none [&_*]:!cursor-none'
               : 'transition-all duration-300 rounded-2xl border border-slate-700/90 shadow-2xl'
           }`}
           style={{
-            backgroundColor: '#0f172a',
+            backgroundColor: is916Mode ? '#000' : '#0f172a',
             touchAction: 'none',
             ...(is916Mode
               ? {}
@@ -931,34 +1317,32 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 })
           }}
         >
-          <StageBackgroundOverlay />
+          {!darkStage && <StageBackgroundOverlay />}
 
           {/* 540x960 CANVAS */}
           <div
-            className="relative z-10 shrink-0 flex items-center justify-center"
+            className="relative z-10 shrink-0 flex items-center justify-center overflow-hidden"
             style={{
+              backgroundImage: darkStage ? 'url(' + darkTexture + ')' : undefined,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
               width: '540px',
               height: '960px',
               transform: `rotate(${isPortraitStage ? 0 : -90}deg) scale(${stageScale})`,
               transformOrigin: 'center center'
             }}
           >
-            {/* Main Reveal Frame */}
-            <div
-              ref={imageAreaRef}
-              onPointerDown={(e) => startDrag(e, 'symmetric')}
-              className="relative flex items-center justify-center cursor-ew-resize"
-              style={{
-                width: `${imageWidthPct}%`,
-                aspectRatio: imageAspect
-              }}
-            >
+            <div className="absolute cursor-ew-resize"
+              onPointerDown={e => startDrag(e, 'symmetric')}
+              style={{...blueStyle, backgroundColor: panelColor}} />
+            <div className="absolute cursor-ew-resize" style={imageStyle}
+              onPointerDown={e => startDrag(e, 'symmetric')}>
               {/* COVER LAYER (outside the 2 rods) */}
-              <div className="absolute inset-0 rounded-xl overflow-hidden shadow-2xl border border-white/10">
+              <div className="absolute inset-0 overflow-hidden isolate" style={{clipPath: arranging ? 'inset(100%)' : coverClipPath}}>
                 <img
                   src={coverMode === 'custom' ? coverImage : revealImage}
                   alt="Lớp phủ ngoài"
-                  className="w-full h-full object-cover pointer-events-none select-none"
+                  className="w-full h-full object-contain pointer-events-none select-none"
                   style={
                     coverMode === 'auto_dark'
                       ? { filter: 'brightness(0.28) contrast(1.15)' }
@@ -970,26 +1354,44 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 {coverMode === 'auto_tint' && (
                   <div
                     className="absolute inset-0 pointer-events-none"
-                    style={{ backgroundColor: coverTintColor, opacity: 0.72, mixBlendMode: 'multiply' }}
+                    style={{
+                      backgroundColor: coverTintColor,
+                      opacity: 0.72,
+                      mixBlendMode: 'multiply',
+                      maskImage: `url("${revealImage}")`,
+                      maskSize: 'contain',
+                      maskPosition: 'center',
+                      maskRepeat: 'no-repeat'
+                    }}
                   />
                 )}
               </div>
 
-              {/* REVEAL LAYER (clipped strictly between Left Rod and Right Rod!) */}
+              {/* Both PNGs share the same geometry and expose the independent background. */}
               <div
-                className="absolute inset-0 rounded-xl overflow-hidden pointer-events-none"
+                className="absolute inset-0 overflow-hidden pointer-events-none"
                 style={{
-                  clipPath: revealClipPath,
-                  WebkitClipPath: revealClipPath
+                  clipPath: arranging ? 'none' : revealClipPath
                 }}
               >
                 <img
                   src={revealImage}
                   alt="Ảnh màu bên dưới"
-                  className="w-full h-full object-cover pointer-events-none select-none"
+                  className="w-full h-full object-contain pointer-events-none select-none"
                 />
               </div>
 
+            </div>
+            {showChoices && topItems.map((item, i) => item.visible && (
+              <div key={i} className="absolute z-10 pointer-events-none grid place-items-center"
+                style={itemStyle(i, item)}>
+                {i < 2 ? <img className="absolute inset-0 w-full h-full object-contain"
+                  src={choices[i] || revealImage} alt={TOP_ITEMS[i].name} /> :
+                  <span style={{fontSize: 37 * item.size / 100, lineHeight: 1}}>{TOP_ITEMS[i].icon}</span>}
+              </div>
+            ))}
+            <div ref={imageAreaRef} hidden={arranging} className="relative shrink-0 pointer-events-none"
+              style={{width: travelWidth, height: rodFrame.height, left: rodCenter - 270}}>
               {/* Subtle inner glow edges along the reveal slit */}
               {glowEnabled && (
                 <>
@@ -1015,20 +1417,19 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               {/* LEFT ROD */}
               <div
                 onPointerDown={(e) => startDrag(e, 'left')}
-                className="absolute z-30 cursor-grab active:cursor-grabbing"
+                className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing"
                 style={{
                   left: `${effectiveLeftPct}%`,
-                  top: `${rodOffsetYPx}px`,
-                  width: `${rodWidthPx}px`,
-                  height: `${rodHeightPct}%`,
-                  transform:
-                    !customRodImage && rodPreset === 'hand_katana'
-                      ? 'translateX(-90%)'
-                      : 'translateX(-50%)'
+                  top: rodOffsetYPx + (motion?.left ?? 0),
+                  width: rodBase.width,
+                  height: rodHeight,
+                  transformOrigin: `${rodBase.width - inset}px 0`,
+                  transform: `translateX(${inset - rodBase.width}px) scale(${stretchX}, ${stretchY})`
                 }}
               >
                 <RodGraphic
                   preset={rodPreset}
+                  hand={hand}
                   side="left"
                   glowColor={glowColor}
                   glowEnabled={glowEnabled}
@@ -1039,20 +1440,19 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               {/* RIGHT ROD */}
               <div
                 onPointerDown={(e) => startDrag(e, 'right')}
-                className="absolute z-30 cursor-grab active:cursor-grabbing"
+                className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing"
                 style={{
                   left: `${effectiveRightPct}%`,
-                  top: `${rodOffsetYPx}px`,
-                  width: `${rodWidthPx}px`,
-                  height: `${rodHeightPct}%`,
-                  transform:
-                    !customRodImage && rodPreset === 'hand_katana'
-                      ? 'translateX(-10%)'
-                      : 'translateX(-50%)'
+                  top: rodOffsetYPx + (motion?.right ?? 0),
+                  width: rodBase.width,
+                  height: rodHeight,
+                  transformOrigin: `${inset}px 0`,
+                  transform: `translateX(${-inset}px) scale(${stretchX}, ${stretchY})`
                 }}
               >
                 <RodGraphic
                   preset={rodPreset}
+                  hand={hand}
                   side="right"
                   glowColor={glowColor}
                   glowEnabled={glowEnabled}
@@ -1060,14 +1460,44 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 />
               </div>
             </div>
+            {arrangingTop && topItems.map((item, i) => item.visible && (
+              <div key={i} className="absolute z-40 cursor-move touch-none"
+                style={{...itemStyle(i, item), outline: selected === i ? '2px dashed #38bdf8' : '1px dashed #ffffff80'}}
+                onPointerDown={e => beginLayoutDrag(e, i)}>
+                {selected === i && <span data-resize="true"
+                  className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize">↘</span>}
+              </div>
+            ))}
+            {arranging && !arrangingTop && (
+              <div className="absolute inset-0 z-40 cursor-move touch-none" onPointerDown={beginLayoutDrag}>
+                <div className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
+                  style={editBlue ? blueStyle : imageStyle}>
+                  <span data-resize="true" className="absolute right-0 bottom-0 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize">↘</span>
+                </div>
+              </div>
+            )}
           </div>
 
+          {arranging && (
+            <div className="absolute bottom-3 z-50 flex items-center gap-3 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs">
+              <span>Kéo {arrangingTop ? 'ảnh hoặc tim' : editBlue ? 'nền' : 'ảnh'} để di chuyển · Kéo góc để đổi cỡ</span>
+              <button type="button" onClick={() => setEditing(false)} className="px-3 py-2 rounded-lg bg-sky-600 font-bold cursor-pointer">Xong</button>
+            </div>
+          )}
           {/* Floating Stage Controls */}
-          {!is916Mode && (
+          {!arranging && !is916Mode && (
             <div
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-slate-900/85 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/15 shadow-xl"
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 whitespace-nowrap bg-slate-900/85 backdrop-blur-md px-2 py-1.5 rounded-full border border-white/15 shadow-xl"
             >
+              <button
+                type="button"
+                onClick={toggleTake}
+                title="Nhứ liên tục hoặc dừng (P)"
+                className="px-2 py-1 rounded-full bg-sky-600 text-white text-[11px] font-bold cursor-pointer"
+              >
+                {motion ? 'Dừng' : 'Nhứ (P)'}
+              </button>
               <button
                 type="button"
                 onClick={handleReset}
@@ -1081,18 +1511,18 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               </span>
               <button
                 type="button"
-                onClick={() => setSymmetricOpen(currentOpenPct >= 95 ? 0 : 100)}
+                onClick={openAndReturn}
                 className="px-3 py-1 rounded-full bg-gradient-to-r from-sky-500 to-cyan-500 text-white text-[11px] font-bold cursor-pointer shadow"
               >
-                {currentOpenPct >= 95 ? 'Thu vào' : 'Tách hết'}
+                Tách hết (T)
               </button>
               <button
                 type="button"
-                onClick={() => setIs916Mode(!is916Mode)}
+                onClick={() => setIs916Mode(true)}
                 className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                title="Phóng to 9:16"
+                title="Khởi chạy để quay video"
               >
-                {is916Mode ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                <Maximize2 size={13} />
               </button>
             </div>
           )}

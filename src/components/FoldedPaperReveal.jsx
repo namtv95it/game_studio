@@ -1,3 +1,4 @@
+import gripImage from '../assets/hand/tay-gap-anh.png';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Upload, Play, RotateCcw, Volume2, VolumeX, Sparkles, Sliders, 
@@ -135,6 +136,38 @@ const DEFAULT_SECRET_IMAGE = 'https://raw.githubusercontent.com/PokeAPI/sprites/
 const STORAGE_KEY = 'folded_paper_settings_v2';
 const COVER_KEY = 'folded_paper_cover';
 const SECRET_KEY = 'folded_paper_secret';
+
+// The contact line at x=958 is fixed to the paper edge. Only the thumb
+// crosses that line on the visible side of the sheet.
+function PaperGrip({ right, shift, scale, transition }) {
+  const clipId = React.useId().replace(/:/g, '');
+  const width = 254 * scale / 100;
+  const ratio = width / 1672;
+  return (
+    <div aria-hidden="true" className="absolute z-20 pointer-events-none select-none"
+      style={{
+        [right ? 'right' : 'left']: 0,
+        top: '52%',
+        transform: 'translateX(' + (right ? shift : -shift) + 'px)',
+        transition, willChange: 'transform'
+      }}>
+      <svg width={width} height={941 * ratio} viewBox="0 0 1672 941"
+        className="absolute max-w-none"
+        style={{
+          [right ? 'right' : 'left']: -958 * ratio,
+          top: -290 * ratio,
+          transform: right ? 'scaleX(-1)' : undefined
+        }}>
+        <defs>
+          <clipPath id={clipId}>
+            <path d="M0 0 H1330 V170 Q1316 211 1265 232 Q1160 292 1078 273 Q1010 292 992 291 L958 308 V941 H0 Z" />
+          </clipPath>
+        </defs>
+        <image href={gripImage} width="1672" height="941" clipPath={'url(#' + clipId + ')'} />
+      </svg>
+    </div>
+  );
+}
 
 export default function FoldedPaperReveal({ is916Mode: propIs916Mode, setIs916Mode: propSetIs916Mode }) {
   const getSaved = () => {
@@ -944,52 +977,10 @@ export default function FoldedPaperReveal({ is916Mode: propIs916Mode, setIs916Mo
                 )}
               </div>
 
-              {/* === LỚP 4: 2 BÀN TAY CẦM 2 MÉP GIẤY KÉO MỞ (REALISTIC HOLDING HANDS) === */}
-              {showHands && (
-                <>
-                  {/* Bàn tay trái (bám vào mép ngoài cánh trái) */}
-                  <div
-                    className="absolute z-20 pointer-events-none select-none"
-                    style={{
-                      left: `${-28 - currentShiftX}px`,
-                      top: '52%',
-                      transform: `translateY(-50%) scale(${handScale / 100})`,
-                      transformOrigin: 'center center',
-                      transition: getTransitionStyle(),
-                      willChange: 'transform, left',
-                      filter: 'drop-shadow(0 8px 12px rgba(0,0,0,0.35))'
-                    }}
-                  >
-                    <svg width="76" height="88" viewBox="0 0 76 88" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M 0 30 Q 18 26, 38 28 Q 50 30, 56 38 Q 62 46, 56 56 Q 48 68, 30 68 L 0 65 Z" fill="#f8b68a" stroke="#4a2511" strokeWidth="3" />
-                      <path d="M 36 28 C 48 20, 68 28, 72 40 C 75 50, 64 62, 50 60 C 44 59, 40 50, 42 42 Z" fill="#ffd1b3" stroke="#4a2511" strokeWidth="3.5" />
-                      <ellipse cx="64" cy="38" rx="5" ry="7" fill="#fff0e6" stroke="#c48a6a" strokeWidth="1.5" transform="rotate(15 64 38)" />
-                      <path d="M 48 36 Q 52 40, 50 46" stroke="#c48a6a" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
-                  </div>
-
-                  {/* Bàn tay phải (bám vào mép ngoài cánh phải) */}
-                  <div
-                    className="absolute z-20 pointer-events-none select-none"
-                    style={{
-                      right: `${-28 - currentShiftX}px`,
-                      top: '52%',
-                      transform: `translateY(-50%) scaleX(-1) scale(${handScale / 100})`,
-                      transformOrigin: 'center center',
-                      transition: getTransitionStyle(),
-                      willChange: 'transform, right',
-                      filter: 'drop-shadow(0 8px 12px rgba(0,0,0,0.35))'
-                    }}
-                  >
-                    <svg width="76" height="88" viewBox="0 0 76 88" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M 0 30 Q 18 26, 38 28 Q 50 30, 56 38 Q 62 46, 56 56 Q 48 68, 30 68 L 0 65 Z" fill="#f8b68a" stroke="#4a2511" strokeWidth="3" />
-                      <path d="M 36 28 C 48 20, 68 28, 72 40 C 75 50, 64 62, 50 60 C 44 59, 40 50, 42 42 Z" fill="#ffd1b3" stroke="#4a2511" strokeWidth="3.5" />
-                      <ellipse cx="64" cy="38" rx="5" ry="7" fill="#fff0e6" stroke="#c48a6a" strokeWidth="1.5" transform="rotate(15 64 38)" />
-                      <path d="M 48 36 Q 52 40, 50 46" stroke="#c48a6a" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
-                  </div>
-                </>
-              )}
+              {showHands && [false, true].map(right => (
+                <PaperGrip key={String(right)} right={right} scale={handScale}
+                  shift={currentShiftX} transition={getTransitionStyle()} />
+              ))}
 
             </div>
           </div>

@@ -23,20 +23,24 @@ const HAND_SPRITE_MODULES = import.meta.glob('../assets/hand/*.{webp,png,jpg,jpe
   import: 'default'
 });
 
+const DEFAULT_HAND_PACK_ID = '3-ban-tay-that';
+// Normalized contact points in the three 724px frames: index, glide, pinch.
+const REAL_HAND_ANCHORS = [[0.39, 0.04], [0.365, 0.065], [0.275, 0.125]];
 const HAND_PACKS = Object.entries(HAND_SPRITE_MODULES)
+  .filter(([filePath]) => !filePath.endsWith('/tay-gap-anh.png'))
   .map(([filePath, url]) => {
     const fileName = filePath.split('/').pop() || 'hand';
     const id = fileName.replace(/\.[^/.]+$/, '');
-    const label = id === '3-ban-tay-mac-dinh' ? 'Mặc định' : id.replace(/^3-ban-tay-/, 'Mẫu ');
+    const label = id === DEFAULT_HAND_PACK_ID ? 'Tay thật' :
+      id === '3-ban-tay-mac-dinh' ? 'Tay minh họa' : id.replace(/^3-ban-tay-/, 'Mẫu ');
     return { id, label, url };
   })
   .sort((a, b) => {
-    if (a.id === '3-ban-tay-mac-dinh') return -1;
-    if (b.id === '3-ban-tay-mac-dinh') return 1;
+    if (a.id === DEFAULT_HAND_PACK_ID) return -1;
+    if (b.id === DEFAULT_HAND_PACK_ID) return 1;
     return a.id.localeCompare(b.id);
   });
 
-const DEFAULT_HAND_PACK_ID = HAND_PACKS[0]?.id || '3-ban-tay-mac-dinh';
 
 const getHandSpriteBgPos = (stateKey) => {
   if (stateKey === 'move') return '50% 50%';
@@ -370,12 +374,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   const [imageBorderWidth, setImageBorderWidth] = useState(initialMeta?.imageBorderWidth ?? 0);
   const [imageBorderColor, setImageBorderColor] = useState(initialMeta?.imageBorderColor ?? '#0f172a');
   const [imageBorderStyle, setImageBorderStyle] = useState(initialMeta?.imageBorderStyle ?? 'solid');
-  const [handSize, setHandSize] = useState(initialMeta?.handSize ?? 52);
+  const [handSize, setHandSize] = useState(initialMeta?.realHandVersion ? initialMeta.handSize ?? 144 : 144);
   const [handFlipX, setHandFlipX] = useState(initialMeta?.handFlipX ?? false);
   const [handFlipY, setHandFlipY] = useState(initialMeta?.handFlipY ?? false);
   const [handRotation, setHandRotation] = useState(initialMeta?.handRotation ?? 0);
   const [selectedHandPackId, setSelectedHandPackId] = useState(
-    initialMeta?.selectedHandPackId ?? DEFAULT_HAND_PACK_ID
+    initialMeta?.realHandVersion ? initialMeta.selectedHandPackId ?? DEFAULT_HAND_PACK_ID : DEFAULT_HAND_PACK_ID
   );
   const [handGridCols, setHandGridCols] = useState(initialMeta?.handGridCols ?? 3);
   const [customHandSheet, setCustomHandSheet] = useState(null);
@@ -596,6 +600,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         imageBorderWidth,
         imageBorderColor,
         imageBorderStyle,
+        realHandVersion: 1,
         handSize,
         handFlipX,
         handFlipY,
@@ -875,6 +880,11 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     setTopSpacerPx(0);
   };
 
+  const handFrame = !isDragging ? 0 : activeDragMode === 'fold_down' ? 2 : activeDragMode === 'pull_up' ? 1 : 0;
+  const realistic = selectedHandPackId === DEFAULT_HAND_PACK_ID;
+  const [fingerX, fingerY] = realistic ? REAL_HAND_ANCHORS[handFrame] : [0.5, 0.45];
+  const anchorX = 100 * (handFlipX ? 1 - fingerX : fingerX);
+  const anchorY = 100 * (handFlipY ? 1 - fingerY : fingerY);
   const activeHandSheetUrl =
     (selectedHandPackId === 'custom' && customHandSheet) ||
     HAND_PACKS.find((p) => p.id === selectedHandPackId)?.url ||
@@ -900,7 +910,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     await removeLocalImage('story_hand_sheet');
     setCustomHandSheet(null);
     setSelectedHandPackId(DEFAULT_HAND_PACK_ID);
-    setHandSize(52);
+    setHandSize(144);
     setHandFlipX(false);
     setHandFlipY(false);
     setHandRotation(0);
@@ -1065,7 +1075,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
             theme, width: paperWidthPct, aspect: aw / ah, margin: contentMarginTopPx,
             paper: showPaperBg, crease: showFoldCrease, round: paperRoundedCorners, gap: panelGapPx,
             borderWidth: imageBorderWidth, borderColor: imageBorderColor, borderStyle: imageBorderStyle,
-            hand: { src: activeHandSheetUrl, size: handSize, flipX: handFlipX, flipY: handFlipY, rotation: handRotation },
+            hand: { src: activeHandSheetUrl, size: handSize, flipX: handFlipX, flipY: handFlipY, rotation: handRotation,
+              anchors: realistic ? REAL_HAND_ANCHORS : undefined },
             intro: {
               title: channelIntroTitle, subtitle: channelIntroSubtitle, color: channelIntroTextColor,
               bg: channelIntroBgColor, paper: channelIntroUsePaperBg, template: channelIntroTemplate,
@@ -2708,7 +2719,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                       {HAND_PACKS[0]?.url && (
                         <a
                           href={HAND_PACKS[0].url}
-                          download="3-ban-tay-mac-dinh.webp"
+                          download="3-ban-tay-that.png"
                           className="px-2 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-[10px] font-semibold cursor-pointer flex items-center gap-1"
                           title="Tải về ảnh bàn tay mặc định để tham khảo kích thước"
                         >
@@ -2765,7 +2776,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                           type="button"
                           onClick={() => setSelectedHandPackId(pack.id)}
                           title={pack.label}
-                          className={`aspect-square p-1.5 rounded-xl border flex items-center justify-center cursor-pointer transition-all ${active
+                          className={`relative aspect-square p-1.5 rounded-xl border flex items-center justify-center cursor-pointer transition-all ${active
                               ? 'bg-emerald-500/20 border-emerald-400 ring-1 ring-emerald-400/60'
                               : 'bg-slate-800/70 border-slate-700 hover:border-slate-500'
                             }`}
@@ -2779,6 +2790,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                               backgroundRepeat: 'no-repeat'
                             }}
                           />
+                          {pack.id === DEFAULT_HAND_PACK_ID && <span className="absolute bottom-0.5 rounded bg-slate-950/90 px-1 text-[10px] text-emerald-300">Tay thật</span>}
                         </button>
                       );
                     })}
@@ -4191,10 +4203,10 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               style={{
                 left: `${dragPointerPos.x}px`,
                 top: `${dragPointerPos.y}px`,
-                transition: isDragging ? 'transform 110ms ease-out' : 'left 65ms ease-out, top 65ms ease-out, transform 150ms ease-out',
-                transform: `translate(-50%, -45%) rotate(${(isPortraitStage || rotateImagesUpright ? 0 : -90) + handRotation}deg)`,
-                transformOrigin: 'center center',
-                filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.35))'
+                transition: isDragging || realistic ? 'none' : 'left 65ms ease-out, top 65ms ease-out',
+                transform: `translate(-${anchorX}%, -${anchorY}%) rotate(${(isPortraitStage || rotateImagesUpright ? 0 : -90) + handRotation}deg)`,
+                transformOrigin: `${anchorX}% ${anchorY}%`,
+                filter: realistic ? 'none' : 'drop-shadow(0 6px 10px rgba(0,0,0,0.35))'
               }}
             >
               <div
@@ -4204,13 +4216,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   height: `${handSize}px`,
                   backgroundImage: `url("${activeHandSheetUrl}")`,
                   backgroundSize: '300% 100%',
-                  backgroundPosition: getHandSpriteBgPos(
-                    isDragging && activeDragMode === 'fold_down'
-                      ? 'fold'
-                      : isDragging && activeDragMode === 'pull_up'
-                        ? 'move'
-                        : 'normal'
-                  ),
+                  backgroundPosition: `${handFrame * 50}% 50%`,
                   backgroundRepeat: 'no-repeat',
                   transform: `scale(${handFlipX ? -1 : 1}, ${handFlipY ? -1 : 1})`
                 }}

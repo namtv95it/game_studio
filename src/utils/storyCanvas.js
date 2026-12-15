@@ -416,7 +416,8 @@ function drawHand(ctx, story, scene, time, p) {
   ctx.shadowColor = '#140c2480';
   ctx.shadowBlur = 9 + 12 * approach;
   ctx.shadowOffsetY = 6 + 8 * approach;
-  ctx.drawImage(hand, frame * frameWidth, 0, frameWidth, hand.naturalHeight, -size / 2, -size * 0.45, size, size);
+  const [anchorX, anchorY] = style.hand.anchors?.[frame] ?? [0.5, 0.45];
+  ctx.drawImage(hand, frame * frameWidth, 0, frameWidth, hand.naturalHeight, -size * anchorX, -size * anchorY, size, size);
   ctx.restore();
 }
 
