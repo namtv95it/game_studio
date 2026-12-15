@@ -431,6 +431,31 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [syncSymmetric, setSyncSymmetric] = useState(initialMeta?.syncSymmetric ?? true);
   const [glowEnabled, setGlowEnabled] = useState(initialMeta?.glowEnabled ?? false);
   const [glowColor, setGlowColor] = useState(initialMeta?.glowColor ?? '#38bdf8');
+  const [dragUploadZone, setDragUploadZone] = useState(null);
+
+  const makeImageDropProps = (zoneId, onFile) => ({
+    onDragOver: (e) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        if (dragUploadZone !== zoneId) setDragUploadZone(zoneId);
+      }
+    },
+    onDragLeave: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget) && dragUploadZone === zoneId) {
+        setDragUploadZone(null);
+      }
+    },
+    onDrop: (e) => {
+      const file = Array.from(e.dataTransfer?.files || []).find((f) => f.type.startsWith('image/'));
+      if (file) {
+        e.preventDefault();
+        e.stopPropagation();
+        setDragUploadZone(null);
+        onFile(file);
+      }
+    }
+  });
 
   // Position of Left and Right rods in percentage of image width:
   // leftPct: 0..50 (0 = far left edge, 50 = center)
@@ -589,7 +614,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
         setLeftPct(50 - sampleTrack(left.horizontal, ms));
         setRightPct(50 + sampleTrack(right.horizontal, ms));
       }
-      setMotion({ left: sampleTrack(left.vertical, ms), right: sampleTrack(right.vertical, ms) });
+      setMotion({ left: sampleTrack(left.vertical, ms), right: sampleTrack(right.vertical, ms), teasing: tease });
       frameRef.current = requestAnimationFrame(tick);
     }
     tick(start);
@@ -717,13 +742,31 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     };
   };
 
+  const getTopGroupBounds = (items) => {
+    const boxes = items.map((it, i) => (it.visible ? itemStyle(i, it) : null)).filter(Boolean);
+    if (boxes.length === 0) return null;
+    const left = Math.min(...boxes.map(b => b.left));
+    const top = Math.min(...boxes.map(b => b.top));
+    const right = Math.max(...boxes.map(b => b.left + b.width));
+    const bottom = Math.max(...boxes.map(b => b.top + b.height));
+    return {
+      left,
+      top,
+      width: right - left,
+      height: bottom - top,
+      cx: (left + right) / 2,
+      cy: (top + bottom) / 2
+    };
+  };
+
   const beginLayoutDrag = (e, index, groupAll = false) => {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     if (!groupAll && index !== undefined) setSelected(index);
     dragInfoRef.current = {
-      mode: 'layout', resize: !groupAll && e.target.dataset.resize === 'true',
+      mode: 'layout', resize: e.target.dataset.resize === 'true',
       groupAll,
+      groupBounds: groupAll ? getTopGroupBounds(topItems) : null,
       itemsSnapshot: groupAll ? topItems.map(it => ({...it})) : null,
       index, item: !groupAll ? topItems[index] : null,
       x: e.clientX, y: e.clientY, position, size: imageWidthPct
@@ -749,11 +792,22 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       const x = isRotated90 ? -dy : dx;
       const y = isRotated90 ? dx : dy;
       if (info.groupAll && info.itemsSnapshot) {
-        setTopItems(info.itemsSnapshot.map(it => ({
-          ...it,
-          x: clamp(it.x + x, 0, 540),
-          y: clamp(it.y + y, 0, 960)
-        })));
+        if (info.resize && info.groupBounds) {
+          const { width: bw, height: bh, cx, cy } = info.groupBounds;
+          const scaleFactor = clamp(1 + 2 * (x * bw + y * bh) / Math.max(1, bw * bw + bh * bh), 0.25, 3);
+          setTopItems(info.itemsSnapshot.map(it => ({
+            ...it,
+            x: clamp(cx + (it.x - cx) * scaleFactor, 0, 540),
+            y: clamp(cy + (it.y - cy) * scaleFactor, 0, 960),
+            size: clamp(it.size * scaleFactor, 10, 300)
+          })));
+        } else {
+          setTopItems(info.itemsSnapshot.map(it => ({
+            ...it,
+            x: clamp(it.x + x, 0, 540),
+            y: clamp(it.y + y, 0, 960)
+          })));
+        }
       } else if (info.item) {
         const {index, item} = info;
         if (info.resize) {
@@ -824,8 +878,10 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     imageWidth + 2 * Math.abs(270 + imageOffset.x - rodCenter)));
   const minGapHalfPct = (Math.min(minGapPx, maxGapPx) / travelWidth) * 50;
   const maxGapHalfPct = (maxGapPx / travelWidth) * 50;
-  const effectiveLeftPct = Math.max(50 - maxGapHalfPct, Math.min(50 - minGapHalfPct, leftPct));
-  const effectiveRightPct = Math.min(50 + maxGapHalfPct, Math.max(50 + minGapHalfPct, rightPct));
+  const rawLeftPct = Math.min(50 - minGapHalfPct, leftPct);
+  const rawRightPct = Math.max(50 + minGapHalfPct, rightPct);
+  const effectiveLeftPct = motion?.teasing ? Math.max(50 - maxGapHalfPct, rawLeftPct) : rawLeftPct;
+  const effectiveRightPct = motion?.teasing ? Math.min(50 + maxGapHalfPct, rawRightPct) : rawRightPct;
   // Measure the inner edge relative to the center after object-contain scaling.
   const hand = !customRodImage && ROD_PRESETS.find(p => p.id === rodPreset && p.src);
   const rodHeight = rodFrame.height * rodBase.height / 100;
@@ -964,7 +1020,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
             {(activeSection === 'images' || mobileTab === 'images') && (
               <div className="p-3.5 pt-2 md:pt-0 flex flex-col gap-3 text-xs">
                 {/* Reveal Image */}
-                <div className="flex items-center gap-2.5 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2">
+                <div
+                  {...makeImageDropProps('reveal', handleUploadReveal)}
+                  className={`flex items-center gap-2.5 border rounded-xl p-2 transition-colors ${
+                    dragUploadZone === 'reveal'
+                      ? 'bg-sky-500/20 border-sky-400 border-dashed ring-1 ring-sky-400/50'
+                      : 'bg-slate-800/50 border-slate-700/70'
+                  }`}
+                >
                   <img
                     src={revealImage}
                     alt="Ảnh màu bên dưới"
@@ -972,6 +1035,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   />
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-slate-200">Ảnh màu (hiện ở giữa 2 que)</div>
+                    <div className="text-[10px] text-slate-400">Kéo thả ảnh vào đây hoặc bấm tải lên</div>
                     <label className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/40 text-sky-200 text-[11px] font-semibold cursor-pointer">
                       <Upload size={11} /> Tải ảnh màu
                       <input
@@ -1014,7 +1078,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 </div>
 
                 {coverMode === 'custom' && (
-                  <div className="flex items-center gap-2.5 bg-slate-800/50 border border-slate-700/70 rounded-xl p-2">
+                  <div
+                    {...makeImageDropProps('cover', handleUploadCover)}
+                    className={`flex items-center gap-2.5 border rounded-xl p-2 transition-colors ${
+                      dragUploadZone === 'cover'
+                        ? 'bg-amber-500/20 border-amber-400 border-dashed ring-1 ring-amber-400/50'
+                        : 'bg-slate-800/50 border-slate-700/70'
+                    }`}
+                  >
                     <img
                       src={coverImage}
                       alt="Ảnh phủ"
@@ -1022,6 +1093,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     />
                     <div className="flex-1 min-w-0">
                       <div className="font-bold text-slate-200">Ảnh phủ (nét vẽ / che ngoài)</div>
+                      <div className="text-[10px] text-slate-400">Kéo thả ảnh vào đây hoặc bấm tải lên</div>
                       <label className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-semibold cursor-pointer">
                         <Upload size={11} /> Tải ảnh phủ
                         <input
@@ -1090,7 +1162,18 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                           onClick={() => resetTopItem(selected)}>Đặt lại</button>
                       </div>
                     {CHOICE_KEYS.map((key, i) => i === selected && (
-                      <div key={key} className="flex gap-2 items-center mb-2">
+                      <div
+                        key={key}
+                        {...makeImageDropProps(`choice_${i}`, async (file) => {
+                          const url = await saveLocalImage(key, file);
+                          setChoices(prev => prev.map((v, j) => i === j ? url : v));
+                        })}
+                        className={`flex gap-2 items-center mb-2 p-1.5 rounded-xl border transition-colors ${
+                          dragUploadZone === `choice_${i}`
+                            ? 'bg-sky-500/20 border-sky-400 border-dashed'
+                            : 'border-transparent'
+                        }`}
+                      >
                         <img className="w-10 h-10 object-contain" alt="" src={choices[i] || revealImage} />
                         <label className="cursor-pointer p-2 bg-slate-800 rounded-lg">
                           {i ? 'Thay ảnh bên phải' : 'Thay ảnh bên trái'}
@@ -1556,14 +1639,30 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 />
               </div>
             </div>
-            {arrangingTopAll && (
-              <div className="absolute inset-0 z-40 cursor-move touch-none" onPointerDown={e => beginLayoutDrag(e, undefined, true)}>
-                {topItems.map((item, i) => item.visible && (
-                  <div key={i} className="absolute pointer-events-none"
-                    style={{...itemStyle(i, item), outline: '2px dashed #34d399'}} />
-                ))}
-              </div>
-            )}
+            {arrangingTopAll && (() => {
+              const gb = getTopGroupBounds(topItems);
+              return (
+                <div className="absolute inset-0 z-40 cursor-move touch-none" onPointerDown={e => beginLayoutDrag(e, undefined, true)}>
+                  {topItems.map((item, i) => item.visible && (
+                    <div key={i} className="absolute pointer-events-none"
+                      style={{...itemStyle(i, item), outline: '1px dashed #34d39980'}} />
+                  ))}
+                  {gb && (
+                    <div
+                      className="absolute border-2 border-dashed border-emerald-400 outline outline-slate-900/50"
+                      style={{ left: gb.left, top: gb.top, width: gb.width, height: gb.height }}
+                    >
+                      <span
+                        data-resize="true"
+                        className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-emerald-500 text-slate-950 font-bold border-2 border-white grid place-items-center cursor-nwse-resize"
+                      >
+                        ↘
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             {arrangingTop && !arrangingTopAll && topItems.map((item, i) => item.visible && (
               <div key={i} className="absolute z-40 cursor-move touch-none"
                 style={{...itemStyle(i, item), outline: selected === i ? '2px dashed #38bdf8' : '1px dashed #ffffff80'}}
