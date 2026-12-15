@@ -24,14 +24,16 @@ const PANEL_COLORS = [
 // Build the gestures once per take. Time is in ms, travel in % of image width.
 const TEASE_MS = 3360;
 const CHOICE_KEYS = ['dual_bar_choice_left', 'dual_bar_choice_right'];
+const HEART_EMOJIS = ['❤️', '🧡', '💛', '💚', '💙', '💜', '🩷', '🤍', '🖤', '🤎', '💖', '💘'];
+
 const TOP_ITEMS = [
   { name: 'Ảnh trái', x: 170, y: 127, w: 202, h: 211 },
   { name: 'Ảnh phải', x: 386, y: 127, w: 202, h: 211 },
-  { name: 'Tim xanh', x: 170, y: 218, w: 44, h: 44, icon: '💙' },
-  { name: 'Tim đỏ', x: 386, y: 218, w: 44, h: 44, icon: '❤️' }
+  { name: 'Emoji trái', x: 170, y: 218, w: 44, h: 44, icon: '💙' },
+  { name: 'Emoji phải', x: 386, y: 218, w: 44, h: 44, icon: '❤️' }
 ];
-function defaultItem({x, y}) {
-  return {x, y, size: 100, visible: true};
+function defaultItem({x, y, icon}) {
+  return {x, y, size: 100, visible: true, ...(icon ? {icon} : {})};
 }
 function itemStyle(i, item) {
   const width = TOP_ITEMS[i].w * item.size / 100;
@@ -409,7 +411,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const setPanelColor = color => setBlue(prev => ({ ...prev, color }));
   const [editing, setEditing] = useState(false);
   const arranging = editing && !is916Mode;
-  const arrangingTop = arranging && editing === 'choices';
+  const arrangingTopAll = arranging && editing === 'choices_all';
+  const arrangingTop = arranging && (editing === 'choices' || arrangingTopAll);
   const position = editBlue ? blue : imageOffset;
   const moveLayer = (x, y) => {
     const offset = { x: clamp(x, -270, 270), y: clamp(y, -480, 480) };
@@ -711,15 +714,25 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     };
   };
 
-  const beginLayoutDrag = (e, index) => {
+  const beginLayoutDrag = (e, index, groupAll = false) => {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (index !== undefined) setSelected(index);
+    if (!groupAll && index !== undefined) setSelected(index);
     dragInfoRef.current = {
-      mode: 'layout', resize: e.target.dataset.resize === 'true',
-      index, item: topItems[index],
+      mode: 'layout', resize: !groupAll && e.target.dataset.resize === 'true',
+      groupAll,
+      itemsSnapshot: groupAll ? topItems.map(it => ({...it})) : null,
+      index, item: !groupAll ? topItems[index] : null,
       x: e.clientX, y: e.clientY, position, size: imageWidthPct
     };
+  };
+
+  const shiftAllTopItems = (dx, dy) => {
+    setTopItems(prev => prev.map(it => ({
+      ...it,
+      x: clamp(Math.round(it.x + dx), 0, 540),
+      y: clamp(Math.round(it.y + dy), 0, 960)
+    })));
   };
 
   const handlePointerMove = (e) => {
@@ -732,7 +745,13 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       const dy = (e.clientY - info.y) / stageScale;
       const x = isRotated90 ? -dy : dx;
       const y = isRotated90 ? dx : dy;
-      if (info.item) {
+      if (info.groupAll && info.itemsSnapshot) {
+        setTopItems(info.itemsSnapshot.map(it => ({
+          ...it,
+          x: clamp(it.x + x, 0, 540),
+          y: clamp(it.y + y, 0, 960)
+        })));
+      } else if (info.item) {
         const {index, item} = info;
         if (info.resize) {
           const {w, h} = TOP_ITEMS[index];
@@ -1035,19 +1054,19 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       setShowChoices(e.target.checked);
                       if (arrangingTop) setEditing(false);
                     }} />
-                    Hiện hai ảnh và trái tim
+                    Hiện hai ảnh và emoji
                   </label>
                   {showChoices && <details onToggle={e => {
                     if (!e.currentTarget.open && arrangingTop) setEditing(false);
                   }}>
-                    <summary className="cursor-pointer text-sky-300">Chỉnh ảnh và trái tim phía trên</summary>
+                    <summary className="cursor-pointer text-sky-300">Chỉnh ảnh và emoji phía trên</summary>
                     <div className="grid gap-3 mt-3 rounded-xl bg-slate-950/50 p-2.5">
                       <div className="grid grid-cols-2 gap-1">
                         {TOP_ITEMS.map((item, i) => (
                           <button key={item.name} type="button" aria-pressed={selected === i}
                             onClick={() => setSelected(i)}
                             className="py-2 cursor-pointer rounded-lg bg-slate-800 aria-pressed:bg-sky-600">
-                            {item.icon} {item.name}{!topItems[i].visible && ' (ẩn)'}
+                            {topItems[i]?.icon || item.icon} {item.name}{!topItems[i].visible && ' (ẩn)'}
                           </button>
                         ))}
                       </div>
@@ -1079,6 +1098,39 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                         {choices[i] && <button type="button" onClick={() => useRevealForChoice(i)}>Dùng ảnh màu</button>}
                       </div>
                     ))}
+                      {selected >= 2 && activeItem.visible && (
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-slate-300">Chọn emoji trái tim:</span>
+                            <input
+                              type="text"
+                              value={activeItem.icon || TOP_ITEMS[selected].icon || ''}
+                              onChange={e => updateItem(selected, {icon: e.target.value})}
+                              placeholder="Emoji..."
+                              className="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-center text-sm text-white focus:outline-none focus:border-sky-400"
+                            />
+                          </div>
+                          <div className="grid grid-cols-6 gap-1">
+                            {HEART_EMOJIS.map((em) => {
+                              const currentIcon = activeItem.icon || TOP_ITEMS[selected].icon;
+                              return (
+                                <button
+                                  key={em}
+                                  type="button"
+                                  onClick={() => updateItem(selected, {icon: em})}
+                                  className={`py-1 rounded-lg border text-base flex items-center justify-center cursor-pointer transition-all ${
+                                    currentIcon === em
+                                      ? 'bg-sky-500/25 border-sky-400 scale-105'
+                                      : 'bg-slate-800/80 border-slate-700 hover:border-slate-500'
+                                  }`}
+                                >
+                                  {em}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                       {activeItem.visible && <>
                         <LayoutField label="Cỡ" min={10} max={300} unit="%" value={activeItem.size}
                           onChange={size => updateItem(selected, {size})} />
@@ -1088,11 +1140,28 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                           <LayoutField compact label="Tâm Y" min={0} max={960} value={activeItem.y}
                             onChange={y => updateItem(selected, {y})} />
                         </div>
-                        <button type="button" className="rounded-lg py-2 bg-sky-600 text-white font-semibold cursor-pointer"
-                          onClick={() => { stopTake(); setEditing(arrangingTop ? false : 'choices'); setMobileTab('stage'); }}>
-                          {arrangingTop ? 'Xong' : 'Kéo ảnh và tim trực tiếp'}
-                        </button>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button type="button" className="rounded-lg py-2 px-2 bg-sky-600 text-white font-semibold cursor-pointer text-xs"
+                            onClick={() => { stopTake(); setEditing(editing === 'choices' ? false : 'choices'); setMobileTab('stage'); }}>
+                            {editing === 'choices' ? 'Xong' : 'Kéo từng mục'}
+                          </button>
+                          <button type="button" className={`rounded-lg py-2 px-2 font-semibold cursor-pointer text-xs ${
+                            editing === 'choices_all' ? 'bg-amber-500 text-slate-950' : 'bg-emerald-600 text-white'
+                          }`}
+                            onClick={() => { stopTake(); setEditing(editing === 'choices_all' ? false : 'choices_all'); setMobileTab('stage'); }}>
+                            {editing === 'choices_all' ? 'Xong' : 'Kéo cả cụm'}
+                          </button>
+                        </div>
                       </>}
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                        <span className="text-[11px] font-semibold text-slate-300">Dịch cả cụm:</span>
+                        <div className="flex items-center gap-1">
+                          <button type="button" onClick={() => shiftAllTopItems(-6, 0)} className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer" title="Trái">←</button>
+                          <button type="button" onClick={() => shiftAllTopItems(0, -6)} className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer" title="Lên">↑</button>
+                          <button type="button" onClick={() => shiftAllTopItems(0, 6)} className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer" title="Xuống">↓</button>
+                          <button type="button" onClick={() => shiftAllTopItems(6, 0)} className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer" title="Phải">→</button>
+                        </div>
+                      </div>
                     </div>
                   </details>}
                   <div className="grid grid-cols-2 bg-slate-950/80 rounded-xl p-1 gap-1">
@@ -1387,7 +1456,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 style={itemStyle(i, item)}>
                 {i < 2 ? <img className="absolute inset-0 w-full h-full object-contain"
                   src={choices[i] || revealImage} alt={TOP_ITEMS[i].name} /> :
-                  <span style={{fontSize: 37 * item.size / 100, lineHeight: 1}}>{TOP_ITEMS[i].icon}</span>}
+                  <span style={{fontSize: 37 * item.size / 100, lineHeight: 1}}>{item.icon || TOP_ITEMS[i].icon}</span>}
               </div>
             ))}
             <div ref={imageAreaRef} hidden={arranging} className="relative shrink-0 pointer-events-none"
@@ -1460,7 +1529,15 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 />
               </div>
             </div>
-            {arrangingTop && topItems.map((item, i) => item.visible && (
+            {arrangingTopAll && (
+              <div className="absolute inset-0 z-40 cursor-move touch-none" onPointerDown={e => beginLayoutDrag(e, undefined, true)}>
+                {topItems.map((item, i) => item.visible && (
+                  <div key={i} className="absolute pointer-events-none"
+                    style={{...itemStyle(i, item), outline: '2px dashed #34d399'}} />
+                ))}
+              </div>
+            )}
+            {arrangingTop && !arrangingTopAll && topItems.map((item, i) => item.visible && (
               <div key={i} className="absolute z-40 cursor-move touch-none"
                 style={{...itemStyle(i, item), outline: selected === i ? '2px dashed #38bdf8' : '1px dashed #ffffff80'}}
                 onPointerDown={e => beginLayoutDrag(e, i)}>
@@ -1480,7 +1557,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
 
           {arranging && (
             <div className="absolute bottom-3 z-50 flex items-center gap-3 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs">
-              <span>Kéo {arrangingTop ? 'ảnh hoặc tim' : editBlue ? 'nền' : 'ảnh'} để di chuyển · Kéo góc để đổi cỡ</span>
+              <span>Kéo {arrangingTop ? 'ảnh hoặc emoji' : editBlue ? 'nền' : 'ảnh'} để di chuyển · Kéo góc để đổi cỡ</span>
               <button type="button" onClick={() => setEditing(false)} className="px-3 py-2 rounded-lg bg-sky-600 font-bold cursor-pointer">Xong</button>
             </div>
           )}
