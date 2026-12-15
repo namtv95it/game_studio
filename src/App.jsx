@@ -12,6 +12,7 @@ import MissingPiecePuzzle from './components/MissingPiecePuzzle';
 import FireBurnReveal from './components/FireBurnReveal';
 import ShadowClueQuiz from './components/ShadowClueQuiz';
 import AccordionStoryStudio from './components/AccordionStoryStudio';
+import DualBarReveal from './components/DualBarReveal';
 import FeatureModal, { GAME_FEATURES } from './components/FeatureModal';
 import BackgroundSelectorModal from './components/BackgroundSelectorModal';
 import AuthGate from './components/AuthGate';
@@ -161,6 +162,9 @@ export default function App() {
           )}
           {activeTab === 'accordion_story' && (
             <AccordionStoryStudio is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
+          )}
+          {activeTab === 'dual_bar_reveal' && (
+            <DualBarReveal is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
         </main>
 

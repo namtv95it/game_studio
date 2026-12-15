@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flashlight, Ghost, FileText, Puzzle, BookOpen, X, ArrowRight } from 'lucide-react';
+import { Flashlight, Ghost, FileText, Puzzle, BookOpen, Columns2, X, ArrowRight } from 'lucide-react';
 
 export const GAME_FEATURES = [
   {
@@ -50,6 +50,16 @@ export const GAME_FEATURES = [
     icon: BookOpen,
     color: 'from-emerald-500 via-teal-500 to-sky-500',
     badge: 'Chức năng 5 (Shorts)',
+    active: true
+  },
+  {
+    id: 'dual_bar_reveal',
+    title: 'Tách Que Soi Ảnh',
+    subtitle: 'Dual Bar Reveal',
+    description: 'Tách 2 que ra 2 bên để lộ vùng ảnh đầy màu sắc ở giữa, lớp phủ ngoài vẫn giữ nét vẽ hoặc màu tối (tương tự Soi Đèn Pin).',
+    icon: Columns2,
+    color: 'from-sky-500 via-cyan-500 to-indigo-500',
+    badge: 'Chức năng 6 (Shorts)',
     active: true
   }
 ];
