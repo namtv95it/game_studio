@@ -427,6 +427,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [rodOffsetYPx, setRodOffsetYPx] = useState(initialMeta?.rodOffsetYPx ?? -22);
   const [rodBase] = useState(() => initialMeta?.rodBase ?? { width: rodWidthPx, height: rodHeightPct });
   const [minGapPx, setMinGapPx] = useState(initialMeta?.minGapPx ?? 2);
+  const [maxGapPx, setMaxGapPx] = useState(initialMeta?.maxGapPx ?? 540);
   const [syncSymmetric, setSyncSymmetric] = useState(initialMeta?.syncSymmetric ?? true);
   const [glowEnabled, setGlowEnabled] = useState(initialMeta?.glowEnabled ?? false);
   const [glowColor, setGlowColor] = useState(initialMeta?.glowColor ?? '#38bdf8');
@@ -488,6 +489,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           rodSizePct,
           rodOffsetYPx,
           minGapPx,
+          maxGapPx,
           syncSymmetric,
           glowEnabled,
           glowColor
@@ -509,6 +511,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     rodSizePct,
     rodOffsetYPx,
     minGapPx,
+    maxGapPx,
     syncSymmetric,
     glowEnabled,
     glowColor
@@ -819,9 +822,10 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const rodCenter = 287;
   const travelWidth = Math.min(2 * rodCenter, Math.max(rodFrame.width,
     imageWidth + 2 * Math.abs(270 + imageOffset.x - rodCenter)));
-  const minGapHalfPct = (minGapPx / travelWidth) * 50;
-  const effectiveLeftPct = Math.min(50 - minGapHalfPct, leftPct);
-  const effectiveRightPct = Math.max(50 + minGapHalfPct, rightPct);
+  const minGapHalfPct = (Math.min(minGapPx, maxGapPx) / travelWidth) * 50;
+  const maxGapHalfPct = (maxGapPx / travelWidth) * 50;
+  const effectiveLeftPct = Math.max(50 - maxGapHalfPct, Math.min(50 - minGapHalfPct, leftPct));
+  const effectiveRightPct = Math.min(50 + maxGapHalfPct, Math.max(50 + minGapHalfPct, rightPct));
   // Measure the inner edge relative to the center after object-contain scaling.
   const hand = !customRodImage && ROD_PRESETS.find(p => p.id === rodPreset && p.src);
   const rodHeight = rodFrame.height * rodBase.height / 100;
@@ -833,8 +837,11 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const edge = pct => Math.max(0, Math.min(imageWidth, rodCenter + (pct - 50) * travelWidth / 100 - imageStyle.left));
   const leftEdge = edge(effectiveLeftPct);
   const rightEdge = edge(effectiveRightPct);
-  const revealClipPath = `inset(0 ${imageWidth - rightEdge}px 0 ${leftEdge}px)`;
-  const coverClipPath = `polygon(0 0, 100% 0, 100% 100%, ${rightEdge}px 100%, ${rightEdge}px 0, ${leftEdge}px 0, ${leftEdge}px 100%, 0 100%)`;
+  const hasSlit = rightEdge > leftEdge;
+  const revealClipPath = hasSlit ? `inset(0 ${imageWidth - rightEdge}px 0 ${leftEdge}px)` : 'inset(0 100% 0 0)';
+  const coverClipPath = hasSlit
+    ? `polygon(0 0, 100% 0, 100% 100%, ${rightEdge}px 100%, ${rightEdge}px 0, ${leftEdge}px 0, ${leftEdge}px 100%, 0 100%)`
+    : undefined;
 
   return (
     <div className="w-full h-full flex flex-col md:flex-row bg-slate-950 text-slate-100 overflow-hidden select-none">
@@ -1290,12 +1297,32 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       setRodSizePct(87);
                       setRodOffsetYPx(26);
                       setMinGapPx(6);
+                      setMaxGapPx(540);
                     }}>Đặt lại</button>
                   </div>
                   <p className="text-[11px] text-slate-400">Nhập số hoặc kéo nhiều lần để chỉnh tiếp. Giữ Shift khi bấm − / + để đổi 10 đơn vị.</p>
                   <RodControl label="Kích thước que" value={rodSizePct} min={1} span={50} unit="%" onChange={setRodSizePct} />
                   <RodControl label="Lên / xuống" value={rodOffsetYPx} span={180} onChange={setRodOffsetYPx} />
-                  <RodControl label="Khe tối thiểu" value={minGapPx} min={0} span={50} onChange={setMinGapPx} />
+                  <RodControl
+                    label="Khe tối thiểu"
+                    value={minGapPx}
+                    min={-200}
+                    span={50}
+                    onChange={(v) => {
+                      setMinGapPx(v);
+                      if (v > maxGapPx) setMaxGapPx(v);
+                    }}
+                  />
+                  <RodControl
+                    label="Khe tối đa"
+                    value={maxGapPx}
+                    min={-200}
+                    span={200}
+                    onChange={(v) => {
+                      setMaxGapPx(v);
+                      if (v < minGapPx) setMinGapPx(v);
+                    }}
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
