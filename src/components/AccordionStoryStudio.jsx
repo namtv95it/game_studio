@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import StoryMovieStudio from './StoryMovieStudio';
 import {
   BookOpen, RotateCcw, Upload, Plus, Trash2,
   ArrowUp, ArrowDown, ArrowUpDown, Volume2, VolumeX, Sparkles, Sliders,
   Layers, ChevronDown, ChevronUp, MessageSquare, FileText,
   Maximize2, ImagePlus, ChevronRight, ChevronLeft, X,
-  Hand, FlipHorizontal2, FlipVertical2, RotateCw, GripVertical, Download
+  Hand, FlipHorizontal2, FlipVertical2, RotateCw, GripVertical, Download, Film
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import NumberInput from './NumberInput';
@@ -282,6 +284,12 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     return null;
   };
   const [initialMeta] = useState(loadInitialMeta);
+  const [movieOpen, setMovieOpen] = useState(false);
+  const [movie, setMovie] = useState(() => initialMeta?.movie ?? { scenes: {}, hand: true });
+  const clipKeys = useRef(new Set());
+  const [imagesReady, setImagesReady] = useState(false);
+  const [introReady, setIntroReady] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   // Story Images List (1..N)
   const [panels, setPanels] = useState(() => {
@@ -289,7 +297,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       return initialMeta.panels.map((p, idx) => ({
         id: p.id || `story-${idx}`,
         caption: p.caption || '',
-        image: DEMO_PANELS[idx % DEMO_PANELS.length]?.image || DEMO_PANELS[0].image,
+        image: (DEMO_PANELS.find(item => item.id === p.id) ?? DEMO_PANELS[idx % DEMO_PANELS.length]).image,
         hasCustomImage: Boolean(p.hasCustomImage)
       }));
     }
@@ -477,6 +485,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
       if (!cancelled) {
         setCustomHandSheet(savedSheet || null);
         setChannelIntroImage(savedIntro || null);
+        setIntroReady(true);
       }
     };
     hydrateHands();
@@ -492,10 +501,16 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         ? [{ id: 'channel-intro', caption: '', image: channelIntroImage, isChannelIntro: true, isChannelIntroText: false }, ...panels]
         : panels;
 
+  const introCount = displayPanels.length - panels.length;
   const minActiveIndex = showIntroBlankPanel ? -1 : 0;
   const safeActiveIndex =
     displayPanels.length === 0 ? minActiveIndex : Math.max(minActiveIndex, Math.min(activeIndex, displayPanels.length - 1));
   const isAtEnd = displayPanels.length === 0 || safeActiveIndex >= displayPanels.length - 1;
+  const activePhoto = safeActiveIndex - introCount;
+  const currentLabel = safeActiveIndex < 0 ? 'Bìa trắng' : activePhoto < 0 ? 'Giới thiệu'
+    : panels.length ? 'Ảnh ' + (activePhoto + 1) + '/' + panels.length : '0/0';
+  const activeSceneId = safeActiveIndex < 0 ? 'blank' : displayPanels[safeActiveIndex]?.id;
+  const foldDuration = (movie.scenes[activeSceneId]?.turn ?? 0.42) * 1000;
 
   // Compute exact half aspect ratio (e.g. 4/3 -> 8/3) so Top + Bottom halves merge seamlessly!
   const [aw, ah] = panelAspect.split('/').map(Number);
@@ -515,23 +530,30 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
           return {
             id: p.id,
             caption: p.caption || '',
-            image: DEMO_PANELS[idx % DEMO_PANELS.length]?.image || DEMO_PANELS[0].image,
+            image: (DEMO_PANELS.find(item => item.id === p.id) ?? DEMO_PANELS[idx % DEMO_PANELS.length]).image,
             hasCustomImage: false
           };
         })
       );
       if (!cancelled) setPanels(hydrated);
     };
-    hydrate();
+    hydrate().finally(() => { if (!cancelled) setImagesReady(true); });
     return () => {
       cancelled = true;
     };
   }, [initialMeta]);
 
-  // Persist metadata
+  // A scene follows its image ID through reordering. Retire audio only after the new list is saved.
   useEffect(() => {
-    try {
+    let disposed = false;
+    const keep = new Set(['blank', 'channel-intro', ...panels.map(panel => panel.id)]);
+    const scenes = Object.fromEntries(Object.entries(movie.scenes).filter(([id]) => keep.has(id)));
+    const persist = async () => {
+      for (const scene of Object.values(movie.scenes)) {
+        if (scene.clip?.key?.startsWith('fold-audio-')) clipKeys.current.add(scene.clip.key);
+      }
       const payload = {
+        movie: { ...movie, scenes },
         paperTheme,
         panelAspect,
         showCaptions,
@@ -600,10 +622,22 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         }))
       };
       localStorage.setItem(STORAGE_META_KEY, JSON.stringify(payload));
-    } catch {
-      // Ignore quota errors
-    }
+      const retained = new Set(Object.values(scenes).map(scene => scene.clip?.key));
+      const retired = [...clipKeys.current].filter(key => !retained.has(key));
+      await Promise.all(retired.map(async key => {
+        if (await removeLocalImage(key)) clipKeys.current.delete(key);
+      }));
+    };
+    persist().then(() => {
+      if (disposed) return;
+      setSaveFailed(false);
+      if (Object.keys(scenes).length !== Object.keys(movie.scenes).length) {
+        setMovie(current => current === movie ? { ...movie, scenes } : current);
+      }
+    }).catch(() => { if (!disposed) setSaveFailed(true); });
+    return () => { disposed = true; };
   }, [
+    movie,
     paperTheme, panelAspect, showCaptions, captionStyle, captionPosition, captionBgColor, captionBgOpacity, captionTextColor, captionFontSize, captionRadius, captionOffsetPx, showPaperBg, showFoldCrease,
     endingEffect, endingMotion, endingMotionSpeed, endingMotionIntensity,
     endingOverlay, endingOverlaySpeed, endingOverlayScale, enableSound, sfxEnabledMap,
@@ -648,7 +682,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         setFoldPullHeight(topH + capH);
       }
 
-      const duration = Math.max(180, (1 - startProgress) * 420);
+      const duration = Math.max(120, (1 - startProgress) * foldDuration);
       const startTime = performance.now();
 
       const step = (now) => {
@@ -669,7 +703,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
       tweenRafRef.current = requestAnimationFrame(step);
     },
-    [safeActiveIndex, displayPanels.length, autoPullUpOnFold, commitFoldNext]
+    [safeActiveIndex, displayPanels.length, autoPullUpOnFold, commitFoldNext, foldDuration]
   );
 
   useEffect(() => {
@@ -679,29 +713,44 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
   }, []);
 
   const handleFoldNext = useCallback(() => {
-    if (safeActiveIndex >= panels.length - 1) return;
+    if (isAtEnd || tweenRafRef.current || isDraggingRef.current) return;
+    if (enableSound && sfxEnabledMap.foldStart) playPaperFoldStartSfx();
     animateFoldFrom(0);
-  }, [safeActiveIndex, panels.length, animateFoldFrom]);
+  }, [isAtEnd, enableSound, sfxEnabledMap.foldStart, animateFoldFrom]);
+
+  const cancelFold = useCallback(() => {
+    if (tweenRafRef.current) cancelAnimationFrame(tweenRafRef.current);
+    tweenRafRef.current = null;
+    isDraggingRef.current = false;
+    dragModeRef.current = null;
+    dragProgressRef.current = 0;
+    setActiveDragMode(null);
+    setIsDragging(false);
+    setDragProgress(0);
+  }, []);
 
   const handleUnfoldPrev = useCallback(() => {
+    cancelFold();
     setTopSpacerPx(0);
     setActiveIndex((prev) => {
       if (prev <= minActiveIndex) return minActiveIndex;
       if (enableSound && sfxEnabledMap.paperMove) playPaperUnfoldSfx();
       return prev - 1;
     });
-  }, [minActiveIndex, enableSound, sfxEnabledMap.paperMove]);
+  }, [minActiveIndex, enableSound, sfxEnabledMap.paperMove, cancelFold]);
 
   const handleReset = useCallback(() => {
+    cancelFold();
     setTopSpacerPx(0);
     setActiveIndex(minActiveIndex);
     if (enableSound && sfxEnabledMap.paperMove) playPaperUnfoldSfx();
-  }, [minActiveIndex, enableSound, sfxEnabledMap.paperMove]);
+  }, [minActiveIndex, enableSound, sfxEnabledMap.paperMove, cancelFold]);
 
   // Keyboard shortcuts for PC
   useEffect(() => {
+    if (movieOpen) return;
     const onKeyDown = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.target.matches('input,textarea,select,[contenteditable=true]')) return;
       if (e.key === 'Escape') {
         setIs916Mode(false);
       } else if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowUp') {
@@ -717,7 +766,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleFoldNext, handleUnfoldPrev, handleReset, setIs916Mode]);
+  }, [handleFoldNext, handleUnfoldPrev, handleReset, setIs916Mode, movieOpen]);
 
   // Image CRUD handlers
   const handleUploadChannelIntro = async (file) => {
@@ -785,7 +834,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         setActiveIndex(minActiveIndex);
         setTopSpacerPx(0);
       } else {
-        setActiveIndex((curr) => Math.min(curr, next.length - 1));
+        setActiveIndex((curr) => Math.min(curr, next.length + introCount - 1));
       }
       return next;
     });
@@ -977,8 +1026,66 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
   const theme = PAPER_THEMES[paperTheme] || PAPER_THEMES.white;
 
+  const openMovie = () => {
+    cancelFold();
+    setDragPointerPos(null);
+    setMovieOpen(true);
+  };
+
+  const movieButton = (
+    <button type="button" onClick={openMovie} disabled={!imagesReady || !introReady || !panels.length}
+      className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-emerald-300 hover:bg-emerald-200 text-slate-950 text-xs font-bold cursor-pointer disabled:opacity-40">
+      <Film size={16} /> Dựng Shorts &amp; xuất MP4
+    </button>
+  );
+
   return (
-    <div className="w-full h-full flex flex-col md:flex-row bg-slate-950 text-slate-100 overflow-hidden select-none">
+    <div className="w-full h-full flex flex-col md:flex-row bg-slate-950 text-slate-100 overflow-hidden select-none" inert={movieOpen}>
+      {movieOpen && createPortal(
+        <StoryMovieStudio
+          panels={[
+            ...(showIntroBlankPanel ? [{ id: 'blank', isBlank: true }] : []),
+            ...displayPanels.map((panel, i) => ({ ...panel, number: i + 1 - introCount })),
+          ]}
+          preferences={movie}
+          onChange={setMovie}
+          onClose={() => setMovieOpen(false)}
+          saveFailed={saveFailed}
+          audio={{
+            context: getAudioCtx,
+            load: loadTrimmedSfx,
+            enabled: enableSound,
+            enabledMap: sfxEnabledMap,
+            sounds: {
+              foldStart: sfxPaperFoldUrl, foldMatch: sfxFoldMatchUrl,
+              paperMove: sfxPaperMoveUrl, mergeComplete: sfxMergeCompleteUrl,
+            },
+          }}
+          style={{
+            theme, width: paperWidthPct, aspect: aw / ah, margin: contentMarginTopPx,
+            paper: showPaperBg, crease: showFoldCrease, round: paperRoundedCorners, gap: panelGapPx,
+            borderWidth: imageBorderWidth, borderColor: imageBorderColor, borderStyle: imageBorderStyle,
+            hand: { src: activeHandSheetUrl, size: handSize, flipX: handFlipX, flipY: handFlipY, rotation: handRotation },
+            intro: {
+              title: channelIntroTitle, subtitle: channelIntroSubtitle, color: channelIntroTextColor,
+              bg: channelIntroBgColor, paper: channelIntroUsePaperBg, template: channelIntroTemplate,
+              align: channelIntroAlign, size: channelIntroTitleSize, subSize: channelIntroSubtitleSize,
+              gap: channelIntroGap, weight: channelIntroTitleWeight, transform: channelIntroTransform,
+            },
+            caption: {
+              show: showCaptions, position: captionPosition, offset: captionOffsetPx, type: captionStyle,
+              bg: captionBgColor, color: captionTextColor, opacity: captionBgOpacity, size: captionFontSize, radius: captionRadius,
+            },
+            divider: {
+              show: showGapDivider, text: gapDividerText, size: gapDividerFontSize, color: gapDividerColor, opacity: gapDividerOpacity,
+              icon: gapDividerIcon, decor: gapDividerDecor, custom: gapDividerDecorCustom, repeat: gapDividerDecorRepeat,
+            },
+            ending: endingEffect && {
+              motion: endingMotion, speed: endingMotionSpeed, intensity: endingMotionIntensity,
+              overlay: endingOverlay, period: endingOverlaySpeed, scale: endingOverlayScale,
+            },
+          }}
+        />, document.body)}
       {/* MOBILE TOP TAB BAR */}
       {!is916Mode && (
         <div className="md:hidden flex items-center bg-slate-900 border-b border-slate-800 px-2 py-1.5 gap-1.5 shrink-0">
@@ -1015,6 +1122,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
         </div>
       )}
 
+      {!is916Mode && mobileTab === 'stage' && <div className="md:hidden px-2 pt-1">{movieButton}</div>}
       {/* LEFT SIDEBAR */}
       {!is916Mode && (
         <aside
@@ -1051,9 +1159,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               <span className="font-bold text-slate-300">
                 Đang hiện đầy đủ:{' '}
                 <span className="text-amber-300">
-                  {panels.length === 0 ? '0' : safeActiveIndex < 0 ? 'Bìa trắng' : `Ảnh #${safeActiveIndex + 1}`}
+                  {currentLabel}
                 </span>
-                /{panels.length}
               </span>
               <button
                 type="button"
@@ -1082,6 +1189,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                 Gấp Tiếp <ChevronRight size={15} />
               </button>
             </div>
+            {movieButton}
+            {saveFailed && <p role="alert" className="text-amber-300 text-xs">Bộ nhớ trình duyệt đầy. Cài đặt chưa được lưu.</p>}
           </div>
 
           {/* PC ONLY: Zoom / Size Control outside Sections 1, 2, 3 */}
@@ -1731,8 +1840,8 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
 
                 <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-1">
                   {panels.map((panel, idx) => {
-                    const isFoldedAway = idx < safeActiveIndex;
-                    const isCurrentFull = idx === safeActiveIndex;
+                    const isFoldedAway = idx < activePhoto;
+                    const isCurrentFull = idx === activePhoto;
 
                     return (
                       <div
@@ -2961,9 +3070,9 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                   ) : (
                     <>
                       {/* PURE WHITE INTRO PANEL (shown when safeActiveIndex === -1; folds down once to reveal Image 1) */}
-                      {showIntroBlankPanel && safeActiveIndex === -1 && panels[0] && (() => {
+                      {showIntroBlankPanel && safeActiveIndex === -1 && displayPanels[0] && (() => {
                         const introP = dragProgress;
-                        const firstPanel = panels[0];
+                        const firstPanel = displayPanels[0];
                         const introBorderCss =
                           imageBorderWidth > 0 ? `${imageBorderWidth}px ${imageBorderStyle} ${imageBorderColor}` : 'none';
                         return (
@@ -3051,7 +3160,13 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                       className="absolute top-0 left-0 w-full h-[200%]"
                                       style={{ containerType: 'size' }}
                                     >
-                                      <img
+                                      {firstPanel.isChannelIntroText ? (
+                                        <div className="w-full h-full flex items-center justify-center text-center"
+                                          style={{ color: channelIntroTextColor, fontSize: channelIntroTitleSize, fontWeight: channelIntroTitleWeight,
+                                            background: channelIntroUsePaperBg ? theme.bg : channelIntroBgColor }}>
+                                          {channelIntroTitle}
+                                        </div>
+                                      ) : <img
                                         src={firstPanel.image}
                                         alt="Nửa trên ảnh 1"
                                         className={
@@ -3068,7 +3183,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
                                             }
                                             : undefined
                                         }
-                                      />
+                                      />}
                                     </div>
                                   </div>
                                   <div
@@ -4047,7 +4162,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               </button>
 
               <span className="text-[11px] font-bold text-white px-1.5 tabular-nums shrink-0">
-                {panels.length > 0 ? Math.max(0, safeActiveIndex + 1) : 0}/{panels.length}
+                {currentLabel}
               </span>
 
               <button
@@ -4076,6 +4191,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
               style={{
                 left: `${dragPointerPos.x}px`,
                 top: `${dragPointerPos.y}px`,
+                transition: isDragging ? 'transform 110ms ease-out' : 'left 65ms ease-out, top 65ms ease-out, transform 150ms ease-out',
                 transform: `translate(-50%, -45%) rotate(${(isPortraitStage || rotateImagesUpright ? 0 : -90) + handRotation}deg)`,
                 transformOrigin: 'center center',
                 filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.35))'

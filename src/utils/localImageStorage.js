@@ -25,6 +25,35 @@ function openDB() {
   });
 }
 
+// Movie clips share the local asset database. Keep binary files out of the
+// synchronous localStorage image cache so they cannot evict scene settings.
+export async function saveAudioClip(key, file) {
+  const db = await openDB();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      tx.objectStore(STORE_NAME).put({ clip: file }, key);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function loadAudioClip(key) {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction(STORE_NAME).objectStore(STORE_NAME).get(key);
+      request.onsuccess = () => resolve(request.result?.clip);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
 /**
  * Convert File or Blob to Base64 Data URL
  */
@@ -65,7 +94,7 @@ export async function saveLocalImage(key, fileOrBlob) {
     if (dataUrl && dataUrl.length < 1.5 * 1024 * 1024) {
       try {
         localStorage.setItem(`img_cache_${key}`, dataUrl);
-      } catch (lsErr) {
+      } catch {
         // Safe to ignore quota error as IndexedDB has the copy
       }
     }
