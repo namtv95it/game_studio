@@ -6,8 +6,9 @@ import {
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import NumberInput from './NumberInput';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
+import handKatanaRightImg from '../assets/dual-bar/hand-katana-right.png';
 
-const STORAGE_META_KEY = 'game_studio_dual_bar_reveal_v1';
+const STORAGE_META_KEY = 'game_studio_dual_bar_reveal_v2';
 const STORAGE_REVEAL_IMG_KEY = 'dual_bar_reveal_img';
 const STORAGE_COVER_IMG_KEY = 'dual_bar_cover_img';
 const STORAGE_ROD_IMG_KEY = 'dual_bar_rod_img';
@@ -96,13 +97,14 @@ const DEMO_COVER_SVG = makeSvgUrl(`
 `);
 
 const ROD_PRESETS = [
-  { id: 'katana', label: 'Kiếm Đen + Tay' },
+  { id: 'hand_katana', label: 'Tay cầm kiếm' },
   { id: 'neon', label: 'Đũa Sáng Neon' },
   { id: 'wood', label: 'Thanh Gỗ Vẽ' }
 ];
 
 function RodGraphic({ preset, side, glowColor, glowEnabled, customRodImg }) {
   const isRight = side === 'right';
+  const isLeft = side === 'left';
 
   if (customRodImg) {
     return (
@@ -110,7 +112,25 @@ function RodGraphic({ preset, side, glowColor, glowEnabled, customRodImg }) {
         src={customRodImg}
         alt={`Que ${side}`}
         className="w-full h-full object-contain pointer-events-none select-none"
-        style={{ transform: isRight ? 'scaleX(-1)' : undefined }}
+        style={{
+          transform: isRight ? 'scaleX(-1)' : undefined,
+          filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.45))'
+        }}
+      />
+    );
+  }
+
+  if (preset === 'hand_katana') {
+    return (
+      <img
+        src={handKatanaRightImg}
+        alt={`Tay cầm que ${side}`}
+        className="w-full h-full object-contain pointer-events-none select-none"
+        style={{
+          // Uploaded image is Right Hand (blade edge on left); mirror horizontally for Left Hand
+          transform: isLeft ? 'scaleX(-1)' : undefined,
+          filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.5))'
+        }}
       />
     );
   }
@@ -211,13 +231,13 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [imageAspect, setImageAspect] = useState(initialMeta?.imageAspect ?? '3/4');
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? 0); // 0 (Đứng) | -90 (Xoay ngang nét)
 
-  const [rodPreset, setRodPreset] = useState(initialMeta?.rodPreset ?? 'katana');
-  const [rodWidthPx, setRodWidthPx] = useState(initialMeta?.rodWidthPx ?? 58);
-  const [rodHeightPct, setRodHeightPct] = useState(initialMeta?.rodHeightPct ?? 108);
-  const [rodOffsetYPx, setRodOffsetYPx] = useState(initialMeta?.rodOffsetYPx ?? 36);
-  const [minGapPx, setMinGapPx] = useState(initialMeta?.minGapPx ?? 4);
+  const [rodPreset, setRodPreset] = useState(initialMeta?.rodPreset ?? 'hand_katana');
+  const [rodWidthPx, setRodWidthPx] = useState(initialMeta?.rodWidthPx ?? 250);
+  const [rodHeightPct, setRodHeightPct] = useState(initialMeta?.rodHeightPct ?? 132);
+  const [rodOffsetYPx, setRodOffsetYPx] = useState(initialMeta?.rodOffsetYPx ?? -22);
+  const [minGapPx, setMinGapPx] = useState(initialMeta?.minGapPx ?? 2);
   const [syncSymmetric, setSyncSymmetric] = useState(initialMeta?.syncSymmetric ?? true);
-  const [glowEnabled, setGlowEnabled] = useState(initialMeta?.glowEnabled ?? true);
+  const [glowEnabled, setGlowEnabled] = useState(initialMeta?.glowEnabled ?? false);
   const [glowColor, setGlowColor] = useState(initialMeta?.glowColor ?? '#38bdf8');
 
   // Position of Left and Right rods in percentage of image width:
@@ -754,7 +774,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     <input
                       type="range"
                       min="20"
-                      max="130"
+                      max="340"
                       value={rodWidthPx}
                       onChange={(e) => setRodWidthPx(Number(e.target.value))}
                       className="accent-sky-400 cursor-pointer"
@@ -768,7 +788,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     <input
                       type="range"
                       min="60"
-                      max="140"
+                      max="160"
                       value={rodHeightPct}
                       onChange={(e) => setRodHeightPct(Number(e.target.value))}
                       className="accent-sky-400 cursor-pointer"
@@ -995,12 +1015,16 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               {/* LEFT ROD */}
               <div
                 onPointerDown={(e) => startDrag(e, 'left')}
-                className="absolute z-30 -translate-x-1/2 cursor-grab active:cursor-grabbing"
+                className="absolute z-30 cursor-grab active:cursor-grabbing"
                 style={{
                   left: `${effectiveLeftPct}%`,
                   top: `${rodOffsetYPx}px`,
                   width: `${rodWidthPx}px`,
-                  height: `${rodHeightPct}%`
+                  height: `${rodHeightPct}%`,
+                  transform:
+                    !customRodImage && rodPreset === 'hand_katana'
+                      ? 'translateX(-90%)'
+                      : 'translateX(-50%)'
                 }}
               >
                 <RodGraphic
@@ -1015,12 +1039,16 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               {/* RIGHT ROD */}
               <div
                 onPointerDown={(e) => startDrag(e, 'right')}
-                className="absolute z-30 -translate-x-1/2 cursor-grab active:cursor-grabbing"
+                className="absolute z-30 cursor-grab active:cursor-grabbing"
                 style={{
                   left: `${effectiveRightPct}%`,
                   top: `${rodOffsetYPx}px`,
                   width: `${rodWidthPx}px`,
-                  height: `${rodHeightPct}%`
+                  height: `${rodHeightPct}%`,
+                  transform:
+                    !customRodImage && rodPreset === 'hand_katana'
+                      ? 'translateX(-10%)'
+                      : 'translateX(-50%)'
                 }}
               >
                 <RodGraphic
