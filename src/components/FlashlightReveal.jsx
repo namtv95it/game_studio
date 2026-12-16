@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { Upload, Play, ChevronDown, ChevronUp, HelpCircle, Trash2, Plus, RotateCcw, Save, Pencil, Check, X, RefreshCw, Bookmark, Folder, Eye, EyeOff } from 'lucide-react';
-import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
+import { StageBackgroundOverlay, useStageBackground, PRESET_BG_IMAGES } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
 import QuestionMarkSettingsControl, { drawQuestionMarksOnCanvas, QuestionMarkCursorOverlay } from './QuestionMarkSettingsControl';
 import ShadowStyleSettingsControl, { applyShadowBackgroundToCanvas } from './ShadowStyleSettingsControl';
@@ -340,7 +340,7 @@ const DEFAULT_SETTINGS = {
   pointerOffsetX: 0,
   pointerOffsetY: 0,
   pointerAnchor: 'tip',
-  enablePointer: true,
+  enablePointer: false,
   scale: 95,
   offsetX: 0,
   offsetY: 0,
@@ -474,7 +474,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [pointerOffsetX, setPointerOffsetX] = useState(initialSettings.pointerOffsetX ?? 0);
   const [pointerOffsetY, setPointerOffsetY] = useState(initialSettings.pointerOffsetY ?? 0);
   const [pointerAnchor, setPointerAnchor] = useState(initialSettings.pointerAnchor || 'tip');
-  const [enablePointer, setEnablePointer] = useState(initialSettings.enablePointer ?? true);
+  const [enablePointer, setEnablePointer] = useState(initialSettings.enablePointer ?? false);
   const [scale, setScale] = useState(initialSettings.scale ?? 95);
   const [offsetX, setOffsetX] = useState(initialSettings.offsetX ?? 0);
   const [offsetY, setOffsetY] = useState(initialSettings.offsetY ?? 0);
@@ -559,6 +559,24 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
   const toggleSection = (key) => {
     setActiveSection(key);
+  };
+
+  const { handleSelectPresetBgImage, handleResetStageBgImageSettings } = useStageBackground();
+
+  const handleRestoreDefaults = () => {
+    const brushedDarkPreset = PRESET_BG_IMAGES.find((p) => p.id === 'bg-brushed-dark');
+    if (brushedDarkPreset) {
+      handleSelectPresetBgImage(brushedDarkPreset.url);
+      handleResetStageBgImageSettings();
+    }
+    setEnableBluePanel(true);
+    setBluePanel({
+      color: '#0585ce',
+      width: 410,
+      height: 575,
+      offsetX: 0,
+      offsetY: 120,
+    });
   };
 
   const handleResetSettings = () => {
@@ -5323,6 +5341,16 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               </div>
             </div>
           )}
+
+          {/* Nút Khôi phục mặc định (Nền đen vân dọc & Nền xanh sau nhân vật) */}
+          <button
+            type="button"
+            onClick={handleRestoreDefaults}
+            className="mt-2 p-2.5 bg-sky-950/70 hover:bg-sky-900/80 text-sky-200 hover:text-white border border-sky-500/40 hover:border-sky-400/60 font-semibold text-xs rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer active:scale-98 shrink-0"
+            title="Đặt nền sân khấu về Nền đen vân dọc và bật Nền xanh sau nhân vật với thông số mặc định (410×575, X: 0, Y: 120)"
+          >
+            <RefreshCw size={15} className="text-sky-400" /> Khôi phục mặc định
+          </button>
 
           {/* Nút Reset: Xóa Hết Hình Ảnh & Dấu ? */}
           <button
