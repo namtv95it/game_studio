@@ -490,7 +490,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [shadowOpacity, setShadowOpacity] = useState(initialSettings.shadowOpacity ?? 100);
   const [enableBluePanel, setEnableBluePanel] = useState(initialSettings.enableBluePanel ?? false);
   const [bluePanel, setBluePanel] = useState(
-    initialSettings.bluePanel || { color: '#0585ce', width: 410, height: 520, x: 0, y: 0 }
+    initialSettings.bluePanel || { color: '#0585ce', width: 410, height: 575, x: 0, y: 120 }
   );
 
 
@@ -5104,7 +5104,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-300">Màu khung nền</span>
                     <div className="flex items-center gap-1.5">
-                      {['#0585ce', '#0284c7', '#0f172a', '#16a34a', '#dc2626', '#7c3aed'].map((clr) => (
+                      {['#0585ce', '#0f766e', '#15803d', '#b45309', '#be123c', '#6d28d9', '#1e293b'].map((clr) => (
                         <button
                           key={clr}
                           type="button"
@@ -5124,8 +5124,17 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <label className="flex flex-col gap-0.5 text-slate-300">
-                      <span className="flex justify-between"><span>Rộng</span><b className="text-sky-300">{bluePanel.width}px</b></span>
+                    <div className="flex flex-col gap-1 text-slate-300">
+                      <div className="flex items-center justify-between gap-1">
+                        <span>Rộng (px)</span>
+                        <NumberInput
+                          value={bluePanel.width}
+                          onChange={(v) => setBluePanel((p) => ({ ...p, width: Math.max(20, Math.min(540, v)) }))}
+                          min={20}
+                          max={540}
+                          className="w-14 text-center bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-sky-300 font-bold"
+                        />
+                      </div>
                       <input
                         type="range"
                         min="20"
@@ -5134,9 +5143,18 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                         onChange={(e) => setBluePanel((p) => ({ ...p, width: Number(e.target.value) }))}
                         className="accent-sky-400 cursor-pointer"
                       />
-                    </label>
-                    <label className="flex flex-col gap-0.5 text-slate-300">
-                      <span className="flex justify-between"><span>Cao</span><b className="text-sky-300">{bluePanel.height}px</b></span>
+                    </div>
+                    <div className="flex flex-col gap-1 text-slate-300">
+                      <div className="flex items-center justify-between gap-1">
+                        <span>Cao (px)</span>
+                        <NumberInput
+                          value={bluePanel.height}
+                          onChange={(v) => setBluePanel((p) => ({ ...p, height: Math.max(20, Math.min(960, v)) }))}
+                          min={20}
+                          max={960}
+                          className="w-14 text-center bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-sky-300 font-bold"
+                        />
+                      </div>
                       <input
                         type="range"
                         min="20"
@@ -5145,11 +5163,20 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                         onChange={(e) => setBluePanel((p) => ({ ...p, height: Number(e.target.value) }))}
                         className="accent-sky-400 cursor-pointer"
                       />
-                    </label>
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 items-center">
-                    <label className="flex flex-col gap-0.5 text-slate-300">
-                      <span className="flex justify-between"><span>X</span><b className="text-amber-300">{bluePanel.x}</b></span>
+                    <div className="flex flex-col gap-1 text-slate-300">
+                      <div className="flex items-center justify-between gap-1">
+                        <span>X</span>
+                        <NumberInput
+                          value={bluePanel.x}
+                          onChange={(v) => setBluePanel((p) => ({ ...p, x: Math.max(-270, Math.min(270, v)) }))}
+                          min={-270}
+                          max={270}
+                          className="w-14 text-center bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-amber-300 font-bold"
+                        />
+                      </div>
                       <input
                         type="range"
                         min="-270"
@@ -5158,9 +5185,18 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                         onChange={(e) => setBluePanel((p) => ({ ...p, x: Number(e.target.value) }))}
                         className="accent-amber-400 cursor-pointer"
                       />
-                    </label>
-                    <label className="flex flex-col gap-0.5 text-slate-300">
-                      <span className="flex justify-between"><span>Y</span><b className="text-amber-300">{bluePanel.y}</b></span>
+                    </div>
+                    <div className="flex flex-col gap-1 text-slate-300">
+                      <div className="flex items-center justify-between gap-1">
+                        <span>Y</span>
+                        <NumberInput
+                          value={bluePanel.y}
+                          onChange={(v) => setBluePanel((p) => ({ ...p, y: Math.max(-480, Math.min(480, v)) }))}
+                          min={-480}
+                          max={480}
+                          className="w-14 text-center bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-amber-300 font-bold"
+                        />
+                      </div>
                       <input
                         type="range"
                         min="-480"
@@ -5169,15 +5205,24 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                         onChange={(e) => setBluePanel((p) => ({ ...p, y: Number(e.target.value) }))}
                         className="accent-amber-400 cursor-pointer"
                       />
-                    </label>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setBluePanel((p) => ({ ...p, x: 0, y: 0 }))}
-                    className="text-[11px] text-sky-300 hover:underline self-end cursor-pointer"
-                  >
-                    Căn giữa khung nền
-                  </button>
+                  <div className="flex items-center justify-end gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setBluePanel((p) => ({ ...p, x: 0, y: 0 }))}
+                      className="text-[11px] text-slate-300 hover:text-white hover:underline cursor-pointer"
+                    >
+                      Căn giữa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBluePanel((p) => ({ ...p, width: 410, height: 575, x: 0, y: 120 }))}
+                      className="text-[11px] text-sky-300 hover:underline cursor-pointer"
+                    >
+                      Mặc định (410×575)
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
