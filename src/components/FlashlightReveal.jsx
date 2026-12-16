@@ -428,7 +428,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [stageDropTarget, setStageDropTarget] = useState('character'); // 'character' | 'overlay'
 
   // === KHUNG VIỀN VỆT SÁNG (Beam Border & PNG Frame) ===
-  const [beamBorderMode, setBeamBorderMode] = useState(initialSettings.beamBorderMode || 'none'); // 'none' | 'custom' | 'image'
+  const [beamBorderMode, setBeamBorderMode] = useState(initialSettings.beamBorderMode || 'image'); // 'none' | 'custom' | 'image'
   const [beamBorderWidth, setBeamBorderWidth] = useState(initialSettings.beamBorderWidth ?? 3); // px (1-40)
   const [beamBorderColor, setBeamBorderColor] = useState(initialSettings.beamBorderColor || '#ffffff');
   const [beamBorderStyle, setBeamBorderStyle] = useState(initialSettings.beamBorderStyle || 'solid'); // 'solid' | 'dashed' | 'glow' | 'double'
@@ -440,12 +440,12 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [selectedBeamFrameCategory, setSelectedBeamFrameCategory] = useState(initialSettings.selectedBeamFrameCategory || 'kinh-lup'); // 'kinh-lup' | 'khung-ngang'
   const [selectedBeamFrameId, setSelectedBeamFrameId] = useState(initialSettings.selectedBeamFrameId || 'kinh-lup-1');
   const [beamFrameImg, setBeamFrameImg] = useState(null); // HTMLImageElement
-  const [beamFrameScale, setBeamFrameScale] = useState(initialSettings.beamFrameScale ?? 100); // %
+  const [beamFrameScale, setBeamFrameScale] = useState(initialSettings.beamFrameScale ?? 150); // %
   const [useBeamFrameDimensions, setUseBeamFrameDimensions] = useState(initialSettings.useBeamFrameDimensions ?? false); // Rộng & Cao riêng cho khung PNG
   const [beamFrameWidth, setBeamFrameWidth] = useState(initialSettings.beamFrameWidth ?? 260); // px
   const [beamFrameHeight, setBeamFrameHeight] = useState(initialSettings.beamFrameHeight ?? 260); // px
-  const [beamFrameOffsetX, setBeamFrameOffsetX] = useState(initialSettings.beamFrameOffsetX ?? 0); // px
-  const [beamFrameOffsetY, setBeamFrameOffsetY] = useState(initialSettings.beamFrameOffsetY ?? 0); // px
+  const [beamFrameOffsetX, setBeamFrameOffsetX] = useState(initialSettings.beamFrameOffsetX ?? 35); // px
+  const [beamFrameOffsetY, setBeamFrameOffsetY] = useState(initialSettings.beamFrameOffsetY ?? 293); // px
   const [beamFrameOpacity, setBeamFrameOpacity] = useState(initialSettings.beamFrameOpacity ?? 100); // %
   const [beamFrameRotation, setBeamFrameRotation] = useState(initialSettings.beamFrameRotation ?? 0); // deg (-180..180)
 
@@ -459,7 +459,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [presetFeedbackMsg, setPresetFeedbackMsg] = useState('');
 
   const [imageSrc, setImageSrc] = useState(() => getFlashlightImageSync() || initialSettings.imageSrc || heroImg);
-  const [radius, setRadius] = useState(initialSettings.radius ?? 80);
+  const [radius, setRadius] = useState(initialSettings.radius ?? 70);
   const [spotlightType, setSpotlightType] = useState(initialSettings.spotlightType || 'circle');
   const [beamShape, setBeamShape] = useState(initialSettings.beamShape || 'circle');
   const [useBeamDimensions, setUseBeamDimensions] = useState(initialSettings.useBeamDimensions ?? (initialSettings.beamShape === 'custom'));
@@ -480,7 +480,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [offsetY, setOffsetY] = useState(initialSettings.offsetY ?? 0);
   // Màu nền của quầng sáng đèn pin (phần không có nhân vật trong vùng chiếu)
   const [beamBgColor, setBeamBgColor] = useState(initialSettings.beamBgColor || '#fef08a'); // Mặc định vàng nhạt rực rỡ
-  const [enableBeamBg, setEnableBeamBg] = useState(initialSettings.enableBeamBg ?? true);
+  const [enableBeamBg, setEnableBeamBg] = useState(initialSettings.enableBeamBg ?? false);
   const [beamOpacity, setBeamOpacity] = useState(initialSettings.beamOpacity ?? 100);
 
   // Cài đặt Loại Nền Bóng (Shadow Background Style & Pattern)
@@ -488,6 +488,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [shadowPattern, setShadowPattern] = useState(initialSettings.shadowPattern || 'none');
   const [customShadowColor, setCustomShadowColor] = useState(initialSettings.customShadowColor || '#000000');
   const [shadowOpacity, setShadowOpacity] = useState(initialSettings.shadowOpacity ?? 100);
+  const [enableBluePanel, setEnableBluePanel] = useState(initialSettings.enableBluePanel ?? false);
+  const [bluePanel, setBluePanel] = useState(
+    initialSettings.bluePanel || { color: '#0585ce', width: 410, height: 520, x: 0, y: 0 }
+  );
 
 
 
@@ -670,6 +674,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       shadowPattern,
       customShadowColor,
       shadowOpacity,
+      enableBluePanel,
+      bluePanel,
       gameMode,
       coverColor,
       coverOpacity,
@@ -721,7 +727,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         console.error('Không thể lưu cài đặt vào localStorage:', err2);
       }
     }
-  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, touchOffsetX, touchOffsetY, selectedBeamFrameCategory, selectedBeamFrameId]);
+  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, enableBluePanel, bluePanel, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, touchOffsetX, touchOffsetY, selectedBeamFrameCategory, selectedBeamFrameId]);
 
   // Chọn khung PNG mẫu có sẵn (Kính Lúp hoặc Khung Ngang)
   const handleSelectBeamFramePreset = (preset) => {
@@ -747,6 +753,13 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     // Tự động chuyển hình dạng vệt sáng phù hợp với khung nếu ở dạng hình tròn / custom
     if (preset.category === 'kinh-lup' && spotlightType !== 'cone') {
       setBeamShape('circle');
+    }
+    if (preset.id === 'kinh-lup-1') {
+      setEnableBeamBg(false);
+      setRadius(70);
+      setBeamFrameScale(150);
+      setBeamFrameOffsetX(35);
+      setBeamFrameOffsetY(293);
     }
   };
 
@@ -1365,6 +1378,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           } else if (aspect >= 1.0) {
             baseW = 260;
             baseH = Math.round(baseW / aspect);
+          } else if (aspect < 0.5) {
+            // Dạng tay dài cầm kính lúp (tỉ lệ ~0.33)
+            baseH = 620;
+            baseW = Math.round(baseH * aspect);
           } else {
             // Dạng dọc như kính lúp có cán cầm (tỉ lệ ~0.75 - 0.85)
             baseH = 280;
@@ -1837,7 +1854,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
   useLayoutEffect(() => {
     renderCanvas();
-  }, [cursorPos, radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, imageSrc, is916Mode, scale, offsetX, offsetY, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, isPlacingQm, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayImg, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameImg, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, showOriginalImage, originalImagePreviewOpacity]);
+  }, [cursorPos, radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, imageSrc, is916Mode, scale, offsetX, offsetY, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, isPlacingQm, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, enableBluePanel, bluePanel, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayImg, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameImg, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, showOriginalImage, originalImagePreviewOpacity]);
 
   // Xác định xem chế độ ảnh phủ có đang được sử dụng hay không
   const isCoverImageMode = (gameMode === 'cover' && coverBlendMode === 'image') || (gameMode === 'reveal' && shadowStyle === 'image');
@@ -5064,6 +5081,106 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   )}
                 </div>
               )}
+            <div className="mt-2 pt-2.5 border-t border-slate-800 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setEnableBluePanel((v) => !v)}
+                className={`w-full py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-between cursor-pointer transition-all ${
+                  enableBluePanel
+                    ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                    : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-slate-500'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <span>🟦</span> Nền xanh sau nhân vật (giống Tách Que)
+                </span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-900/80">
+                  {enableBluePanel ? 'Đang bật' : 'Tắt'}
+                </span>
+              </button>
+
+              {enableBluePanel && (
+                <div className="bg-slate-950/60 border border-sky-500/30 rounded-xl p-2.5 flex flex-col gap-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-300">Màu khung nền</span>
+                    <div className="flex items-center gap-1.5">
+                      {['#0585ce', '#0284c7', '#0f172a', '#16a34a', '#dc2626', '#7c3aed'].map((clr) => (
+                        <button
+                          key={clr}
+                          type="button"
+                          onClick={() => setBluePanel((p) => ({ ...p, color: clr }))}
+                          className={`w-5 h-5 rounded-full border cursor-pointer ${
+                            bluePanel.color.toLowerCase() === clr ? 'ring-2 ring-white border-white' : 'border-slate-500'
+                          }`}
+                          style={{ backgroundColor: clr }}
+                        />
+                      ))}
+                      <input
+                        type="color"
+                        value={bluePanel.color}
+                        onChange={(e) => setBluePanel((p) => ({ ...p, color: e.target.value }))}
+                        className="w-6 h-6 rounded bg-transparent border border-slate-600 cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="flex flex-col gap-0.5 text-slate-300">
+                      <span className="flex justify-between"><span>Rộng</span><b className="text-sky-300">{bluePanel.width}px</b></span>
+                      <input
+                        type="range"
+                        min="20"
+                        max="540"
+                        value={bluePanel.width}
+                        onChange={(e) => setBluePanel((p) => ({ ...p, width: Number(e.target.value) }))}
+                        className="accent-sky-400 cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-0.5 text-slate-300">
+                      <span className="flex justify-between"><span>Cao</span><b className="text-sky-300">{bluePanel.height}px</b></span>
+                      <input
+                        type="range"
+                        min="20"
+                        max="960"
+                        value={bluePanel.height}
+                        onChange={(e) => setBluePanel((p) => ({ ...p, height: Number(e.target.value) }))}
+                        className="accent-sky-400 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 items-center">
+                    <label className="flex flex-col gap-0.5 text-slate-300">
+                      <span className="flex justify-between"><span>X</span><b className="text-amber-300">{bluePanel.x}</b></span>
+                      <input
+                        type="range"
+                        min="-270"
+                        max="270"
+                        value={bluePanel.x}
+                        onChange={(e) => setBluePanel((p) => ({ ...p, x: Number(e.target.value) }))}
+                        className="accent-amber-400 cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-0.5 text-slate-300">
+                      <span className="flex justify-between"><span>Y</span><b className="text-amber-300">{bluePanel.y}</b></span>
+                      <input
+                        type="range"
+                        min="-480"
+                        max="480"
+                        value={bluePanel.y}
+                        onChange={(e) => setBluePanel((p) => ({ ...p, y: Number(e.target.value) }))}
+                        className="accent-amber-400 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBluePanel((p) => ({ ...p, x: 0, y: 0 }))}
+                    className="text-[11px] text-sky-300 hover:underline self-end cursor-pointer"
+                  >
+                    Căn giữa khung nền
+                  </button>
+                </div>
+              )}
+            </div>
             </div>
           )}
 
@@ -5349,11 +5466,23 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               height: '960px'
             }}
           >
+            {enableBluePanel && (
+              <div
+                className="pointer-events-none absolute"
+                style={{
+                  left: `${270 + bluePanel.x - bluePanel.width / 2}px`,
+                  top: `${480 + bluePanel.y - bluePanel.height / 2}px`,
+                  width: `${bluePanel.width}px`,
+                  height: `${bluePanel.height}px`,
+                  backgroundColor: bluePanel.color
+                }}
+              />
+            )}
             <canvas
               ref={canvasRef}
               width={540}
               height={960}
-              className="block"
+              className="relative z-10 block"
             />
 
           </div>

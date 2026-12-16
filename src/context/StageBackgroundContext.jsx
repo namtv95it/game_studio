@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { saveLocalImage, loadLocalImage, removeLocalImage, getLocalImageSync } from '../utils/localImageStorage';
 import StageAnimatedBackground, { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS, SUNBURST_COLOR_THEMES } from '../components/StageAnimatedBackground';
+import dualBarDarkTexture from '../assets/dual-bar/nen-den-van-doc.png';
 
 export { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS, SUNBURST_COLOR_THEMES };
 
@@ -18,6 +19,8 @@ export const SUBTLE_COLOR_PALETTES = [
   { id: 'rose', name: 'Hồng phấn (Pastel Rose)', color: '#fbcfe8', textColor: 'text-rose-950', desc: 'Hồng phấn ngọt ngào' },
   { id: 'peach', name: 'Cam đào (Soft Peach)', color: '#fed7aa', textColor: 'text-orange-950', desc: 'Cam đào ấm áp' },
   { id: 'dark-slate', name: 'Studio Tối (Dark Studio)', color: '#0f172a', textColor: 'text-slate-200', desc: 'Tone đen than chì cao cấp' },
+  { id: 'pure-black-studio', name: 'Đen Tuyền (Pure Black)', color: '#000000', textColor: 'text-slate-200', desc: 'Nền đen tuyền làm nổi bật nhân vật' },
+  { id: 'cobalt-blue-studio', name: 'Xanh Dương (Tách Que)', color: '#0585ce', textColor: 'text-white', desc: 'Nền xanh dương giống Tách Que Soi Ảnh' },
 ];
 
 // Danh sách các kiểu hoa văn nền (Patterns) phong phú & thẩm mỹ cao
@@ -1554,18 +1557,42 @@ const presetBgModules = import.meta.glob('../assets/backgrounds/*.webp', {
   import: 'default'
 });
 
-export const PRESET_BG_IMAGES = Object.entries(presetBgModules)
-  .map(([filePath, url]) => {
-    const match = filePath.match(/bg-(\d+)\.webp$/i);
-    const num = match ? Number(match[1]) : 999;
-    return {
-      id: `bg-${num}`,
-      num,
-      name: `Ảnh nền ${num}`,
-      url
-    };
-  })
-  .sort((a, b) => a.num - b.num);
+const makeBgSvgDataUrl = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+
+const BUILTIN_STAGE_BG_PRESETS = [
+  {
+    id: 'bg-brushed-dark',
+    num: 0,
+    name: 'Nền Đen Vân Dọc (Tách Que)',
+    url: dualBarDarkTexture
+  },
+  {
+    id: 'bg-cobalt-blue',
+    num: 0,
+    name: 'Nền Xanh (Tách Que)',
+    url: makeBgSvgDataUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="540" height="960" viewBox="0 0 540 960">
+        <rect width="540" height="960" fill="#0585ce"/>
+      </svg>
+    `)
+  }
+];
+
+export const PRESET_BG_IMAGES = [
+  ...BUILTIN_STAGE_BG_PRESETS,
+  ...Object.entries(presetBgModules)
+    .map(([filePath, url]) => {
+      const match = filePath.match(/bg-(\d+)\.webp$/i);
+      const num = match ? Number(match[1]) : 999;
+      return {
+        id: `bg-${num}`,
+        num,
+        name: `Ảnh nền ${num}`,
+        url
+      };
+    })
+    .sort((a, b) => a.num - b.num)
+];
 
 const StageBackgroundContext = createContext({
   stageBgColor: '#ffffff',
