@@ -20,6 +20,39 @@ export const SPOTLIGHT_SHAPES = [
   { id: 'cloud', name: 'Đám Mây', icon: '☁️' }
 ];
 
+const FLASHLIGHT_CHOICE_KEYS = ['flashlight_choice_left', 'flashlight_choice_right'];
+const FLASHLIGHT_HEART_EMOJIS = ['❤️', '🧡', '💛', '💚', '💙', '💜', '🩷', '🤍', '🖤', '🤎', '💖', '💘'];
+const FLASHLIGHT_TOP_ITEMS = [
+  { name: 'Ảnh trái', x: 170, y: 127, w: 202, h: 211 },
+  { name: 'Ảnh phải', x: 386, y: 127, w: 202, h: 211 },
+  { name: 'Emoji trái', x: 170, y: 252, w: 44, h: 44, icon: '💙' },
+  { name: 'Emoji phải', x: 386, y: 252, w: 44, h: 44, icon: '❤️' }
+];
+
+function clampVal(n, min, max) {
+  return Math.max(min, Math.min(max, n));
+}
+
+function defaultTopItem({ x, y, icon }) {
+  return { x, y, size: 100, visible: true, ...(icon ? { icon } : {}) };
+}
+
+function topItemStyle(i, item) {
+  const width = (FLASHLIGHT_TOP_ITEMS[i].w * item.size) / 100;
+  const height = (FLASHLIGHT_TOP_ITEMS[i].h * item.size) / 100;
+  return { width, height, left: item.x - width / 2, top: item.y - height / 2 };
+}
+
+function getTopGroupBounds(items) {
+  const boxes = items.map((it, i) => (it.visible ? topItemStyle(i, it) : null)).filter(Boolean);
+  if (boxes.length === 0) return null;
+  const left = Math.min(...boxes.map((b) => b.left));
+  const top = Math.min(...boxes.map((b) => b.top));
+  const right = Math.max(...boxes.map((b) => b.left + b.width));
+  const bottom = Math.max(...boxes.map((b) => b.top + b.height));
+  return { left, top, width: right - left, height: bottom - top, cx: (left + right) / 2, cy: (top + bottom) / 2 };
+}
+
 /**
  * Hàm vẽ đường dẫn hình dạng tùy biến (Tròn, Vuông/Chữ nhật, Trái tim, Ngôi sao, Đám mây)
  * Hỗ trợ cả bán kính đồng đều r hoặc kích thước chiều rộng/chiều cao độc lập (rx, ry)
@@ -341,9 +374,9 @@ const DEFAULT_SETTINGS = {
   pointerOffsetY: 0,
   pointerAnchor: 'tip',
   enablePointer: false,
-  scale: 95,
+  scale: 86,
   offsetX: 0,
-  offsetY: 0,
+  offsetY: 131,
   beamBgColor: '#fef08a',
   enableBeamBg: true,
   beamOpacity: 100,
@@ -438,7 +471,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
   // Khung ảnh PNG đè lên vệt sáng (Mặc định 2 mục: Kính Lúp & Khung Ngang)
   const [selectedBeamFrameCategory, setSelectedBeamFrameCategory] = useState(initialSettings.selectedBeamFrameCategory || 'kinh-lup'); // 'kinh-lup' | 'khung-ngang'
-  const [selectedBeamFrameId, setSelectedBeamFrameId] = useState(initialSettings.selectedBeamFrameId || 'kinh-lup-1');
+  const [selectedBeamFrameId, setSelectedBeamFrameId] = useState(initialSettings.selectedBeamFrameId || 'kinh-lup-4');
   const [beamFrameImg, setBeamFrameImg] = useState(null); // HTMLImageElement
   const [beamFrameScale, setBeamFrameScale] = useState(initialSettings.beamFrameScale ?? 150); // %
   const [useBeamFrameDimensions, setUseBeamFrameDimensions] = useState(initialSettings.useBeamFrameDimensions ?? false); // Rộng & Cao riêng cho khung PNG
@@ -475,9 +508,9 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [pointerOffsetY, setPointerOffsetY] = useState(initialSettings.pointerOffsetY ?? 0);
   const [pointerAnchor, setPointerAnchor] = useState(initialSettings.pointerAnchor || 'tip');
   const [enablePointer, setEnablePointer] = useState(initialSettings.enablePointer ?? false);
-  const [scale, setScale] = useState(initialSettings.scale ?? 95);
+  const [scale, setScale] = useState(initialSettings.scale ?? 86);
   const [offsetX, setOffsetX] = useState(initialSettings.offsetX ?? 0);
-  const [offsetY, setOffsetY] = useState(initialSettings.offsetY ?? 0);
+  const [offsetY, setOffsetY] = useState(initialSettings.offsetY ?? 131);
   // Màu nền của quầng sáng đèn pin (phần không có nhân vật trong vùng chiếu)
   const [beamBgColor, setBeamBgColor] = useState(initialSettings.beamBgColor || '#fef08a'); // Mặc định vàng nhạt rực rỡ
   const [enableBeamBg, setEnableBeamBg] = useState(initialSettings.enableBeamBg ?? false);
@@ -492,6 +525,43 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [bluePanel, setBluePanel] = useState(
     initialSettings.bluePanel || { color: '#0585ce', width: 410, height: 575, x: 0, y: 120 }
   );
+
+  // Ảnh & emoji phía trên + chế độ kéo/resize trực tiếp trên sân khấu
+  const [showChoices, setShowChoices] = useState(initialSettings.showChoices ?? true);
+  const [topItems, setTopItems] = useState(() => initialSettings.topItems ?? FLASHLIGHT_TOP_ITEMS.map(defaultTopItem));
+  const [selectedTopIndex, setSelectedTopIndex] = useState(0);
+  const [choices, setChoices] = useState([null, null]);
+  const [dragChoiceZone, setDragChoiceZone] = useState(null);
+  const [layoutEditMode, setLayoutEditMode] = useState(null); // null | 'character' | 'bluePanel' | 'choices' | 'choices_all'
+  const layoutDragRef = useRef(null);
+
+  const activeTopItem = topItems[selectedTopIndex] || topItems[0];
+  const updateTopItem = (i, patch) =>
+    setTopItems((prev) => {
+      const pairIdx = i < 2 ? 1 - i : 5 - i;
+      return prev.map((item, j) => {
+        if (j === i) return { ...item, ...patch };
+        if (j === pairIdx && patch.y !== undefined) return { ...item, y: patch.y };
+        return item;
+      });
+    });
+  const restoreChoiceToCharacter = (index) => {
+    setChoices((prev) => prev.map((src, i) => (i === index ? null : src)));
+    return removeLocalImage(FLASHLIGHT_CHOICE_KEYS[index]);
+  };
+  const resetTopItem = (index) => {
+    updateTopItem(index, defaultTopItem(FLASHLIGHT_TOP_ITEMS[index]));
+    if (index < FLASHLIGHT_CHOICE_KEYS.length) return restoreChoiceToCharacter(index);
+  };
+  const shiftAllTopItems = (dx, dy) => {
+    setTopItems((prev) =>
+      prev.map((it) => ({
+        ...it,
+        x: clampVal(Math.round(it.x + dx), 0, 540),
+        y: clampVal(Math.round(it.y + dy), 0, 960),
+      }))
+    );
+  };
 
 
 
@@ -551,6 +621,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [internalIs916Mode, setInternalIs916Mode] = useState(false);
   const is916Mode = propIs916Mode !== undefined ? propIs916Mode : internalIs916Mode;
   const setIs916Mode = propSetIs916Mode || setInternalIs916Mode;
+  const activeLayoutEdit = is916Mode ? null : layoutEditMode;
 
   // Trạng thái mở Tab / Section
   const [activeSection, setActiveSection] = useState('flashlight');
@@ -574,9 +645,18 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       color: '#0585ce',
       width: 410,
       height: 575,
-      offsetX: 0,
-      offsetY: 120,
+      x: 0,
+      y: 120,
     });
+    setShowChoices(true);
+    setTopItems(FLASHLIGHT_TOP_ITEMS.map(defaultTopItem));
+    setScale(86);
+    setOffsetX(0);
+    setOffsetY(131);
+    const defaultKinhLup = KINH_LUP_FRAMES.find((p) => p.name === 'Tay Nữ 4') || KINH_LUP_FRAMES[0];
+    if (defaultKinhLup) {
+      handleSelectBeamFramePreset(defaultKinhLup);
+    }
   };
 
   const handleResetSettings = () => {
@@ -584,9 +664,9 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     setImageSrc(heroImg);
     setQuestionMarks([]);
     setIsPlacingQm(false);
-    setScale(95);
+    setScale(86);
     setOffsetX(0);
-    setOffsetY(0);
+    setOffsetY(131);
   };
 
   const stageWrapperRef = useRef(null);
@@ -599,6 +679,11 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     loadFlashlightImage().then((stored) => {
       if (mounted && stored) {
         setImageSrc(stored);
+      }
+    });
+    Promise.all(FLASHLIGHT_CHOICE_KEYS.map((key) => loadLocalImage(key))).then((savedChoices) => {
+      if (mounted) {
+        setChoices(savedChoices);
       }
     });
     return () => {
@@ -731,7 +816,9 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       touchOffsetX,
       touchOffsetY,
       selectedBeamFrameCategory,
-      selectedBeamFrameId
+      selectedBeamFrameId,
+      showChoices,
+      topItems
     };
 
     try {
@@ -745,7 +832,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         console.error('Không thể lưu cài đặt vào localStorage:', err2);
       }
     }
-  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, enableBluePanel, bluePanel, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, touchOffsetX, touchOffsetY, selectedBeamFrameCategory, selectedBeamFrameId]);
+  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, enableBluePanel, bluePanel, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, touchOffsetX, touchOffsetY, selectedBeamFrameCategory, selectedBeamFrameId, showChoices, topItems]);
 
   // Chọn khung PNG mẫu có sẵn (Kính Lúp hoặc Khung Ngang)
   const handleSelectBeamFramePreset = (preset) => {
@@ -790,10 +877,11 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
   // Load ảnh khung vệt sáng PNG từ Preset mặc định hoặc từ IndexedDB khi mount
   useEffect(() => {
-    const frameId = initialSettings.selectedBeamFrameId || 'kinh-lup-1';
+    const frameId = initialSettings.selectedBeamFrameId || 'kinh-lup-4';
+    const defaultKinhLup = KINH_LUP_FRAMES.find((p) => p.name === 'Tay Nữ 4') || KINH_LUP_FRAMES[0];
     if (frameId && frameId !== 'custom') {
       const allPresets = [...KINH_LUP_FRAMES, ...KHUNG_NGANG_FRAMES];
-      const preset = allPresets.find((p) => p.id === frameId) || KINH_LUP_FRAMES[0];
+      const preset = allPresets.find((p) => p.id === frameId) || defaultKinhLup;
       if (preset) {
         const img = new Image();
         img.onload = () => setBeamFrameImg(img);
@@ -807,11 +895,11 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         const img = new Image();
         img.onload = () => setBeamFrameImg(img);
         img.src = url;
-      } else if (KINH_LUP_FRAMES[0]) {
-        // Mặc định luôn nạp Kính Lúp 1
+      } else if (defaultKinhLup) {
+        // Mặc định luôn nạp Tay Nữ 4
         const img = new Image();
         img.onload = () => setBeamFrameImg(img);
-        img.src = KINH_LUP_FRAMES[0].src;
+        img.src = defaultKinhLup.src;
       }
     });
   }, []);
@@ -1185,6 +1273,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
   const mouseRafIdRef = useRef(null);
   const latestCoordsRef = useRef(null);
+  const renderCanvasRef = useRef(null);
   const touchDragRef = useRef({ active: false, pointerId: null, lastX: 0, lastY: 0 });
 
   const scheduleCursorUpdate = (coords) => {
@@ -1195,7 +1284,13 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         mouseRafIdRef.current = null;
         if (latestCoordsRef.current) {
           const { canvasX, canvasY, rawX, rawY } = latestCoordsRef.current;
-          setCursorPos({ x: canvasX, y: canvasY, rawX, rawY });
+          cursorPosRef.current = { x: canvasX, y: canvasY, rawX, rawY };
+          if (renderCanvasRef.current) {
+            renderCanvasRef.current();
+          }
+          if (enablePointer || isPlacingQm) {
+            setCursorPos({ x: canvasX, y: canvasY, rawX, rawY });
+          }
         }
       });
     }
@@ -1211,9 +1306,54 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     return coordsFromClientPoint(targetX, targetY);
   };
 
+  const getCharacterDrawMetrics = () => {
+    const activeImg = imgRef.current;
+    const imgW = activeImg?.width || 400;
+    const imgH = activeImg?.height || 600;
+    const fitScale = Math.min((540 * 0.82) / imgW, (960 * 0.78) / imgH);
+    const baseW = imgW * fitScale;
+    const baseH = imgH * fitScale;
+    const charScale = Math.max(0.1, (scale || 100) / 100);
+    const drawW = baseW * charScale;
+    const drawH = baseH * charScale;
+    return {
+      baseW,
+      baseH,
+      drawW,
+      drawH,
+      drawX: (540 - drawW) / 2 + (offsetX || 0),
+      drawY: (960 - drawH) / 2 + (offsetY || 0),
+    };
+  };
+
+  const beginLayoutDrag = (e, index, groupAll = false) => {
+    if (!activeLayoutEdit) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (!groupAll && index !== undefined) setSelectedTopIndex(index);
+    const metrics = getCharacterDrawMetrics();
+    layoutDragRef.current = {
+      mode: activeLayoutEdit,
+      resize: e.target.dataset.resize === 'true',
+      groupAll,
+      groupBounds: groupAll ? getTopGroupBounds(topItems) : null,
+      itemsSnapshot: groupAll ? topItems.map((it) => ({ ...it })) : null,
+      index,
+      item: !groupAll && index !== undefined ? { ...topItems[index] } : null,
+      x: e.clientX,
+      y: e.clientY,
+      charScale: scale,
+      charOffsetX: offsetX,
+      charOffsetY: offsetY,
+      baseW: metrics.baseW,
+      baseH: metrics.baseH,
+      bluePanel: { ...bluePanel },
+    };
+  };
+
   // Bắt đầu chạm cảm ứng: vệt sáng bám theo tay nhưng lệch ra theo touchOffsetX / touchOffsetY để ngón tay không che mất hình
   const handlePointerDown = (e) => {
-    if (lockPointerToCenter) return;
+    if (activeLayoutEdit || lockPointerToCenter) return;
     if (e.pointerType === 'touch') {
       touchDragRef.current = {
         active: true,
@@ -1229,7 +1369,75 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
 
   // Di chuyển chuột (trực tiếp trên PC) hoặc kéo cảm ứng (bám theo ngón tay kèm độ lệch trên Mobile/iPad)
   const handlePointerMove = (e) => {
-    if (lockPointerToCenter) return;
+    const layoutInfo = layoutDragRef.current;
+    if (layoutInfo && activeLayoutEdit) {
+      const dx = (e.clientX - layoutInfo.x) / (stageScale || 1);
+      const dy = (e.clientY - layoutInfo.y) / (stageScale || 1);
+      const isRotated90 = !isPortraitStage;
+      const x = isRotated90 ? -dy : dx;
+      const y = isRotated90 ? dx : dy;
+
+      if (layoutInfo.groupAll && layoutInfo.itemsSnapshot) {
+        if (layoutInfo.resize && layoutInfo.groupBounds) {
+          const { width: bw, height: bh, cx, cy } = layoutInfo.groupBounds;
+          const factor = clampVal(1 + (2 * (x * bw + y * bh)) / Math.max(1, bw * bw + bh * bh), 0.25, 3);
+          setTopItems(
+            layoutInfo.itemsSnapshot.map((it) => ({
+              ...it,
+              x: clampVal(Math.round(cx + (it.x - cx) * factor), 0, 540),
+              y: clampVal(Math.round(cy + (it.y - cy) * factor), 0, 960),
+              size: clampVal(Math.round(it.size * factor), 10, 300),
+            }))
+          );
+        } else {
+          setTopItems(
+            layoutInfo.itemsSnapshot.map((it) => ({
+              ...it,
+              x: clampVal(Math.round(it.x + x), 0, 540),
+              y: clampVal(Math.round(it.y + y), 0, 960),
+            }))
+          );
+        }
+      } else if (layoutInfo.item) {
+        const { index, item } = layoutInfo;
+        if (layoutInfo.resize) {
+          const { w, h } = FLASHLIGHT_TOP_ITEMS[index];
+          const delta = (200 * (x * w + y * h)) / (w * w + h * h);
+          updateTopItem(index, { size: clampVal(Math.round(item.size + delta), 10, 300) });
+        } else {
+          updateTopItem(index, {
+            x: clampVal(Math.round(item.x + x), 0, 540),
+            y: clampVal(Math.round(item.y + y), 0, 960),
+          });
+        }
+      } else if (layoutInfo.mode === 'bluePanel') {
+        if (layoutInfo.resize) {
+          setBluePanel((prev) => ({
+            ...prev,
+            width: clampVal(Math.round(layoutInfo.bluePanel.width + 2 * x), 20, 540),
+            height: clampVal(Math.round(layoutInfo.bluePanel.height + 2 * y), 20, 960),
+          }));
+        } else {
+          setBluePanel((prev) => ({
+            ...prev,
+            x: clampVal(Math.round(layoutInfo.bluePanel.x + x), -270, 270),
+            y: clampVal(Math.round(layoutInfo.bluePanel.y + y), -480, 480),
+          }));
+        }
+      } else if (layoutInfo.mode === 'character') {
+        if (layoutInfo.resize) {
+          const { baseW, baseH } = layoutInfo;
+          const deltaScale = (200 * (x * baseW + y * baseH)) / Math.max(1, baseW * baseW + baseH * baseH);
+          setScale(clampVal(Math.round(layoutInfo.charScale + deltaScale), 10, 500));
+        } else {
+          setOffsetX(clampVal(Math.round(layoutInfo.charOffsetX + x), -400, 400));
+          setOffsetY(clampVal(Math.round(layoutInfo.charOffsetY + y), -500, 500));
+        }
+      }
+      return;
+    }
+
+    if (activeLayoutEdit || lockPointerToCenter) return;
     if (e.pointerType === 'touch') {
       if (!touchDragRef.current.active || touchDragRef.current.pointerId !== e.pointerId) return;
       scheduleCursorUpdate(getTouchOffsetCoords(e));
@@ -1239,6 +1447,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   };
 
   const handlePointerUp = (e) => {
+    layoutDragRef.current = null;
     if (touchDragRef.current.pointerId === e.pointerId) {
       touchDragRef.current.active = false;
       touchDragRef.current.pointerId = null;
@@ -1298,6 +1507,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const renderCanvas = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const curPos = cursorPosRef.current;
     const activeImg = imgRef.current;
     const ctx = canvas.getContext('2d');
     const width = canvas.width;
@@ -1335,7 +1545,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         const isCustomDim = beamShape === 'custom' || useBeamDimensions;
         const effectiveRx = isCustomDim ? (beamWidth || 160) / 2 : radius;
         const effectiveRy = isCustomDim ? (beamHeight || 160) / 2 : radius;
-        drawCustomShape(c, beamShape || 'circle', cursorPos.x, cursorPos.y, effectiveRx, effectiveRy);
+        drawCustomShape(c, beamShape || 'circle', curPos.x, curPos.y, effectiveRx, effectiveRy);
       } else {
         c.beginPath();
         const centerRad = (beamAngle * Math.PI) / 180;
@@ -1349,10 +1559,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         const perpX = -Math.sin(centerRad);
         const perpY = Math.cos(centerRad);
 
-        const p1x = cursorPos.x - hwCanvas * perpX;
-        const p1y = cursorPos.y - hwCanvas * perpY;
-        const p2x = cursorPos.x + hwCanvas * perpX;
-        const p2y = cursorPos.y + hwCanvas * perpY;
+        const p1x = curPos.x - hwCanvas * perpX;
+        const p1y = curPos.y - hwCanvas * perpY;
+        const p2x = curPos.x + hwCanvas * perpX;
+        const p2y = curPos.y + hwCanvas * perpY;
 
         const angle1 = centerRad - halfSpreadRad;
         const angle2 = centerRad + halfSpreadRad;
@@ -1373,7 +1583,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     // Hàm vẽ khung viền (Border CSS hoặc Khung Ảnh PNG) đè lên phía trên của vệt sáng
     const renderBeamOverlayFrame = (targetShape, targetRx, targetRy) => {
       if (isPlacingQm && !is916Mode) return;
-      if (cursorPos.x < -100 || cursorPos.y < -100) return;
+      if (curPos.x < -100 || curPos.y < -100) return;
 
       // TRƯỜNG HỢP 1: Khung Ảnh PNG
       if (beamBorderMode === 'image' && beamFrameImg) {
@@ -1417,8 +1627,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           frameW = baseW * scaleFactor;
           frameH = baseH * scaleFactor;
         }
-        const frameCenterX = cursorPos.x + (beamFrameOffsetX ?? 0);
-        const frameCenterY = cursorPos.y + (beamFrameOffsetY ?? 0);
+        const frameCenterX = curPos.x + (beamFrameOffsetX ?? 0);
+        const frameCenterY = curPos.y + (beamFrameOffsetY ?? 0);
         const rotRad = ((beamFrameRotation || 0) * Math.PI) / 180;
 
         ctx.translate(frameCenterX, frameCenterY);
@@ -1449,8 +1659,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         const scaleFactor = Math.max(0.1, (beamBorderScale ?? 100) / 100);
         const borderRx = targetRx * scaleFactor;
         const borderRy = targetRy * scaleFactor;
-        const borderCx = cursorPos.x + (beamBorderOffsetX ?? 0);
-        const borderCy = cursorPos.y + (beamBorderOffsetY ?? 0);
+        const borderCx = curPos.x + (beamBorderOffsetX ?? 0);
+        const borderCy = curPos.y + (beamBorderOffsetY ?? 0);
 
         if (spotlightType === 'cone') {
           if (beamBorderOffsetX || beamBorderOffsetY) {
@@ -1510,7 +1720,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           ctx.globalCompositeOperation = 'source-over';
           ctx.globalAlpha = opacity;
           ctx.fillStyle = coverColor || '#000000';
-          drawCustomShape(ctx, coverShape || 'circle', cursorPos.x, cursorPos.y, effectiveRx, effectiveRy);
+          drawCustomShape(ctx, coverShape || 'circle', curPos.x, curPos.y, effectiveRx, effectiveRy);
           ctx.fill();
           ctx.restore();
         } else if (coverBlendMode === 'image') {
@@ -1562,7 +1772,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               if (spotlightType === 'cone') {
                 createBeamPath(offCtx);
               } else {
-                drawCustomShape(offCtx, coverShape || 'circle', cursorPos.x, cursorPos.y, effectiveRx, effectiveRy);
+                drawCustomShape(offCtx, coverShape || 'circle', curPos.x, curPos.y, effectiveRx, effectiveRy);
               }
               offCtx.fill();
               offCtx.lineWidth = 3;
@@ -1586,7 +1796,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               if (spotlightType === 'cone') {
                 createBeamPath(ctx);
               } else {
-                drawCustomShape(ctx, coverShape || 'circle', cursorPos.x, cursorPos.y, effectiveRx, effectiveRy);
+                drawCustomShape(ctx, coverShape || 'circle', curPos.x, curPos.y, effectiveRx, effectiveRy);
               }
               ctx.fill();
               ctx.restore();
@@ -1598,7 +1808,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
             if (spotlightType === 'cone') {
               createBeamPath(ctx);
             } else {
-              drawCustomShape(ctx, coverShape || 'circle', cursorPos.x, cursorPos.y, effectiveRx, effectiveRy);
+              drawCustomShape(ctx, coverShape || 'circle', curPos.x, curPos.y, effectiveRx, effectiveRy);
             }
             ctx.clip();
             ctx.drawImage(activeImg, drawX, drawY, drawW, drawH);
@@ -1617,7 +1827,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           // Kiểu NHUỘM MÀU ẢNH (Color Tinting / Blend Mode):
           // 2.1: Nhuộm trực tiếp vào pixel của ảnh nhân vật bên dưới (Color / Multiply) nhưng chỉ trong vùng shape
           ctx.save();
-          drawCustomShape(ctx, coverShape || 'circle', cursorPos.x, cursorPos.y, effectiveRx, effectiveRy);
+          drawCustomShape(ctx, coverShape || 'circle', curPos.x, curPos.y, effectiveRx, effectiveRy);
           ctx.clip(); // Giới hạn hiệu ứng nhuộm màu CHỈ nằm trong hình dạng lớp phủ
 
           // Áp dụng lớp nhuộm màu lên nhân vật
@@ -1648,7 +1858,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
           ctx.globalCompositeOperation = 'source-over';
           ctx.globalAlpha = opacity * 0.45; // Lớp kính màu mờ bao quanh để luôn thấy rõ hình dáng
           ctx.fillStyle = coverColor || '#000000';
-          drawCustomShape(ctx, coverShape || 'circle', cursorPos.x, cursorPos.y, effectiveRx, effectiveRy);
+          drawCustomShape(ctx, coverShape || 'circle', curPos.x, curPos.y, effectiveRx, effectiveRy);
           ctx.fill();
 
           // Viền mảnh tinh tế quanh hình dáng lớp phủ để định hình rõ nét
@@ -1877,6 +2087,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     }
   };
 
+  renderCanvasRef.current = renderCanvas;
+
   useLayoutEffect(() => {
     renderCanvas();
   }, [cursorPos, radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, imageSrc, is916Mode, scale, offsetX, offsetY, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, isPlacingQm, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, enableBluePanel, bluePanel, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayImg, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameImg, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, showOriginalImage, originalImagePreviewOpacity]);
@@ -2008,6 +2220,16 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               </button>
             </div>
           </div>
+
+          {/* Nút Khôi phục mặc định (Nền đen vân dọc & Nền xanh sau nhân vật) */}
+          <button
+            type="button"
+            onClick={handleRestoreDefaults}
+            className="p-2.5 bg-sky-950/70 hover:bg-sky-900/80 text-sky-200 hover:text-white border border-sky-500/40 hover:border-sky-400/60 font-semibold text-xs rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer active:scale-98 shrink-0"
+            title="Đặt nền sân khấu về Nền đen vân dọc, bật Nền xanh sau nhân vật và khôi phục vị trí ảnh nhân vật & emoji mặc định"
+          >
+            <RefreshCw size={15} className="text-sky-400" /> Khôi phục mặc định
+          </button>
 
           {/* THANH TAB ĐIỀU HƯỚNG PHÂN CẤP (SEGMENTED TABS) */}
           <div className="shrink-0">
@@ -2206,6 +2428,22 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                 🎯 Căn Vừa Khít Toàn Bộ (100% Chuẩn)
               </button>
 
+              {/* Nút kéo di chuyển & phóng to/thu nhỏ trực tiếp trên sân khấu */}
+              <button
+                type="button"
+                onClick={() => setLayoutEditMode((m) => (m === 'character' ? null : 'character'))}
+                className={`w-full py-2 px-3 rounded-lg text-xs font-bold border transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  activeLayoutEdit === 'character'
+                    ? 'bg-sky-500 text-slate-950 border-sky-300 shadow-lg ring-2 ring-sky-400/50'
+                    : 'bg-slate-800 hover:bg-slate-700 text-sky-300 border-sky-500/40'
+                }`}
+                title="Kéo trực tiếp trên sân khấu để di chuyển ảnh nhân vật, kéo góc dưới phải để phóng to/thu nhỏ"
+              >
+                {activeLayoutEdit === 'character'
+                  ? '✓ Đang chỉnh ảnh trên sân khấu (Bấm để Xong)'
+                  : '✋ Kéo di chuyển & phóng to/thu nhỏ trên sân khấu'}
+              </button>
+
               {/* NÚT BẬT / TẮT HIỆN ẢNH GỐC ĐỂ CĂN CHỈNH */}
               <div className="flex flex-col gap-1.5 p-2.5 bg-slate-950/70 rounded-xl border border-amber-500/30 shadow-sm">
                 <button
@@ -2344,6 +2582,266 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   <span>0 (Giữa)</span>
                   <span>Dịch Xuống ▼</span>
                 </div>
+              </div>
+
+              {/* TÙY CHỈNH HAI ẢNH & EMOJI PHÍA TRÊN (GIỐNG TÁCH QUE) */}
+              <div className="pt-3 border-t border-slate-800 flex flex-col gap-2.5 text-xs">
+                <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-200">
+                  <input
+                    type="checkbox"
+                    className="accent-sky-500"
+                    checked={showChoices}
+                    onChange={(e) => {
+                      setShowChoices(e.target.checked);
+                      if (!e.target.checked && (activeLayoutEdit === 'choices' || activeLayoutEdit === 'choices_all')) {
+                        setLayoutEditMode(null);
+                      }
+                    }}
+                  />
+                  Hiện hai ảnh và emoji phía trên
+                </label>
+
+                {showChoices && (
+                  <details
+                    open
+                    onToggle={(e) => {
+                      if (!e.currentTarget.open && (activeLayoutEdit === 'choices' || activeLayoutEdit === 'choices_all')) {
+                        setLayoutEditMode(null);
+                      }
+                    }}
+                  >
+                    <summary className="cursor-pointer text-sky-300 font-semibold">
+                      Chỉnh ảnh và emoji phía trên
+                    </summary>
+                    <div className="grid gap-3 mt-2.5 rounded-xl bg-slate-950/60 border border-slate-800 p-2.5">
+                      <div className="grid grid-cols-2 gap-1">
+                        {FLASHLIGHT_TOP_ITEMS.map((item, i) => (
+                          <button
+                            key={item.name}
+                            type="button"
+                            aria-pressed={selectedTopIndex === i}
+                            onClick={() => setSelectedTopIndex(i)}
+                            className="py-2 px-1.5 cursor-pointer rounded-lg bg-slate-800 aria-pressed:bg-sky-600 text-white text-[11px] font-semibold truncate"
+                          >
+                            {topItems[i]?.icon || item.icon} {item.name}
+                            {!topItems[i]?.visible && ' (ẩn)'}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex justify-between items-center text-[11px]">
+                        <label className="flex gap-2 items-center cursor-pointer text-slate-200">
+                          <input
+                            type="checkbox"
+                            className="accent-sky-500"
+                            checked={activeTopItem.visible}
+                            onChange={(e) => {
+                              updateTopItem(selectedTopIndex, { visible: e.target.checked });
+                              if (activeLayoutEdit === 'choices' || activeLayoutEdit === 'choices_all') {
+                                setLayoutEditMode(null);
+                              }
+                            }}
+                          />
+                          Hiện {FLASHLIGHT_TOP_ITEMS[selectedTopIndex].name.toLowerCase()}
+                        </label>
+                        <button
+                          type="button"
+                          className="text-sky-300 hover:underline cursor-pointer"
+                          title={
+                            selectedTopIndex < FLASHLIGHT_CHOICE_KEYS.length
+                              ? 'Dùng lại ảnh nhân vật và đặt lại vị trí, kích thước'
+                              : 'Đặt lại vị trí và kích thước'
+                          }
+                          onClick={() => resetTopItem(selectedTopIndex)}
+                        >
+                          Đặt lại
+                        </button>
+                      </div>
+
+                      {FLASHLIGHT_CHOICE_KEYS.map(
+                        (key, i) =>
+                          i === selectedTopIndex && (
+                            <div
+                              key={key}
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                setDragChoiceZone(`choice_${i}`);
+                              }}
+                              onDragLeave={(e) => {
+                                if (!e.currentTarget.contains(e.relatedTarget)) setDragChoiceZone(null);
+                              }}
+                              onDrop={async (e) => {
+                                e.preventDefault();
+                                setDragChoiceZone(null);
+                                const file = e.dataTransfer?.files?.[0];
+                                if (file && file.type.startsWith('image/')) {
+                                  const url = await saveLocalImage(key, file);
+                                  setChoices((prev) => prev.map((v, j) => (i === j ? url : v)));
+                                }
+                              }}
+                              className={`flex gap-2 items-center p-1.5 rounded-xl border transition-colors ${
+                                dragChoiceZone === `choice_${i}`
+                                  ? 'bg-sky-500/20 border-sky-400 border-dashed'
+                                  : 'border-slate-800 bg-slate-900/50'
+                              }`}
+                            >
+                              <img
+                                className="w-10 h-10 object-contain rounded bg-slate-950"
+                                alt=""
+                                src={choices[i] || imageSrc}
+                              />
+                              <label className="cursor-pointer px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-[11px] font-semibold text-white">
+                                {i ? 'Thay ảnh phải' : 'Thay ảnh trái'}
+                                <input
+                                  type="file"
+                                  className="hidden"
+                                  accept="image/*"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (!file) return;
+                                    const url = await saveLocalImage(key, file);
+                                    setChoices((prev) => prev.map((v, j) => (i === j ? url : v)));
+                                  }}
+                                />
+                              </label>
+                              {choices[i] && (
+                                <button
+                                  type="button"
+                                  onClick={() => restoreChoiceToCharacter(i)}
+                                  className="text-[11px] text-emerald-300 hover:underline cursor-pointer"
+                                >
+                                  Dùng ảnh gốc
+                                </button>
+                              )}
+                            </div>
+                          )
+                      )}
+
+                      {selectedTopIndex >= 2 && activeTopItem.visible && (
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-slate-300">Chọn emoji trái tim:</span>
+                            <input
+                              type="text"
+                              value={activeTopItem.icon || FLASHLIGHT_TOP_ITEMS[selectedTopIndex].icon || ''}
+                              onChange={(e) => updateTopItem(selectedTopIndex, { icon: e.target.value })}
+                              placeholder="Emoji..."
+                              className="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-center text-sm text-white focus:outline-none focus:border-sky-400"
+                            />
+                          </div>
+                          <div className="grid grid-cols-6 gap-1">
+                            {FLASHLIGHT_HEART_EMOJIS.map((em) => {
+                              const currentIcon =
+                                activeTopItem.icon || FLASHLIGHT_TOP_ITEMS[selectedTopIndex].icon;
+                              return (
+                                <button
+                                  key={em}
+                                  type="button"
+                                  onClick={() => updateTopItem(selectedTopIndex, { icon: em })}
+                                  className={`py-1 rounded-lg border text-base flex items-center justify-center cursor-pointer transition-all ${
+                                    currentIcon === em
+                                      ? 'bg-sky-500/25 border-sky-400 scale-105'
+                                      : 'bg-slate-800/80 border-slate-700 hover:border-slate-500'
+                                  }`}
+                                >
+                                  {em}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {activeTopItem.visible && (
+                        <>
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center justify-between text-[11px] text-slate-300">
+                              <span>Cỡ</span>
+                              <span className="font-mono text-sky-300">{Math.round(activeTopItem.size)}%</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={10}
+                              max={300}
+                              value={activeTopItem.size}
+                              onChange={(e) => updateTopItem(selectedTopIndex, { size: Number(e.target.value) })}
+                              className="accent-sky-400 cursor-pointer h-1.5"
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center justify-between text-[11px] text-slate-300">
+                                <span>Tâm X</span>
+                                <span className="font-mono text-amber-300">{Math.round(activeTopItem.x)}</span>
+                              </div>
+                              <input
+                                type="range"
+                                min={0}
+                                max={540}
+                                value={activeTopItem.x}
+                                onChange={(e) => updateTopItem(selectedTopIndex, { x: Number(e.target.value) })}
+                                className="accent-amber-400 cursor-pointer h-1.5"
+                              />
+                            </div>
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center justify-between text-[11px] text-slate-300">
+                                <span>Tâm Y</span>
+                                <span className="font-mono text-amber-300">{Math.round(activeTopItem.y)}</span>
+                              </div>
+                              <input
+                                type="range"
+                                min={0}
+                                max={960}
+                                value={activeTopItem.y}
+                                onChange={(e) => updateTopItem(selectedTopIndex, { y: Number(e.target.value) })}
+                                className="accent-amber-400 cursor-pointer h-1.5"
+                              />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              className={`rounded-lg py-2 px-2 font-semibold cursor-pointer text-xs ${
+                                activeLayoutEdit === 'choices'
+                                  ? 'bg-sky-400 text-slate-950'
+                                  : 'bg-sky-600 text-white'
+                              }`}
+                              onClick={() =>
+                                setLayoutEditMode((m) => (m === 'choices' ? null : 'choices'))
+                              }
+                            >
+                              {activeLayoutEdit === 'choices' ? 'Xong' : 'Kéo từng mục'}
+                            </button>
+                            <button
+                              type="button"
+                              className={`rounded-lg py-2 px-2 font-semibold cursor-pointer text-xs ${
+                                activeLayoutEdit === 'choices_all'
+                                  ? 'bg-amber-500 text-slate-950'
+                                  : 'bg-emerald-600 text-white'
+                              }`}
+                              onClick={() =>
+                                setLayoutEditMode((m) => (m === 'choices_all' ? null : 'choices_all'))
+                              }
+                            >
+                              {activeLayoutEdit === 'choices_all' ? 'Xong' : 'Kéo cả cụm'}
+                            </button>
+                          </div>
+                        </>
+                      )}
+
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                        <span className="text-[11px] font-semibold text-slate-300">Dịch cả cụm:</span>
+                        <div className="flex items-center gap-1">
+                          <button type="button" onClick={() => shiftAllTopItems(-6, 0)} className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer" title="Trái">←</button>
+                          <button type="button" onClick={() => shiftAllTopItems(0, -6)} className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer" title="Lên">↑</button>
+                          <button type="button" onClick={() => shiftAllTopItems(0, 6)} className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer" title="Xuống">↓</button>
+                          <button type="button" onClick={() => shiftAllTopItems(6, 0)} className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer" title="Phải">→</button>
+                        </div>
+                      </div>
+                    </div>
+                  </details>
+                )}
               </div>
             </div>
           )}
@@ -5232,21 +5730,34 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                       />
                     </div>
                   </div>
-                  <div className="flex items-center justify-end gap-3">
+                  <div className="flex items-center justify-between gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => setBluePanel((p) => ({ ...p, x: 0, y: 0 }))}
-                      className="text-[11px] text-slate-300 hover:text-white hover:underline cursor-pointer"
+                      onClick={() => setLayoutEditMode((m) => (m === 'bluePanel' ? null : 'bluePanel'))}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                        activeLayoutEdit === 'bluePanel'
+                          ? 'bg-sky-500 text-slate-950 border-sky-300'
+                          : 'bg-slate-800 hover:bg-slate-700 text-sky-300 border-sky-500/40'
+                      }`}
                     >
-                      Căn giữa
+                      {activeLayoutEdit === 'bluePanel' ? '✓ Xong chỉnh nền' : '✋ Kéo & đổi cỡ trên sân khấu'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setBluePanel((p) => ({ ...p, width: 410, height: 575, x: 0, y: 120 }))}
-                      className="text-[11px] text-sky-300 hover:underline cursor-pointer"
-                    >
-                      Mặc định (410×575)
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setBluePanel((p) => ({ ...p, x: 0, y: 0 }))}
+                        className="text-[11px] text-slate-300 hover:text-white hover:underline cursor-pointer"
+                      >
+                        Căn giữa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBluePanel((p) => ({ ...p, width: 410, height: 575, x: 0, y: 120 }))}
+                        className="text-[11px] text-sky-300 hover:underline cursor-pointer"
+                      >
+                        Mặc định (410×575)
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -5342,16 +5853,6 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
             </div>
           )}
 
-          {/* Nút Khôi phục mặc định (Nền đen vân dọc & Nền xanh sau nhân vật) */}
-          <button
-            type="button"
-            onClick={handleRestoreDefaults}
-            className="mt-2 p-2.5 bg-sky-950/70 hover:bg-sky-900/80 text-sky-200 hover:text-white border border-sky-500/40 hover:border-sky-400/60 font-semibold text-xs rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer active:scale-98 shrink-0"
-            title="Đặt nền sân khấu về Nền đen vân dọc và bật Nền xanh sau nhân vật với thông số mặc định (410×575, X: 0, Y: 120)"
-          >
-            <RefreshCw size={15} className="text-sky-400" /> Khôi phục mặc định
-          </button>
-
           {/* Nút Reset: Xóa Hết Hình Ảnh & Dấu ? */}
           <button
             type="button"
@@ -5424,7 +5925,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               }
             }
           }}
-          className={`relative overflow-hidden cursor-none touch-none select-none ${is916Mode
+          className={`relative overflow-hidden ${activeLayoutEdit ? 'cursor-default' : 'cursor-none'} touch-none select-none ${is916Mode
             ? 'w-full h-full bg-white flex items-center justify-center'
             : 'transition-all duration-300 bg-white rounded-2xl border border-slate-700 shadow-2xl flex items-center justify-center'
             }`}
@@ -5565,10 +6066,156 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
               className="relative z-10 block"
             />
 
+            {/* HAI ẢNH & EMOJI PHÍA TRÊN (GIỐNG TÁCH QUE) */}
+            {showChoices &&
+              topItems.map(
+                (item, i) =>
+                  item.visible && (
+                    <div
+                      key={i}
+                      className="absolute z-20 pointer-events-none grid place-items-center"
+                      style={topItemStyle(i, item)}
+                    >
+                      {i < 2 ? (
+                        <img
+                          className="absolute inset-0 w-full h-full object-contain"
+                          src={choices[i] || imageSrc}
+                          alt={FLASHLIGHT_TOP_ITEMS[i].name}
+                        />
+                      ) : (
+                        <span style={{ fontSize: (37 * item.size) / 100, lineHeight: 1 }}>
+                          {item.icon || FLASHLIGHT_TOP_ITEMS[i].icon}
+                        </span>
+                      )}
+                    </div>
+                  )
+              )}
+
+            {/* KHUNG KÉO & ĐỔI CỠ TRỰC TIẾP TRÊN SÂN KHẤU */}
+            {activeLayoutEdit === 'choices_all' &&
+              (() => {
+                const gb = getTopGroupBounds(topItems);
+                return (
+                  <div
+                    className="absolute inset-0 z-40 cursor-move touch-none"
+                    onPointerDown={(e) => beginLayoutDrag(e, undefined, true)}
+                  >
+                    {topItems.map(
+                      (item, i) =>
+                        item.visible && (
+                          <div
+                            key={i}
+                            className="absolute pointer-events-none"
+                            style={{ ...topItemStyle(i, item), outline: '1px dashed #34d39980' }}
+                          />
+                        )
+                    )}
+                    {gb && (
+                      <div
+                        className="absolute border-2 border-dashed border-emerald-400 outline outline-slate-900/50"
+                        style={{ left: gb.left, top: gb.top, width: gb.width, height: gb.height }}
+                      >
+                        <span
+                          data-resize="true"
+                          className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-emerald-500 text-slate-950 font-bold border-2 border-white grid place-items-center cursor-nwse-resize"
+                        >
+                          ↘
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+            {activeLayoutEdit === 'choices' &&
+              topItems.map(
+                (item, i) =>
+                  item.visible && (
+                    <div
+                      key={i}
+                      className="absolute z-40 cursor-move touch-none"
+                      style={{
+                        ...topItemStyle(i, item),
+                        outline: selectedTopIndex === i ? '2px dashed #38bdf8' : '1px dashed #ffffff80',
+                      }}
+                      onPointerDown={(e) => beginLayoutDrag(e, i)}
+                    >
+                      {selectedTopIndex === i && (
+                        <span
+                          data-resize="true"
+                          className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize"
+                        >
+                          ↘
+                        </span>
+                      )}
+                    </div>
+                  )
+              )}
+
+            {(activeLayoutEdit === 'character' || activeLayoutEdit === 'bluePanel') && (() => {
+              const charMetrics = getCharacterDrawMetrics();
+              const boxStyle =
+                activeLayoutEdit === 'bluePanel'
+                  ? {
+                      left: 270 + bluePanel.x - bluePanel.width / 2,
+                      top: 480 + bluePanel.y - bluePanel.height / 2,
+                      width: bluePanel.width,
+                      height: bluePanel.height,
+                    }
+                  : {
+                      left: charMetrics.drawX,
+                      top: charMetrics.drawY,
+                      width: charMetrics.drawW,
+                      height: charMetrics.drawH,
+                    };
+              return (
+                <div
+                  className="absolute inset-0 z-40 cursor-move touch-none"
+                  onPointerDown={(e) => beginLayoutDrag(e)}
+                >
+                  <div
+                    className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
+                    style={boxStyle}
+                  >
+                    <span
+                      data-resize="true"
+                      className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize"
+                    >
+                      ↘
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
           </div>
 
+          {activeLayoutEdit && (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-3.5 py-2 rounded-xl bg-slate-900/95 border border-sky-500/40 text-white text-xs shadow-2xl whitespace-nowrap"
+            >
+              <span>
+                Kéo{' '}
+                {activeLayoutEdit === 'bluePanel'
+                  ? 'nền xanh'
+                  : activeLayoutEdit === 'character'
+                    ? 'ảnh nhân vật'
+                    : 'ảnh hoặc emoji'}{' '}
+                để di chuyển · Kéo góc ↘ để phóng to/thu nhỏ
+              </span>
+              <button
+                type="button"
+                onClick={() => setLayoutEditMode(null)}
+                className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 font-bold cursor-pointer"
+              >
+                Xong
+              </button>
+            </div>
+          )}
+
           {/* HAND / EMOJI CURSOR OVERLAY (Chỉ hiển thị khi bật và KHÔNG ở chế độ đặt dấu hỏi ? để tiện quan sát vị trí đặt) */}
-          {enablePointer && (!isPlacingQm || is916Mode) && (
+          {enablePointer && !activeLayoutEdit && (!isPlacingQm || is916Mode) && (
             <div
               className="absolute pointer-events-none select-none z-30 transition-none"
               style={getPointerStyle({

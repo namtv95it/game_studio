@@ -29,8 +29,8 @@ const HEART_EMOJIS = ['❤️', '🧡', '💛', '💚', '💙', '💜', '🩷', 
 const TOP_ITEMS = [
   { name: 'Ảnh trái', x: 170, y: 127, w: 202, h: 211 },
   { name: 'Ảnh phải', x: 386, y: 127, w: 202, h: 211 },
-  { name: 'Emoji trái', x: 170, y: 218, w: 44, h: 44, icon: '💙' },
-  { name: 'Emoji phải', x: 386, y: 218, w: 44, h: 44, icon: '❤️' }
+  { name: 'Emoji trái', x: 170, y: 252, w: 44, h: 44, icon: '💙' },
+  { name: 'Emoji phải', x: 386, y: 252, w: 44, h: 44, icon: '❤️' }
 ];
 function defaultItem({x, y, icon}) {
   return {x, y, size: 100, visible: true, ...(icon ? {icon} : {})};
@@ -375,8 +375,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [topItems, setTopItems] = useState(() => initialMeta?.topItems ?? TOP_ITEMS.map(defaultItem));
   const [selected, setSelected] = useState(0);
   const activeItem = topItems[selected];
-  const updateItem = (i, patch) => setTopItems(prev =>
-    prev.map((item, j) => i === j ? {...item, ...patch} : item));
+  const updateItem = (i, patch) => setTopItems((prev) => {
+    const pairIdx = i < 2 ? 1 - i : 5 - i;
+    return prev.map((item, j) => {
+      if (j === i) return { ...item, ...patch };
+      if (j === pairIdx && patch.y !== undefined) return { ...item, y: patch.y };
+      return item;
+    });
+  });
   const useRevealForChoice = (index) => {
     // A null override follows the current color image, including future uploads.
     setChoices(prev => prev.map((src, i) => i === index ? null : src));
@@ -1135,7 +1141,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     }} />
                     Hiện hai ảnh và emoji
                   </label>
-                  {showChoices && <details onToggle={e => {
+                  {showChoices && <details open onToggle={e => {
                     if (!e.currentTarget.open && arrangingTop) setEditing(false);
                   }}>
                     <summary className="cursor-pointer text-sky-300">Chỉnh ảnh và emoji phía trên</summary>
