@@ -754,12 +754,19 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     if (preset.category === 'kinh-lup' && spotlightType !== 'cone') {
       setBeamShape('circle');
     }
-    if (preset.id === 'kinh-lup-1') {
+    if (preset.category === 'kinh-lup') {
+      const frameOverrides = {
+        'Tay Nữ 6': { scale: 117, x: 25, y: 238 },
+        'Tay Nữ 7': { scale: 115, x: 22, y: 233 },
+        'Tay Nữ 8': { scale: 130, x: 28, y: 253 },
+        'Tay Nữ 9': { scale: 127, x: 32, y: 249 },
+      };
+      const cfg = frameOverrides[preset.name] || { scale: 150, x: 35, y: 293 };
       setEnableBeamBg(false);
       setRadius(70);
-      setBeamFrameScale(150);
-      setBeamFrameOffsetX(35);
-      setBeamFrameOffsetY(293);
+      setBeamFrameScale(cfg.scale);
+      setBeamFrameOffsetX(cfg.x);
+      setBeamFrameOffsetY(cfg.y);
     }
   };
 

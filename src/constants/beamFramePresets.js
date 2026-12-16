@@ -20,9 +20,16 @@ const khungNgangPaths = Object.keys(rawFrames)
   .filter((p) => p.includes('/khung-ngang/'))
   .sort(naturalSort);
 
+function getKinhLupFrameName(path, idx) {
+  if (path.includes('tay-that')) return 'Tay Nam 1';
+  const nuMatch = path.match(/tay-nu(?:-(\d+))?/);
+  if (nuMatch) return `Tay Nữ ${nuMatch[1] || 1}`;
+  return `Kính Lúp ${idx + 1}`;
+}
+
 export const KINH_LUP_FRAMES = kinhLupPaths.map((p, idx) => ({
   id: `kinh-lup-${idx + 1}`,
-  name: `Kính Lúp ${idx + 1}`,
+  name: getKinhLupFrameName(p, idx),
   src: rawFrames[p],
   thumbUrl: getThumbUrl(p),
   category: 'kinh-lup',
