@@ -426,7 +426,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   });
   const [imageOffset, setImageOffset] = useState(initialMeta?.imageOffset ?? { x: 0, y: 0 });
   const [blue, setBlue] = useState(initialMeta?.blue ?? {
-    width: Math.round(rodFrame.width), height: Math.round(rodFrame.height), x: 0, y: 0
+    width: Math.round(rodFrame.width), height: Math.round(rodFrame.height), x: 0, y: 70
   });
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? 0); // 0 (Đứng) | -90 (Xoay ngang nét)
 
@@ -1319,7 +1319,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                                 width: Math.round(rodFrame.width),
                                 height: Math.round(rodFrame.height),
                                 x: 0,
-                                y: 0,
+                                y: 70,
                                 color: DEFAULT_BLUE
                               })
                             }
