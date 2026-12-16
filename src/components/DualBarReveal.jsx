@@ -453,6 +453,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [rodBase] = useState(() => initialMeta?.rodBase ?? { width: rodWidthPx, height: rodHeightPct });
   const [minGapPx, setMinGapPx] = useState(initialMeta?.minGapPx ?? 2);
   const [maxGapPx, setMaxGapPx] = useState(initialMeta?.maxGapPx ?? 20);
+  const [openDurationMs, setOpenDurationMs] = useState(initialMeta?.openDurationMs ?? 150);
+  const [closeDurationMs, setCloseDurationMs] = useState(initialMeta?.closeDurationMs ?? 120);
   const [syncSymmetric, setSyncSymmetric] = useState(initialMeta?.syncSymmetric ?? true);
   const [glowEnabled, setGlowEnabled] = useState(initialMeta?.glowEnabled ?? false);
   const [glowColor, setGlowColor] = useState(initialMeta?.glowColor ?? '#38bdf8');
@@ -540,6 +542,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           rodOffsetYPx,
           minGapPx,
           maxGapPx,
+          openDurationMs,
+          closeDurationMs,
           syncSymmetric,
           glowEnabled,
           glowColor
@@ -562,6 +566,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     rodOffsetYPx,
     minGapPx,
     maxGapPx,
+    openDurationMs,
+    closeDurationMs,
     syncSymmetric,
     glowEnabled,
     glowColor
@@ -624,7 +630,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       }
       if (!tease && ms >= peak) {
         returnStart ??= now;
-        const t = Math.min(1, (now - returnStart) / 260);
+        const t = Math.min(1, (now - returnStart) / Math.max(50, closeDurationMs));
         const closed = 50 * t * t * (3 - 2 * t);
         setLeftPct(closed);
         setRightPct(100 - closed);
@@ -643,7 +649,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       frameRef.current = requestAnimationFrame(tick);
     }
     tick(start);
-  }, [stopTake]);
+  }, [stopTake, closeDurationMs]);
 
   const toggleTake = useCallback(() => {
     if (frameRef.current !== null) {
@@ -654,13 +660,13 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   }, [playTake, stopTake]);
 
   const openAndReturn = useCallback(() => {
-    const duration = Math.max(1, 380 * Math.max(leftPct, 100 - rightPct) / 50);
+    const duration = Math.max(1, Math.max(50, openDurationMs) * Math.max(leftPct, 100 - rightPct) / 50);
     const hand = (x, y) => ({
       horizontal: [[0, x], [duration, 50]],
-      vertical: [[0, y ?? 0], [duration + 260, 0]]
+      vertical: [[0, y ?? 0], [duration + Math.max(50, closeDurationMs), 0]]
     });
     playTake([hand(50 - leftPct, motion?.left), hand(rightPct - 50, motion?.right)]);
-  }, [leftPct, rightPct, motion, playTake]);
+  }, [leftPct, rightPct, motion, playTake, openDurationMs, closeDurationMs]);
 
   const setSymmetricOpen = useCallback((openPct) => {
     stopTake();
@@ -1414,6 +1420,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       setRodOffsetYPx(26);
                       setMinGapPx(6);
                       setMaxGapPx(20);
+                      setOpenDurationMs(150);
+                      setCloseDurationMs(120);
                     }}>Đặt lại</button>
                   </div>
                   <p className="text-[11px] text-slate-400">Nhập số hoặc kéo nhiều lần để chỉnh tiếp. Giữ Shift khi bấm − / + để đổi 10 đơn vị.</p>
@@ -1438,6 +1446,22 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       setMaxGapPx(v);
                       if (v < minGapPx) setMinGapPx(v);
                     }}
+                  />
+                  <RodControl
+                    label="Tốc độ tách hết"
+                    value={openDurationMs}
+                    min={50}
+                    span={400}
+                    unit="ms"
+                    onChange={(v) => setOpenDurationMs(Math.max(50, v))}
+                  />
+                  <RodControl
+                    label="Tốc độ khép lại"
+                    value={closeDurationMs}
+                    min={50}
+                    span={400}
+                    unit="ms"
+                    onChange={(v) => setCloseDurationMs(Math.max(50, v))}
                   />
                 </div>
 
