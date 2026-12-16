@@ -1221,8 +1221,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                               type="text"
                               value={activeItem.icon || TOP_ITEMS[selected].icon || ''}
                               onChange={e => updateItem(selected, {icon: e.target.value})}
-                              placeholder="Emoji..."
-                              className="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-center text-sm text-white focus:outline-none focus:border-sky-400"
+                              placeholder="Emoji hoặc chữ..."
+                              className="flex-1 min-w-0 max-w-[140px] bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-center text-xs text-white focus:outline-none focus:border-sky-400"
                             />
                           </div>
                           <div className="grid grid-cols-6 gap-1">
@@ -1599,7 +1599,12 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 style={itemStyle(i, item)}>
                 {i < 2 ? <img className="absolute inset-0 w-full h-full object-contain"
                   src={choices[i] || revealImage} alt={TOP_ITEMS[i].name} /> :
-                  <span style={{fontSize: 37 * item.size / 100, lineHeight: 1}}>{item.icon || TOP_ITEMS[i].icon}</span>}
+                  <span
+                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center"
+                    style={{fontSize: 37 * item.size / 100, lineHeight: 1}}
+                  >
+                    {item.icon || TOP_ITEMS[i].icon}
+                  </span>}
               </div>
             ))}
             <div ref={imageAreaRef} hidden={arranging} className="relative shrink-0 pointer-events-none"
