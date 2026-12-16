@@ -376,11 +376,23 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [selected, setSelected] = useState(0);
   const activeItem = topItems[selected];
   const updateItem = (i, patch) => setTopItems((prev) => {
-    const pairIdx = i < 2 ? 1 - i : 5 - i;
+    const yPairIdx = i < 2 ? 1 - i : 5 - i;
+    const xPairIdx = (i + 2) % 4;
+    const hasX = patch.x !== undefined;
+    const dx = hasX ? patch.x - prev[i].x : 0;
     return prev.map((item, j) => {
       if (j === i) return { ...item, ...patch };
-      if (j === pairIdx && patch.y !== undefined) return { ...item, y: patch.y };
-      return item;
+      let next = item;
+      if (patch.y !== undefined && j === yPairIdx) {
+        next = { ...next, y: patch.y };
+      }
+      if (hasX) {
+        next = {
+          ...next,
+          x: j === xPairIdx ? patch.x : clamp(next.x - dx, 0, 540),
+        };
+      }
+      return next;
     });
   });
   const useRevealForChoice = (index) => {
@@ -391,6 +403,12 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const resetTopItem = (index) => {
     updateItem(index, defaultItem(TOP_ITEMS[index]));
     if (index < CHOICE_KEYS.length) return useRevealForChoice(index);
+  };
+  const resetAllTopItems = async () => {
+    setTopItems(TOP_ITEMS.map(defaultItem));
+    setChoices([null, null]);
+    if (arrangingTop) setEditing(false);
+    await Promise.all(CHOICE_KEYS.map((key) => removeLocalImage(key)));
   };
   const [revealImage, setRevealImage] = useState(DEMO_REVEAL_SVG);
   const [coverImage, setCoverImage] = useState(DEMO_COVER_SVG);
@@ -1249,6 +1267,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                           </button>
                         </div>
                       </>}
+                      <button
+                        type="button"
+                        onClick={resetAllTopItems}
+                        className="w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                        title="Đặt lại cả 2 ảnh và 2 emoji về vị trí, kích thước và ảnh mặc định"
+                      >
+                        🔄 Đặt lại toàn bộ về mặc định
+                      </button>
                       <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
                         <span className="text-[11px] font-semibold text-slate-300">Dịch cả cụm:</span>
                         <div className="flex items-center gap-1">

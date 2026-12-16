@@ -538,11 +538,23 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const activeTopItem = topItems[selectedTopIndex] || topItems[0];
   const updateTopItem = (i, patch) =>
     setTopItems((prev) => {
-      const pairIdx = i < 2 ? 1 - i : 5 - i;
+      const yPairIdx = i < 2 ? 1 - i : 5 - i;
+      const xPairIdx = (i + 2) % 4;
+      const hasX = patch.x !== undefined;
+      const dx = hasX ? patch.x - prev[i].x : 0;
       return prev.map((item, j) => {
         if (j === i) return { ...item, ...patch };
-        if (j === pairIdx && patch.y !== undefined) return { ...item, y: patch.y };
-        return item;
+        let next = item;
+        if (patch.y !== undefined && j === yPairIdx) {
+          next = { ...next, y: patch.y };
+        }
+        if (hasX) {
+          next = {
+            ...next,
+            x: j === xPairIdx ? patch.x : clampVal(Math.round(next.x - dx), 0, 540),
+          };
+        }
+        return next;
       });
     });
   const restoreChoiceToCharacter = (index) => {
@@ -552,6 +564,12 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const resetTopItem = (index) => {
     updateTopItem(index, defaultTopItem(FLASHLIGHT_TOP_ITEMS[index]));
     if (index < FLASHLIGHT_CHOICE_KEYS.length) return restoreChoiceToCharacter(index);
+  };
+  const resetAllTopItems = async () => {
+    setTopItems(FLASHLIGHT_TOP_ITEMS.map(defaultTopItem));
+    setChoices([null, null]);
+    setLayoutEditMode((m) => (m === 'choices' || m === 'choices_all' ? null : m));
+    await Promise.all(FLASHLIGHT_CHOICE_KEYS.map((key) => removeLocalImage(key)));
   };
   const shiftAllTopItems = (dx, dy) => {
     setTopItems((prev) =>
@@ -2829,6 +2847,15 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                           </div>
                         </>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={resetAllTopItems}
+                        className="w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                        title="Đặt lại cả 2 ảnh và 2 emoji về vị trí, kích thước và ảnh mặc định"
+                      >
+                        🔄 Đặt lại toàn bộ về mặc định
+                      </button>
 
                       <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
                         <span className="text-[11px] font-semibold text-slate-300">Dịch cả cụm:</span>
