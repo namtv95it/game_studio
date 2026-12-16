@@ -383,8 +383,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     return prev.map((item, j) => {
       if (j === i) return { ...item, ...patch };
       let next = item;
-      if (patch.y !== undefined && j === yPairIdx) {
-        next = { ...next, y: patch.y };
+      if (j === yPairIdx) {
+        if (patch.y !== undefined) next = { ...next, y: patch.y };
+        if (patch.size !== undefined) next = { ...next, size: patch.size };
       }
       if (hasX) {
         next = {
@@ -451,7 +452,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [rodOffsetYPx, setRodOffsetYPx] = useState(initialMeta?.rodOffsetYPx ?? -22);
   const [rodBase] = useState(() => initialMeta?.rodBase ?? { width: rodWidthPx, height: rodHeightPct });
   const [minGapPx, setMinGapPx] = useState(initialMeta?.minGapPx ?? 2);
-  const [maxGapPx, setMaxGapPx] = useState(initialMeta?.maxGapPx ?? 540);
+  const [maxGapPx, setMaxGapPx] = useState(initialMeta?.maxGapPx ?? 20);
   const [syncSymmetric, setSyncSymmetric] = useState(initialMeta?.syncSymmetric ?? true);
   const [glowEnabled, setGlowEnabled] = useState(initialMeta?.glowEnabled ?? false);
   const [glowColor, setGlowColor] = useState(initialMeta?.glowColor ?? '#38bdf8');
@@ -1412,7 +1413,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       setRodSizePct(87);
                       setRodOffsetYPx(26);
                       setMinGapPx(6);
-                      setMaxGapPx(540);
+                      setMaxGapPx(20);
                     }}>Đặt lại</button>
                   </div>
                   <p className="text-[11px] text-slate-400">Nhập số hoặc kéo nhiều lần để chỉnh tiếp. Giữ Shift khi bấm − / + để đổi 10 đơn vị.</p>

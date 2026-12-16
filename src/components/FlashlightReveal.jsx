@@ -545,8 +545,9 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       return prev.map((item, j) => {
         if (j === i) return { ...item, ...patch };
         let next = item;
-        if (patch.y !== undefined && j === yPairIdx) {
-          next = { ...next, y: patch.y };
+        if (j === yPairIdx) {
+          if (patch.y !== undefined) next = { ...next, y: patch.y };
+          if (patch.size !== undefined) next = { ...next, size: patch.size };
         }
         if (hasX) {
           next = {
