@@ -453,8 +453,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [rodBase] = useState(() => initialMeta?.rodBase ?? { width: rodWidthPx, height: rodHeightPct });
   const [minGapPx, setMinGapPx] = useState(initialMeta?.minGapPx ?? 2);
   const [maxGapPx, setMaxGapPx] = useState(initialMeta?.maxGapPx ?? 20);
-  const [openDurationMs, setOpenDurationMs] = useState(initialMeta?.openDurationMs ?? 150);
-  const [closeDurationMs, setCloseDurationMs] = useState(initialMeta?.closeDurationMs ?? 120);
+  const [openDurationMs, setOpenDurationMs] = useState(initialMeta?.openDurationMs ?? 200);
+  const [closeDurationMs, setCloseDurationMs] = useState(initialMeta?.closeDurationMs ?? 180);
   const [syncSymmetric, setSyncSymmetric] = useState(initialMeta?.syncSymmetric ?? true);
   const [glowEnabled, setGlowEnabled] = useState(initialMeta?.glowEnabled ?? false);
   const [glowColor, setGlowColor] = useState(initialMeta?.glowColor ?? '#38bdf8');
@@ -1420,8 +1420,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       setRodOffsetYPx(26);
                       setMinGapPx(6);
                       setMaxGapPx(20);
-                      setOpenDurationMs(150);
-                      setCloseDurationMs(120);
+                      setOpenDurationMs(200);
+                      setCloseDurationMs(180);
                     }}>Đặt lại</button>
                   </div>
                   <p className="text-[11px] text-slate-400">Nhập số hoặc kéo nhiều lần để chỉnh tiếp. Giữ Shift khi bấm − / + để đổi 10 đơn vị.</p>
