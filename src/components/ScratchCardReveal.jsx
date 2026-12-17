@@ -6,6 +6,7 @@ import {
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.png';
 import handSpongeImg from '../assets/dual-bar/hand-sponge.png';
+import handMatchstickImg from '../assets/hand/hand-matchstick.webp';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 
 const DEFAULT_BLUE = '#0585ce';
@@ -29,6 +30,7 @@ const GLASS_STYLES = [
 
 const WIPE_TOOLS = [
   { id: 'sponge', label: '🧽 Tay cầm mút', img: handSpongeImg },
+  { id: 'matchstick', label: '🔥 Tay cầm diêm', img: handMatchstickImg },
   { id: 'none', label: '🚫 Ẩn công cụ' },
 ];
 
@@ -51,6 +53,7 @@ const TOP_ITEMS = [
 const STORAGE_META_KEY = 'frosted_glass_meta_v2';
 const STORAGE_REVEAL_IMG_KEY = 'scratch_card_reveal_img';
 const STORAGE_COVER_IMG_KEY = 'scratch_card_cover_img';
+const STORAGE_TOOL_IMG_KEY = 'scratch_custom_tool_img';
 
 const makeSvgUrl = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 
@@ -243,6 +246,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
   const [darkStage, setDarkStage] = useState(initialMeta?.darkStage ?? true);
   const [revealImage, setRevealImage] = useState(DEMO_REVEAL_SVG);
   const [coverImage, setCoverImage] = useState(DEMO_COVER_SVG);
+  const [customToolImg, setCustomToolImg] = useState(null);
   const [coverMode, setCoverMode] = useState(initialMeta?.coverMode ?? 'custom'); // 'custom' | 'auto_dark' | 'auto_bw' | 'auto_tint' | 'frosted'
   const [coverTintColor, setCoverTintColor] = useState(initialMeta?.coverTintColor ?? '#0284c7');
 
@@ -331,15 +335,17 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [rev, cov, ...savedChoices] = await Promise.all([
+      const [rev, cov, toolImg, ...savedChoices] = await Promise.all([
         loadLocalImage(STORAGE_REVEAL_IMG_KEY),
         loadLocalImage(STORAGE_COVER_IMG_KEY),
+        loadLocalImage(STORAGE_TOOL_IMG_KEY),
         ...CHOICE_KEYS.map((key) => loadLocalImage(key)),
       ]);
       if (cancelled) return;
       setChoices(savedChoices);
       if (rev) setRevealImage(rev);
       if (cov) setCoverImage(cov);
+      if (toolImg) setCustomToolImg(toolImg);
     })();
     return () => {
       cancelled = true;
@@ -863,7 +869,10 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     top: (960 - box.height) / 2 + box.y,
   });
 
-  const activeTool = WIPE_TOOLS.find((t) => t.id === wipeTool) || WIPE_TOOLS[0];
+  const activeTool =
+    wipeTool === 'custom' && customToolImg
+      ? { id: 'custom', label: '🖐️ Ảnh tự tải', img: customToolImg }
+      : WIPE_TOOLS.find((t) => t.id === wipeTool) || WIPE_TOOLS[0];
 
   return (
     <div className="w-full h-full flex flex-col md:flex-row bg-slate-950 text-slate-100 overflow-hidden select-none">
@@ -1093,7 +1102,35 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                       {CHOICE_KEYS.map(
                         (key, i) =>
                           i === selectedTop && (
-                            <div key={key} className="flex gap-2 items-center">
+                            <div
+                              key={key}
+                              onDragOver={(e) => {
+                                if (e.dataTransfer?.types?.includes('Files')) {
+                                  e.preventDefault();
+                                  e.dataTransfer.dropEffect = 'copy';
+                                  if (dragUploadZone !== `choice_${i}`) setDragUploadZone(`choice_${i}`);
+                                }
+                              }}
+                              onDragLeave={(e) => {
+                                if (!e.currentTarget.contains(e.relatedTarget) && dragUploadZone === `choice_${i}`) {
+                                  setDragUploadZone(null);
+                                }
+                              }}
+                              onDrop={async (e) => {
+                                const file = Array.from(e.dataTransfer?.files || []).find((f) => f.type.startsWith('image/'));
+                                if (!file) return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setDragUploadZone(null);
+                                const url = await saveLocalImage(key, file);
+                                setChoices((prev) => prev.map((v, j) => (i === j ? url : v)));
+                              }}
+                              className={`flex gap-2 items-center p-1.5 rounded-xl border transition-colors ${
+                                dragUploadZone === `choice_${i}`
+                                  ? 'bg-sky-500/20 border-sky-400 border-dashed'
+                                  : 'border-transparent'
+                              }`}
+                            >
                               <img src={choices[i] || revealImage} alt="" className="w-9 h-9 object-contain rounded bg-slate-900" />
                               <label className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-[11px] font-semibold cursor-pointer">
                                 {i ? 'Thay ảnh phải' : 'Thay ảnh trái'}
@@ -1352,6 +1389,87 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                   {t.label}
                 </button>
               ))}
+              {customToolImg && (
+                <button
+                  type="button"
+                  onClick={() => setWipeTool('custom')}
+                  className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer flex items-center justify-center gap-1.5 ${
+                    wipeTool === 'custom' ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-800 border-slate-700 text-slate-300'
+                  }`}
+                >
+                  <img src={customToolImg} alt="Tay tự tải" className="w-4 h-4 object-contain rounded-sm" />
+                  <span>Ảnh tự tải</span>
+                </button>
+              )}
+            </div>
+
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragUploadZone('tool');
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  setDragUploadZone((z) => (z === 'tool' ? null : z));
+                }
+              }}
+              onDrop={async (e) => {
+                e.preventDefault();
+                setDragUploadZone(null);
+                const file = e.dataTransfer?.files?.[0];
+                if (!file || !file.type.startsWith('image/')) return;
+                const url = await saveLocalImage(STORAGE_TOOL_IMG_KEY, file);
+                if (url) {
+                  setCustomToolImg(url);
+                  setWipeTool('custom');
+                }
+              }}
+              className={`flex items-center gap-2 p-2 rounded-lg border border-dashed transition-colors ${
+                dragUploadZone === 'tool'
+                  ? 'border-sky-400 bg-sky-500/15'
+                  : 'border-slate-700 bg-slate-900/50 hover:border-slate-600'
+              }`}
+            >
+              {customToolImg && (
+                <img
+                  src={customToolImg}
+                  alt="Ảnh bàn tay tự tải"
+                  className="w-8 h-8 object-contain rounded bg-slate-800 border border-slate-700 shrink-0"
+                />
+              )}
+              <label className="flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">
+                <span>📤 Tải / kéo thả ảnh bàn tay</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const url = await saveLocalImage(STORAGE_TOOL_IMG_KEY, file);
+                    if (url) {
+                      setCustomToolImg(url);
+                      setWipeTool('custom');
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              {customToolImg && (
+                <button
+                  type="button"
+                  title="Xóa ảnh bàn tay tự tải"
+                  onClick={() => {
+                    setCustomToolImg(null);
+                    removeLocalImage(STORAGE_TOOL_IMG_KEY);
+                    if (wipeTool === 'custom') setWipeTool('sponge');
+                  }}
+                  className="w-7 h-7 rounded bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/50 text-slate-400 hover:text-rose-300 text-xs font-bold cursor-pointer shrink-0"
+                >
+                  ×
+                </button>
+              )}
             </div>
 
             {wipeTool !== 'none' && (
@@ -1497,7 +1615,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                   top: (960 - imageBox.height) / 2 + imageBox.y + toolPos.y,
                   width: `${toolSize}px`,
                   height: 'auto',
-                  transform: 'translate(-37%, -19%)',
+                  transform: activeTool.id === 'matchstick' ? 'translate(-15%, -10%)' : 'translate(-37%, -19%)',
                 }}
               />
             )}
@@ -1547,7 +1665,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                         top: anchorY,
                         width: `${toolSize}px`,
                         height: 'auto',
-                        transform: 'translate(-37%, -19%)',
+                        transform: activeTool.id === 'matchstick' ? 'translate(-15%, -10%)' : 'translate(-37%, -19%)',
                       }}
                     />
                   )}

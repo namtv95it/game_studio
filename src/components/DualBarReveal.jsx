@@ -1411,7 +1411,85 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       onChange={e => setDarkStage(e.target.checked)} />
                     Nền đen vân dọc
                   </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
+                  <div className="grid grid-cols-2 bg-slate-950/80 rounded-xl p-1 gap-1">
+                    {['Ảnh PNG', 'Nền xanh'].map((name, i) => (
+                      <button type="button" key={name} aria-pressed={editBlue === Boolean(i)}
+                        onClick={() => { setEditBlue(Boolean(i)); if (arrangingTop) setEditing(false); }}
+                        className="py-2 rounded-lg font-semibold text-slate-400 aria-pressed:bg-sky-600 aria-pressed:text-white cursor-pointer">
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                  {editBlue ? (
+                    <>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="flex items-center gap-2 flex-1">
+                            Màu nền
+                            <span className="ml-auto font-mono text-xs uppercase text-slate-300">{panelColor}</span>
+                            <input type="color" aria-label="Màu nền tùy chỉnh" value={panelColor}
+                              onChange={e => setPanelColor(e.target.value)} className="w-9 h-7 cursor-pointer rounded" />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBlue({
+                                width: Math.round(rodFrame.width),
+                                height: Math.round(rodFrame.height),
+                                x: 0,
+                                y: 70,
+                                color: DEFAULT_BLUE
+                              })
+                            }
+                            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-[11px] font-semibold cursor-pointer shrink-0"
+                            title="Đưa màu, vị trí và kích thước nền xanh về mặc định"
+                          >
+                            Đặt lại mặc định
+                          </button>
+                        </div>
+                        <div role="group" aria-label="Màu nền có sẵn" className="grid grid-cols-8 gap-1.5">
+                          {PANEL_COLORS.map(([name, color]) => (
+                            <button key={color} type="button" title={name} aria-label={name}
+                              aria-pressed={panelColor === color} onClick={() => setPanelColor(color)}
+                              style={{ backgroundColor: color }}
+                              className="flex h-8 items-center justify-center rounded-md cursor-pointer hover:ring-1 hover:ring-white aria-pressed:ring-2 aria-pressed:ring-white focus-visible:outline-offset-4">
+                              {panelColor === color && <Check size={16} strokeWidth={3} className="text-slate-950" />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <LayoutField label="Rộng" min={20} max={540} value={blue.width} onChange={width => setBlue({...blue, width})} />
+                      <LayoutField label="Cao" min={20} max={960} value={blue.height} onChange={height => setBlue({...blue, height})} />
+                    </>
+                  ) : (
+                    <>
+                      <LayoutField label="Cỡ ảnh" min={10} max={150} unit="%" value={imageWidthPct} onChange={setImageWidthPct} />
+                      <label className="flex items-center justify-between text-slate-300">Tỉ lệ khung ảnh
+                    <select
+                      value={imageAspect}
+                      onChange={(e) => setImageAspect(e.target.value)}
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none cursor-pointer"
+                    >
+                      <option value="3/4">3:4 (Dọc)</option>
+                      <option value="4/5">4:5 (Dọc vừa)</option>
+                      <option value="1/1">1:1 (Vuông)</option>
+                      <option value="4/3">4:3 (Ngang)</option>
+                      <option value="9/16">9:16 (Toàn khung)</option>
+                    </select>
+                      </label>
+                    </>
+                  )}
+                  <div className="flex items-center justify-between gap-1">
+                    <LayoutField compact label="X" min={-270} max={270} value={position.x} onChange={x => moveLayer(x, position.y)} />
+                    <LayoutField compact label="Y" min={-480} max={480} value={position.y} onChange={y => moveLayer(position.x, y)} />
+                    <button type="button" className="text-sky-300 cursor-pointer hover:underline" onClick={() => moveLayer(0, 0)}>Căn giữa</button>
+                  </div>
+                  <button type="button" className="rounded-lg py-2 bg-sky-500/15 text-sky-200 font-semibold hover:bg-sky-500/30 cursor-pointer"
+                    onClick={() => { stopTake(); setEditing(editing !== true); setMobileTab('stage'); }}>
+                    {editing === true ? 'Xong' : editBlue ? 'Kéo nền trực tiếp' : 'Kéo ảnh trực tiếp'}
+                  </button>
+
+                  <label className="flex items-center gap-2 cursor-pointer pt-2 border-t border-slate-700/80">
                     <input type="checkbox" className="accent-sky-500" checked={showChoices} onChange={e => {
                       setShowChoices(e.target.checked);
                       if (arrangingTop) setEditing(false);
@@ -1507,12 +1585,10 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       {activeItem.visible && <>
                         <LayoutField label="Cỡ" min={10} max={300} unit="%" value={activeItem.size}
                           onChange={size => updateItem(selected, {size})} />
-                        <div className="flex justify-between">
-                          <LayoutField compact label="Tâm X" min={0} max={540} value={activeItem.x}
-                            onChange={x => updateItem(selected, {x})} />
-                          <LayoutField compact label="Tâm Y" min={0} max={960} value={activeItem.y}
-                            onChange={y => updateItem(selected, {y})} />
-                        </div>
+                        <LayoutField label="Tâm X" min={0} max={540} value={activeItem.x}
+                          onChange={x => updateItem(selected, {x})} />
+                        <LayoutField label="Tâm Y" min={0} max={960} value={activeItem.y}
+                          onChange={y => updateItem(selected, {y})} />
                         <div className="grid grid-cols-2 gap-1.5">
                           <button type="button" className="rounded-lg py-2 px-2 bg-sky-600 text-white font-semibold cursor-pointer text-xs"
                             onClick={() => { stopTake(); setEditing(editing === 'choices' ? false : 'choices'); setMobileTab('stage'); }}>
@@ -1545,83 +1621,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       </div>
                     </div>
                   </details>}
-                  <div className="grid grid-cols-2 bg-slate-950/80 rounded-xl p-1 gap-1">
-                    {['Ảnh PNG', 'Nền xanh'].map((name, i) => (
-                      <button type="button" key={name} aria-pressed={editBlue === Boolean(i)}
-                        onClick={() => { setEditBlue(Boolean(i)); if (arrangingTop) setEditing(false); }}
-                        className="py-2 rounded-lg font-semibold text-slate-400 aria-pressed:bg-sky-600 aria-pressed:text-white cursor-pointer">
-                        {name}
-                      </button>
-                    ))}
-                  </div>
-                  {editBlue ? (
-                    <>
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="flex items-center gap-2 flex-1">
-                            Màu nền
-                            <span className="ml-auto font-mono text-xs uppercase text-slate-300">{panelColor}</span>
-                            <input type="color" aria-label="Màu nền tùy chỉnh" value={panelColor}
-                              onChange={e => setPanelColor(e.target.value)} className="w-9 h-7 cursor-pointer rounded" />
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setBlue({
-                                width: Math.round(rodFrame.width),
-                                height: Math.round(rodFrame.height),
-                                x: 0,
-                                y: 70,
-                                color: DEFAULT_BLUE
-                              })
-                            }
-                            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-[11px] font-semibold cursor-pointer shrink-0"
-                            title="Đưa màu, vị trí và kích thước nền xanh về mặc định"
-                          >
-                            Đặt lại mặc định
-                          </button>
-                        </div>
-                        <div role="group" aria-label="Màu nền có sẵn" className="grid grid-cols-8 gap-1.5">
-                          {PANEL_COLORS.map(([name, color]) => (
-                            <button key={color} type="button" title={name} aria-label={name}
-                              aria-pressed={panelColor === color} onClick={() => setPanelColor(color)}
-                              style={{ backgroundColor: color }}
-                              className="flex h-8 items-center justify-center rounded-md cursor-pointer hover:ring-1 hover:ring-white aria-pressed:ring-2 aria-pressed:ring-white focus-visible:outline-offset-4">
-                              {panelColor === color && <Check size={16} strokeWidth={3} className="text-slate-950" />}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <LayoutField label="Rộng" min={20} max={540} value={blue.width} onChange={width => setBlue({...blue, width})} />
-                      <LayoutField label="Cao" min={20} max={960} value={blue.height} onChange={height => setBlue({...blue, height})} />
-                    </>
-                  ) : (
-                    <>
-                      <LayoutField label="Cỡ ảnh" min={10} max={150} unit="%" value={imageWidthPct} onChange={setImageWidthPct} />
-                      <label className="flex items-center justify-between text-slate-300">Tỉ lệ khung ảnh
-                    <select
-                      value={imageAspect}
-                      onChange={(e) => setImageAspect(e.target.value)}
-                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none cursor-pointer"
-                    >
-                      <option value="3/4">3:4 (Dọc)</option>
-                      <option value="4/5">4:5 (Dọc vừa)</option>
-                      <option value="1/1">1:1 (Vuông)</option>
-                      <option value="4/3">4:3 (Ngang)</option>
-                      <option value="9/16">9:16 (Toàn khung)</option>
-                    </select>
-                      </label>
-                    </>
-                  )}
-                  <div className="flex items-center justify-between gap-1">
-                    <LayoutField compact label="X" min={-270} max={270} value={position.x} onChange={x => moveLayer(x, position.y)} />
-                    <LayoutField compact label="Y" min={-480} max={480} value={position.y} onChange={y => moveLayer(position.x, y)} />
-                    <button type="button" className="text-sky-300 cursor-pointer hover:underline" onClick={() => moveLayer(0, 0)}>Căn giữa</button>
-                  </div>
-                  <button type="button" className="rounded-lg py-2 bg-sky-500/15 text-sky-200 font-semibold hover:bg-sky-500/30 cursor-pointer"
-                    onClick={() => { stopTake(); setEditing(editing !== true); setMobileTab('stage'); }}>
-                    {editing === true ? 'Xong' : editBlue ? 'Kéo nền trực tiếp' : 'Kéo ảnh trực tiếp'}
-                  </button>
                 </div>
               </div>
             )}
