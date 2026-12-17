@@ -354,7 +354,18 @@ const ROLLER_PRESETS = [
   { id: 'paint_roller', label: 'Con lăn sơn 1 tay', src: rollerPaintImg, anchorPct: 7.85 }
 ];
 
-function RollerFrameGraphic({ rollerPct, rollerScalePct, rollerOffsetYPx, rollerPreset, glowEnabled, glowColor, onDragStart }) {
+function RollerFrameGraphic({
+  rollerPct,
+  rollerY,
+  rollerScalePct,
+  rollerOffsetXPx,
+  rollerOffsetYPx,
+  rollerPreset,
+  glowEnabled,
+  glowColor,
+  showLineGuide,
+  onDragStart,
+}) {
   const activePreset = ROLLER_PRESETS.find((p) => p.id === rollerPreset) || ROLLER_PRESETS[0];
 
   return (
@@ -364,18 +375,31 @@ function RollerFrameGraphic({ rollerPct, rollerScalePct, rollerOffsetYPx, roller
         <div
           className="pointer-events-none absolute left-0 right-0 h-[3px] -translate-y-1/2 z-20"
           style={{
-            top: `${rollerPct}%`,
+            top: `${rollerY}px`,
             backgroundColor: glowColor,
             boxShadow: `0 0 14px 2px ${glowColor}`,
           }}
         />
       )}
 
+      {/* Visual guide for the reveal cut line while adjusting roller */}
+      {showLineGuide && (
+        <div
+          className="pointer-events-none absolute -left-8 -right-8 z-40 border-t-2 border-dashed border-amber-400"
+          style={{ top: `${rollerY}px` }}
+        >
+          <span className="absolute right-0 -top-5 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-bold whitespace-nowrap shadow">
+            Đường lộ ảnh
+          </span>
+        </div>
+      )}
+
       {/* Entire roller image moves vertically as one unit */}
       <div
         onPointerDown={onDragStart}
-        className="absolute left-1/2 z-30 pointer-events-auto cursor-ns-resize"
+        className="absolute z-30 pointer-events-auto cursor-ns-resize"
         style={{
+          left: `calc(50% + ${rollerOffsetXPx}px)`,
           top: `${rollerPct}%`,
           width: `${rollerScalePct}%`,
           transform: `translate(-50%, calc(-${activePreset.anchorPct}% + ${rollerOffsetYPx}px))`,
@@ -482,6 +506,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const arranging = editing && !is916Mode;
   const arrangingTopAll = arranging && editing === 'choices_all';
   const arrangingTop = arranging && (editing === 'choices' || arrangingTopAll);
+  const arrangingRoller = arranging && editing === 'roller';
   const position = editBlue ? blue : imageOffset;
   const moveLayer = (x, y) => {
     const offset = { x: clamp(x, -270, 270), y: clamp(y, -480, 480) };
@@ -494,7 +519,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [rollerPct, setRollerPct] = useState(0);
   const [rollerTeaseMaxPct, setRollerTeaseMaxPct] = useState(initialMeta?.rollerTeaseMaxPct ?? 8);
   const [rollerScalePct, setRollerScalePct] = useState(initialMeta?.rollerScalePct ?? 112);
+  const [rollerOffsetXPx, setRollerOffsetXPx] = useState(initialMeta?.rollerOffsetXPx ?? 0);
   const [rollerOffsetYPx, setRollerOffsetYPx] = useState(initialMeta?.rollerOffsetYPx ?? 0);
+  const [rollerLineOffsetYPx, setRollerLineOffsetYPx] = useState(initialMeta?.rollerLineOffsetYPx ?? 0);
   // Use the user's last independent dimensions as the fixed 100% reference.
   const rodWidthPx = initialMeta?.rodWidthPx ?? 250;
   const rodHeightPct = initialMeta?.rodHeightPct ?? 132;
@@ -590,7 +617,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           rollerPreset,
           rollerTeaseMaxPct,
           rollerScalePct,
+          rollerOffsetXPx,
           rollerOffsetYPx,
+          rollerLineOffsetYPx,
           rodWidthPx,
           rodHeightPct,
           rodSizePct,
@@ -619,7 +648,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     rollerPreset,
     rollerTeaseMaxPct,
     rollerScalePct,
+    rollerOffsetXPx,
     rollerOffsetYPx,
+    rollerLineOffsetYPx,
     rodWidthPx,
     rodHeightPct,
     rodSizePct,
@@ -936,7 +967,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       groupBounds: groupAll ? getTopGroupBounds(topItems) : null,
       itemsSnapshot: groupAll ? topItems.map(it => ({...it})) : null,
       index, item: !groupAll ? topItems[index] : null,
-      x: e.clientX, y: e.clientY, position, size: imageWidthPct
+      x: e.clientX, y: e.clientY, position, size: imageWidthPct,
+      rollerScale: rollerScalePct, rollerX: rollerOffsetXPx, rollerY: rollerOffsetYPx
     };
   };
 
@@ -983,6 +1015,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           updateItem(index, {size: clamp(item.size + delta, 10, 300)});
         } else {
           updateItem(index, {x: clamp(item.x + x, 0, 540), y: clamp(item.y + y, 0, 960)});
+        }
+      } else if (arrangingRoller) {
+        if (info.resize) {
+          const deltaScale = (200 * x) / Math.max(80, imageWidth);
+          setRollerScalePct(clamp(info.rollerScale + deltaScale, 50, 200));
+        } else {
+          setRollerOffsetXPx(clamp(info.rollerX + x, -270, 270));
+          setRollerOffsetYPx(clamp(info.rollerY + y, -400, 400));
         }
       } else if (!info.resize) moveLayer(info.position.x + x, info.position.y + y);
       else if (editBlue) setBlue({ ...info.position,
@@ -1068,10 +1108,10 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const leftEdge = edge(effectiveLeftPct);
   const rightEdge = edge(effectiveRightPct);
   const hasSlit = rightEdge > leftEdge;
-  const rollerY = (rollerPct / 100) * imageHeight;
+  const rollerY = Math.max(0, Math.min(imageHeight, (rollerPct / 100) * imageHeight + rollerLineOffsetYPx));
   const revealClipPath =
     revealMode === 'roller'
-      ? rollerPct > 0
+      ? rollerY > 0
         ? `inset(0 0 ${Math.max(0, imageHeight - rollerY)}px 0)`
         : 'inset(0 0 100% 0)'
       : hasSlit
@@ -1079,7 +1119,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
         : 'inset(0 100% 0 0)';
   const coverClipPath =
     revealMode === 'roller'
-      ? rollerPct > 0
+      ? rollerY > 0
         ? `inset(${rollerY}px 0 0 0)`
         : undefined
       : hasSlit
@@ -1614,7 +1654,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                         className="text-sky-300 hover:underline cursor-pointer"
                         onClick={() => {
                           setRollerScalePct(112);
+                          setRollerOffsetXPx(0);
                           setRollerOffsetYPx(0);
+                          setRollerLineOffsetYPx(0);
                           setRollerTeaseMaxPct(8);
                           setOpenDurationMs(200);
                           setCloseDurationMs(180);
@@ -1624,7 +1666,24 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       </button>
                     </div>
                     <RodControl label="Cỡ con lăn" value={rollerScalePct} min={50} span={100} unit="%" onChange={(v) => setRollerScalePct(Math.max(50, Math.min(200, v)))} />
-                    <RodControl label="Lên / xuống" value={rollerOffsetYPx} span={150} onChange={setRollerOffsetYPx} />
+                    <RodControl label="Vị trí ngang (X)" value={rollerOffsetXPx} span={150} onChange={(v) => setRollerOffsetXPx(clamp(v, -270, 270))} />
+                    <RodControl label="Vị trí dọc (Y)" value={rollerOffsetYPx} span={150} onChange={(v) => setRollerOffsetYPx(clamp(v, -400, 400))} />
+                    <RodControl label="Đường lộ ảnh (Y)" value={rollerLineOffsetYPx} span={120} onChange={(v) => setRollerLineOffsetYPx(clamp(v, -200, 200))} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopTake();
+                        setEditing(editing === 'roller' ? false : 'roller');
+                        setMobileTab('stage');
+                      }}
+                      className={`w-full rounded-lg py-2 px-2.5 text-xs font-bold cursor-pointer transition-colors ${
+                        arrangingRoller
+                          ? 'bg-sky-500 text-slate-950'
+                          : 'bg-sky-500/15 text-sky-200 hover:bg-sky-500/30 border border-sky-500/30'
+                      }`}
+                    >
+                      {arrangingRoller ? '✓ Xong chỉnh con lăn' : '✋ Kéo vị trí & cỡ con lăn'}
+                    </button>
                     <RodControl label="Nhứ tối đa ở trên" value={rollerTeaseMaxPct} min={1} span={25} unit="%" onChange={(v) => setRollerTeaseMaxPct(Math.max(1, Math.min(40, v)))} />
                     <RodControl
                       label="Tốc độ lăn xuống"
@@ -1847,7 +1906,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
             <div className={`absolute ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`} style={imageStyle}
               onPointerDown={e => startDrag(e, 'symmetric')}>
               {/* COVER LAYER (outside the 2 rods) */}
-              <div className="absolute inset-0 overflow-hidden isolate" style={{clipPath: arranging ? 'inset(100%)' : coverClipPath}}>
+              <div className="absolute inset-0 overflow-hidden isolate" style={{clipPath: arranging && !arrangingRoller ? 'inset(100%)' : coverClipPath}}>
                 <img
                   src={coverMode === 'custom' ? coverImage : revealImage}
                   alt="Lớp phủ ngoài"
@@ -1880,7 +1939,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               <div
                 className="absolute inset-0 overflow-hidden pointer-events-none"
                 style={{
-                  clipPath: arranging ? 'none' : revealClipPath
+                  clipPath: arranging && !arrangingRoller ? 'none' : revealClipPath
                 }}
               >
                 <img
@@ -1906,7 +1965,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
             ))}
             <div
               ref={imageAreaRef}
-              hidden={arranging}
+              hidden={arranging && !arrangingRoller}
               className={revealMode === 'roller' ? 'absolute pointer-events-none' : 'relative shrink-0 pointer-events-none'}
               style={
                 revealMode === 'roller'
@@ -1917,11 +1976,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               {revealMode === 'roller' ? (
                 <RollerFrameGraphic
                   rollerPct={rollerPct}
+                  rollerY={rollerY}
                   rollerScalePct={rollerScalePct}
+                  rollerOffsetXPx={rollerOffsetXPx}
                   rollerOffsetYPx={rollerOffsetYPx}
                   rollerPreset={rollerPreset}
                   glowEnabled={glowEnabled}
                   glowColor={glowColor}
+                  showLineGuide={arrangingRoller}
                   onDragStart={(e) => startDrag(e, 'roller')}
                 />
               ) : (
@@ -2030,17 +2092,38 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
             ))}
             {arranging && !arrangingTop && (
               <div className="absolute inset-0 z-40 cursor-move touch-none" onPointerDown={beginLayoutDrag}>
-                <div className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
-                  style={editBlue ? blueStyle : imageStyle}>
-                  <span data-resize="true" className="absolute right-0 bottom-0 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize">↘</span>
-                </div>
+                {arrangingRoller ? (() => {
+                  const activePreset = ROLLER_PRESETS.find((p) => p.id === rollerPreset) || ROLLER_PRESETS[0];
+                  const boxW = (imageWidth * rollerScalePct) / 100;
+                  const boxH = Math.round(boxW * (2000 / 666));
+                  const boxLeft = imageStyle.left + imageWidth / 2 + rollerOffsetXPx - boxW / 2;
+                  const boxTop = imageStyle.top + (rollerPct / 100) * imageHeight - (activePreset.anchorPct / 100) * boxH + rollerOffsetYPx;
+                  return (
+                    <div
+                      className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
+                      style={{ left: boxLeft, top: boxTop, width: boxW, height: boxH }}
+                    >
+                      <span
+                        data-resize="true"
+                        className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize"
+                      >
+                        ↘
+                      </span>
+                    </div>
+                  );
+                })() : (
+                  <div className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
+                    style={editBlue ? blueStyle : imageStyle}>
+                    <span data-resize="true" className="absolute right-0 bottom-0 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize">↘</span>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
           {arranging && (
             <div className="absolute bottom-3 z-50 flex items-center gap-3 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs">
-              <span>Kéo {arrangingTop ? 'ảnh hoặc emoji' : editBlue ? 'nền' : 'ảnh'} để di chuyển · Kéo góc để đổi cỡ</span>
+              <span>Kéo {arrangingTop ? 'ảnh hoặc emoji' : arrangingRoller ? 'con lăn' : editBlue ? 'nền' : 'ảnh'} để di chuyển · Kéo góc để đổi cỡ</span>
               <button type="button" onClick={() => setEditing(false)} className="px-3 py-2 rounded-lg bg-sky-600 font-bold cursor-pointer">Xong</button>
             </div>
           )}
