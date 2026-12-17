@@ -189,15 +189,11 @@ function buildFrostedBaseCanvas(w, h, glassStyleId, glassOpacity, labelText) {
   return off;
 }
 
-function buildCoverImageBaseCanvas(w, h, img, coverMode, panelColor, coverTintColor) {
+function buildCoverImageBaseCanvas(w, h, img, coverMode, coverTintColor) {
   const off = document.createElement('canvas');
   off.width = w;
   off.height = h;
   const ctx = off.getContext('2d');
-
-  // Solid backdrop matching bluePanel so reveal image underneath is hidden until wiped
-  ctx.fillStyle = panelColor;
-  ctx.fillRect(0, 0, w, h);
 
   if (!img) return off;
 
@@ -324,7 +320,9 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
   const stageWrapperRef = useRef(null);
   const glassCanvasRef = useRef(null);
   const baseCanvasRef = useRef(null);
+  const revealCanvasRef = useRef(null);
   const wipeMaskCanvasRef = useRef(null);
+  const revealMaskCanvasRef = useRef(null);
   const wipeTrailRef = useRef([]);
   const lastPointRef = useRef(null);
   const isPointerDownRef = useRef(false);
@@ -573,6 +571,33 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
       }
       ctx.drawImage(maskCanvas, 0, 0);
       ctx.restore();
+
+      if (coverMode !== 'frosted' && revealCanvasRef.current) {
+        if (!revealMaskCanvasRef.current) {
+          revealMaskCanvasRef.current = document.createElement('canvas');
+        }
+        const revMask = revealMaskCanvasRef.current;
+        if (revMask.width !== canvas.width || revMask.height !== canvas.height) {
+          revMask.width = canvas.width;
+          revMask.height = canvas.height;
+        }
+        const rCtx = revMask.getContext('2d');
+        rCtx.clearRect(0, 0, revMask.width, revMask.height);
+        rCtx.globalCompositeOperation = 'source-over';
+        rCtx.drawImage(revealCanvasRef.current, 0, 0);
+        rCtx.save();
+        rCtx.globalCompositeOperation = 'destination-in';
+        if (useCanvasBlur) {
+          rCtx.filter = `blur(${blurPx.toFixed(1)}px)`;
+        }
+        rCtx.drawImage(maskCanvas, 0, 0);
+        rCtx.restore();
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(revMask, 0, 0);
+        ctx.restore();
+      }
     }
 
     if (activePts.length > 0) {
@@ -580,7 +605,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     } else {
       animLoopRef.current = null;
     }
-  }, [fadeDurationMs, brushSoftness, brushFeatherRange]);
+  }, [fadeDurationMs, brushSoftness, brushFeatherRange, coverMode]);
 
   const ensureFadeLoop = useCallback(() => {
     if (!animLoopRef.current) {
@@ -602,21 +627,45 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     }
 
     let cancelled = false;
-    const src = coverMode === 'custom' ? coverImage : revealImage;
-    const img = new Image();
-    img.onload = () => {
+    const revImg = new Image();
+    revImg.onload = () => {
       if (cancelled) return;
-      baseCanvasRef.current = buildCoverImageBaseCanvas(
+      revealCanvasRef.current = buildCoverImageBaseCanvas(
         imageBox.width,
         imageBox.height,
-        img,
-        coverMode,
-        bluePanel.color,
+        revImg,
+        'custom',
         coverTintColor
       );
+      if (coverMode !== 'custom') {
+        baseCanvasRef.current = buildCoverImageBaseCanvas(
+          imageBox.width,
+          imageBox.height,
+          revImg,
+          coverMode,
+          coverTintColor
+        );
+      }
       drawGlassFrame();
     };
-    img.src = src;
+    revImg.src = revealImage;
+
+    if (coverMode === 'custom') {
+      const covImg = new Image();
+      covImg.onload = () => {
+        if (cancelled) return;
+        baseCanvasRef.current = buildCoverImageBaseCanvas(
+          imageBox.width,
+          imageBox.height,
+          covImg,
+          coverMode,
+          coverTintColor
+        );
+        drawGlassFrame();
+      };
+      covImg.src = coverImage;
+    }
+
     return () => {
       cancelled = true;
     };
@@ -626,7 +675,6 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     coverMode,
     coverImage,
     revealImage,
-    bluePanel.color,
     coverTintColor,
     glassStyleId,
     glassOpacity,
@@ -1654,27 +1702,38 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
               transformOrigin: 'center center',
             }}
           >
-            {/* Blue Panel */}
-            <div className="absolute" style={{ ...boxToStyle(bluePanel), backgroundColor: bluePanel.color }} />
-
-            {/* Reveal Character Image */}
-            <div className="absolute pointer-events-none" style={boxToStyle(imageBox)}>
-              <img src={revealImage} alt="Nhân vật" className="w-full h-full object-contain select-none" />
-            </div>
-
-            {/* Wipeable Cover Image / Frosted Canvas (shares imageBox geometry) */}
-            <div className="absolute z-20 overflow-hidden" style={boxToStyle(imageBox)}>
-              <canvas
-                ref={glassCanvasRef}
-                width={imageBox.width}
-                height={imageBox.height}
-                onPointerDown={handleGlassPointerDown}
-                onPointerMove={handleGlassPointerMove}
-                onPointerUp={() => { isPointerDownRef.current = false; lastPointRef.current = null; }}
-                onPointerLeave={handleGlassPointerLeave}
-                onPointerCancel={handleGlassPointerLeave}
-                className={`w-full h-full block touch-none ${wipeTool !== 'none' ? 'cursor-none' : 'cursor-crosshair'}`}
-              />
+            {/* Blue Panel (clips reveal & cover images inside its bounds) */}
+            <div className="absolute overflow-hidden" style={{ ...boxToStyle(bluePanel), backgroundColor: bluePanel.color }}>
+              {(() => {
+                const relStyle = {
+                  width: imageBox.width,
+                  height: imageBox.height,
+                  left: (bluePanel.width - imageBox.width) / 2 + (imageBox.x - bluePanel.x),
+                  top: (bluePanel.height - imageBox.height) / 2 + (imageBox.y - bluePanel.y),
+                };
+                return (
+                  <>
+                    {coverMode === 'frosted' && (
+                      <div className="absolute pointer-events-none" style={relStyle}>
+                        <img src={revealImage} alt="Nhân vật" className="w-full h-full object-contain select-none" />
+                      </div>
+                    )}
+                    <div className="absolute z-20 overflow-hidden" style={relStyle}>
+                      <canvas
+                        ref={glassCanvasRef}
+                        width={imageBox.width}
+                        height={imageBox.height}
+                        onPointerDown={handleGlassPointerDown}
+                        onPointerMove={handleGlassPointerMove}
+                        onPointerUp={() => { isPointerDownRef.current = false; lastPointRef.current = null; }}
+                        onPointerLeave={handleGlassPointerLeave}
+                        onPointerCancel={handleGlassPointerLeave}
+                        className={`w-full h-full block touch-none ${wipeTool !== 'none' ? 'cursor-none' : 'cursor-crosshair'}`}
+                      />
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             {/* Hand holding sponge tool overlay (not clipped by imageBox so arm extends naturally) */}
