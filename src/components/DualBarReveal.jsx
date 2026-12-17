@@ -8,6 +8,8 @@ import darkTexture from '../assets/dual-bar/nen-den-van-doc.png';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 import handKatanaRightImg from '../assets/dual-bar/hand-katana-right.png';
 import realHandImg from '../assets/dual-bar/tay-that-cam-gay.png';
+import rollerBarHandImg from '../assets/dual-bar/roller-bar-hand.png';
+import rollerPaintImg from '../assets/dual-bar/roller-paint.png';
 
 const DEFAULT_BLUE = '#0585ce';
 const PANEL_COLORS = [
@@ -347,6 +349,48 @@ function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg }
   );
 }
 
+const ROLLER_PRESETS = [
+  { id: 'bar_hand', label: 'Con lăn thanh ngang', src: rollerBarHandImg, anchorPct: 5.55 },
+  { id: 'paint_roller', label: 'Con lăn sơn 1 tay', src: rollerPaintImg, anchorPct: 7.85 }
+];
+
+function RollerFrameGraphic({ rollerPct, rollerScalePct, rollerOffsetYPx, rollerPreset, glowEnabled, glowColor, onDragStart }) {
+  const activePreset = ROLLER_PRESETS.find((p) => p.id === rollerPreset) || ROLLER_PRESETS[0];
+
+  return (
+    <div className="absolute inset-0 pointer-events-none select-none">
+      {/* Subtle glow line at the roller reveal edge */}
+      {glowEnabled && (
+        <div
+          className="pointer-events-none absolute left-0 right-0 h-[3px] -translate-y-1/2 z-20"
+          style={{
+            top: `${rollerPct}%`,
+            backgroundColor: glowColor,
+            boxShadow: `0 0 14px 2px ${glowColor}`,
+          }}
+        />
+      )}
+
+      {/* Entire roller image moves vertically as one unit */}
+      <div
+        onPointerDown={onDragStart}
+        className="absolute left-1/2 z-30 pointer-events-auto cursor-ns-resize"
+        style={{
+          top: `${rollerPct}%`,
+          width: `${rollerScalePct}%`,
+          transform: `translate(-50%, calc(-${activePreset.anchorPct}% + ${rollerOffsetYPx}px))`,
+        }}
+      >
+        <img
+          src={activePreset.src}
+          alt={activePreset.label}
+          className="w-full h-auto block pointer-events-none select-none drop-shadow-xl"
+        />
+      </div>
+    </div>
+  );
+}
+
 export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: propSetIs916Mode }) {
   const [internalIs916Mode, setInternalIs916Mode] = useState(false);
   const is916Mode = propIs916Mode !== undefined ? propIs916Mode : internalIs916Mode;
@@ -445,6 +489,12 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     else setImageOffset(offset);
   };
   const [rodPreset, setRodPreset] = useState(initialMeta?.rodPreset ?? 'hand_katana');
+  const [revealMode, setRevealMode] = useState(initialMeta?.revealMode ?? 'rods'); // 'rods' | 'roller'
+  const [rollerPreset, setRollerPreset] = useState(initialMeta?.rollerPreset ?? 'bar_hand');
+  const [rollerPct, setRollerPct] = useState(0);
+  const [rollerTeaseMaxPct, setRollerTeaseMaxPct] = useState(initialMeta?.rollerTeaseMaxPct ?? 8);
+  const [rollerScalePct, setRollerScalePct] = useState(initialMeta?.rollerScalePct ?? 112);
+  const [rollerOffsetYPx, setRollerOffsetYPx] = useState(initialMeta?.rollerOffsetYPx ?? 0);
   // Use the user's last independent dimensions as the fixed 100% reference.
   const rodWidthPx = initialMeta?.rodWidthPx ?? 250;
   const rodHeightPct = initialMeta?.rodHeightPct ?? 132;
@@ -536,6 +586,11 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           rodFrame, imageOffset, blue, darkStage, rodBase,
           pcStageRotation,
           rodPreset,
+          revealMode,
+          rollerPreset,
+          rollerTeaseMaxPct,
+          rollerScalePct,
+          rollerOffsetYPx,
           rodWidthPx,
           rodHeightPct,
           rodSizePct,
@@ -560,6 +615,11 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     rodFrame, imageOffset, blue, darkStage, rodBase,
     pcStageRotation,
     rodPreset,
+    revealMode,
+    rollerPreset,
+    rollerTeaseMaxPct,
+    rollerScalePct,
+    rollerOffsetYPx,
     rodWidthPx,
     rodHeightPct,
     rodSizePct,
@@ -651,30 +711,97 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     tick(start);
   }, [stopTake, closeDurationMs]);
 
+  const playRollerTake = useCallback((tease = false, startFrom = rollerPct) => {
+    setEditing(false);
+    stopTake();
+    dragInfoRef.current = null;
+    const teasePoints = [
+      [0, 0],
+      [260, 0.45],
+      [520, 0.12],
+      [820, 0.85],
+      [1100, 0.25],
+      [1420, 1.0],
+      [1720, 0.15],
+      [2050, 0.6],
+      [2350, 0],
+      [2850, 0],
+    ];
+    const TEASE_CYCLE = 2850;
+    const downMs = Math.max(50, openDurationMs);
+    const upMs = Math.max(50, closeDurationMs);
+    let phase = tease ? 'tease' : 'down';
+    let start = performance.now();
+
+    function tick(now) {
+      const ms = Math.max(0, now - start);
+      if (phase === 'down') {
+        const t = Math.min(1, ms / downMs);
+        const eased = 1 - (1 - t) * (1 - t);
+        setRollerPct(startFrom + (100 - startFrom) * eased);
+        if (t >= 1) {
+          phase = 'up';
+          start = now;
+        }
+      } else if (phase === 'up') {
+        const t = Math.min(1, ms / upMs);
+        const eased = t * t * (3 - 2 * t);
+        setRollerPct(100 * (1 - eased));
+        if (t >= 1) {
+          phase = 'tease';
+          start = now;
+        }
+      } else {
+        const cycleMs = ms % TEASE_CYCLE;
+        const maxTease = Math.max(1, Math.min(40, rollerTeaseMaxPct));
+        setRollerPct(sampleTrack(teasePoints, cycleMs) * maxTease);
+      }
+      setMotion({ left: 0, right: 0, teasing: phase === 'tease' });
+      frameRef.current = requestAnimationFrame(tick);
+    }
+    tick(start);
+  }, [stopTake, openDurationMs, closeDurationMs, rollerPct, rollerTeaseMaxPct]);
+
   const toggleTake = useCallback(() => {
     if (frameRef.current !== null) {
       stopTake();
-      setLeftPct(50);
-      setRightPct(50);
-    } else playTake(createTake(), true);
-  }, [playTake, stopTake]);
+      if (revealMode === 'roller') {
+        setRollerPct(0);
+      } else {
+        setLeftPct(50);
+        setRightPct(50);
+      }
+    } else if (revealMode === 'roller') {
+      playRollerTake(true);
+    } else {
+      playTake(createTake(), true);
+    }
+  }, [playTake, playRollerTake, revealMode, stopTake]);
 
   const openAndReturn = useCallback(() => {
+    if (revealMode === 'roller') {
+      playRollerTake(false, rollerPct);
+      return;
+    }
     const duration = Math.max(1, Math.max(50, openDurationMs) * Math.max(leftPct, 100 - rightPct) / 50);
     const hand = (x, y) => ({
       horizontal: [[0, x], [duration, 50]],
       vertical: [[0, y ?? 0], [duration + Math.max(50, closeDurationMs), 0]]
     });
     playTake([hand(50 - leftPct, motion?.left), hand(rightPct - 50, motion?.right)]);
-  }, [leftPct, rightPct, motion, playTake, openDurationMs, closeDurationMs]);
+  }, [revealMode, playRollerTake, rollerPct, leftPct, rightPct, motion, playTake, openDurationMs, closeDurationMs]);
 
   const setSymmetricOpen = useCallback((openPct) => {
     stopTake();
     const clamped = Math.max(0, Math.min(100, openPct));
-    const halfSpread = (clamped / 100) * 50;
-    setLeftPct(50 - halfSpread);
-    setRightPct(50 + halfSpread);
-  }, [stopTake]);
+    if (revealMode === 'roller') {
+      setRollerPct(clamped);
+    } else {
+      const halfSpread = (clamped / 100) * 50;
+      setLeftPct(50 - halfSpread);
+      setRightPct(50 + halfSpread);
+    }
+  }, [revealMode, stopTake]);
 
   const handleReset = useCallback(() => setSymmetricOpen(0), [setSymmetricOpen]);
 
@@ -691,7 +818,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     setIs916Mode(false);
   }, [handleReset, setIs916Mode]);
 
-  const currentOpenPct = Math.round(((rightPct - leftPct) / 100) * 100);
+  const currentOpenPct = revealMode === 'roller' ? Math.round(rollerPct) : Math.round(((rightPct - leftPct) / 100) * 100);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -764,6 +891,15 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     stopTake();
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (revealMode === 'roller') {
+      const coord = isRotated90 ? e.clientX : e.clientY;
+      dragInfoRef.current = {
+        mode: 'roller',
+        startCoord: coord,
+        startRoller: rollerPct
+      };
+      return;
+    }
     const coord = isRotated90 ? e.clientY : e.clientX;
     dragInfoRef.current = {
       mode,
@@ -860,6 +996,13 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       return;
     }
     const rect = imageAreaRef.current.getBoundingClientRect();
+    if (info.mode === 'roller') {
+      const axisSpan = Math.max(80, isRotated90 ? rect.width : rect.height);
+      const coord = isRotated90 ? e.clientX : e.clientY;
+      const deltaPct = ((coord - info.startCoord) / axisSpan) * 100;
+      setRollerPct(Math.max(0, Math.min(100, info.startRoller + deltaPct)));
+      return;
+    }
     const axisSpan = Math.max(80, isRotated90 ? rect.height : rect.width);
     const coord = isRotated90 ? e.clientY : e.clientX;
     // In -90° rotation, screen +Y maps to stage -X (left), so invert sign for natural feel
@@ -925,10 +1068,23 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const leftEdge = edge(effectiveLeftPct);
   const rightEdge = edge(effectiveRightPct);
   const hasSlit = rightEdge > leftEdge;
-  const revealClipPath = hasSlit ? `inset(0 ${imageWidth - rightEdge}px 0 ${leftEdge}px)` : 'inset(0 100% 0 0)';
-  const coverClipPath = hasSlit
-    ? `polygon(0 0, 100% 0, 100% 100%, ${rightEdge}px 100%, ${rightEdge}px 0, ${leftEdge}px 0, ${leftEdge}px 100%, 0 100%)`
-    : undefined;
+  const rollerY = (rollerPct / 100) * imageHeight;
+  const revealClipPath =
+    revealMode === 'roller'
+      ? rollerPct > 0
+        ? `inset(0 0 ${Math.max(0, imageHeight - rollerY)}px 0)`
+        : 'inset(0 0 100% 0)'
+      : hasSlit
+        ? `inset(0 ${imageWidth - rightEdge}px 0 ${leftEdge}px)`
+        : 'inset(0 100% 0 0)';
+  const coverClipPath =
+    revealMode === 'roller'
+      ? rollerPct > 0
+        ? `inset(${rollerY}px 0 0 0)`
+        : undefined
+      : hasSlit
+        ? `polygon(0 0, 100% 0, 100% 100%, ${rightEdge}px 100%, ${rightEdge}px 0, ${leftEdge}px 0, ${leftEdge}px 100%, 0 100%)`
+        : undefined;
 
   return (
     <div className="w-full h-full flex flex-col md:flex-row bg-slate-950 text-slate-100 overflow-hidden select-none">
@@ -1394,6 +1550,101 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
 
             {(activeSection === 'rods' || mobileTab === 'settings') && (
               <div className="p-3.5 pt-2 md:pt-0 flex flex-col gap-3 text-xs">
+                {/* Chọn kiểu tách: 2 Que Tách Ngang | Con Lăn Dọc */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-400">Kiểu tách ảnh</span>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-950/80 rounded-xl border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopTake();
+                        setRevealMode('rods');
+                      }}
+                      className={`py-2 px-2 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                        revealMode === 'rods'
+                          ? 'bg-amber-500 text-slate-950 shadow'
+                          : 'text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      🥢 2 Que Tách Ngang
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopTake();
+                        setRevealMode('roller');
+                        setRollerPct(0);
+                      }}
+                      className={`py-2 px-2 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                        revealMode === 'roller'
+                          ? 'bg-sky-500 text-slate-950 shadow'
+                          : 'text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      🗞️ Con Lăn Dọc
+                    </button>
+                  </div>
+                </div>
+
+                {revealMode === 'roller' ? (
+                  <div className="grid gap-3 border-t border-slate-700 pt-3">
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-400">Mẫu con lăn</span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {ROLLER_PRESETS.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setRollerPreset(p.id)}
+                            className={`py-1.5 px-2 rounded-xl border text-[10px] font-semibold cursor-pointer ${
+                              rollerPreset === p.id
+                                ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                                : 'bg-slate-800 border-slate-700 text-slate-300'
+                            }`}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <strong>Chỉnh con lăn</strong>
+                      <button
+                        type="button"
+                        className="text-sky-300 hover:underline cursor-pointer"
+                        onClick={() => {
+                          setRollerScalePct(112);
+                          setRollerOffsetYPx(0);
+                          setRollerTeaseMaxPct(8);
+                          setOpenDurationMs(200);
+                          setCloseDurationMs(180);
+                        }}
+                      >
+                        Đặt lại
+                      </button>
+                    </div>
+                    <RodControl label="Cỡ con lăn" value={rollerScalePct} min={50} span={100} unit="%" onChange={(v) => setRollerScalePct(Math.max(50, Math.min(200, v)))} />
+                    <RodControl label="Lên / xuống" value={rollerOffsetYPx} span={150} onChange={setRollerOffsetYPx} />
+                    <RodControl label="Nhứ tối đa ở trên" value={rollerTeaseMaxPct} min={1} span={25} unit="%" onChange={(v) => setRollerTeaseMaxPct(Math.max(1, Math.min(40, v)))} />
+                    <RodControl
+                      label="Tốc độ lăn xuống"
+                      value={openDurationMs}
+                      min={50}
+                      span={400}
+                      unit="ms"
+                      onChange={(v) => setOpenDurationMs(Math.max(50, v))}
+                    />
+                    <RodControl
+                      label="Tốc độ lăn lên"
+                      value={closeDurationMs}
+                      min={50}
+                      span={400}
+                      unit="ms"
+                      onChange={(v) => setCloseDurationMs(Math.max(50, v))}
+                    />
+                  </div>
+                ) : (
+                  <>
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[11px] font-semibold text-slate-400">Mẫu que</span>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1482,20 +1733,24 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     onChange={(v) => setCloseDurationMs(Math.max(50, v))}
                   />
                 </div>
+                  </>
+                )}
 
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSyncSymmetric((v) => !v)}
-                    className={`py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-                      syncSymmetric
-                        ? 'bg-sky-500/15 border-sky-400/50 text-sky-200'
-                        : 'bg-slate-800 border-slate-700 text-slate-400'
-                    }`}
-                  >
-                    {syncSymmetric ? <Lock size={13} /> : <Unlock size={13} />}
-                    {syncSymmetric ? 'Tách đối xứng 2 bên' : 'Kéo từng que'}
-                  </button>
+                <div className={`grid ${revealMode === 'roller' ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
+                  {revealMode === 'rods' && (
+                    <button
+                      type="button"
+                      onClick={() => setSyncSymmetric((v) => !v)}
+                      className={`py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                        syncSymmetric
+                          ? 'bg-sky-500/15 border-sky-400/50 text-sky-200'
+                          : 'bg-slate-800 border-slate-700 text-slate-400'
+                      }`}
+                    >
+                      {syncSymmetric ? <Lock size={13} /> : <Unlock size={13} />}
+                      {syncSymmetric ? 'Tách đối xứng 2 bên' : 'Kéo từng que'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setGlowEnabled((v) => !v)}
@@ -1505,7 +1760,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                         : 'bg-slate-800 border-slate-700 text-slate-400'
                     }`}
                   >
-                    <Sparkles size={13} /> Ánh sáng khe
+                    <Sparkles size={13} /> {revealMode === 'roller' ? 'Ánh sáng con lăn' : 'Ánh sáng khe'}
                   </button>
                 </div>
 
@@ -1586,10 +1841,10 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               transformOrigin: 'center center'
             }}
           >
-            <div className="absolute cursor-ew-resize"
+            <div className={`absolute ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`}
               onPointerDown={e => startDrag(e, 'symmetric')}
               style={{...blueStyle, backgroundColor: panelColor}} />
-            <div className="absolute cursor-ew-resize" style={imageStyle}
+            <div className={`absolute ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`} style={imageStyle}
               onPointerDown={e => startDrag(e, 'symmetric')}>
               {/* COVER LAYER (outside the 2 rods) */}
               <div className="absolute inset-0 overflow-hidden isolate" style={{clipPath: arranging ? 'inset(100%)' : coverClipPath}}>
@@ -1649,8 +1904,28 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   </span>}
               </div>
             ))}
-            <div ref={imageAreaRef} hidden={arranging} className="relative shrink-0 pointer-events-none"
-              style={{width: travelWidth, height: rodFrame.height, left: rodCenter - 270}}>
+            <div
+              ref={imageAreaRef}
+              hidden={arranging}
+              className={revealMode === 'roller' ? 'absolute pointer-events-none' : 'relative shrink-0 pointer-events-none'}
+              style={
+                revealMode === 'roller'
+                  ? imageStyle
+                  : { width: travelWidth, height: rodFrame.height, left: rodCenter - 270 }
+              }
+            >
+              {revealMode === 'roller' ? (
+                <RollerFrameGraphic
+                  rollerPct={rollerPct}
+                  rollerScalePct={rollerScalePct}
+                  rollerOffsetYPx={rollerOffsetYPx}
+                  rollerPreset={rollerPreset}
+                  glowEnabled={glowEnabled}
+                  glowColor={glowColor}
+                  onDragStart={(e) => startDrag(e, 'roller')}
+                />
+              ) : (
+                <>
               {/* Subtle inner glow edges along the reveal slit */}
               {glowEnabled && (
                 <>
@@ -1718,6 +1993,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   customRodImg={customRodImage}
                 />
               </div>
+                </>
+              )}
             </div>
             {arrangingTopAll && (() => {
               const gb = getTopGroupBounds(topItems);
@@ -1787,7 +2064,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                 title="Khép 2 que về giữa (R)"
               >
-                <RotateCcw size={12} /> Khép lại
+                <RotateCcw size={12} /> {revealMode === 'roller' ? 'Lăn lên' : 'Khép lại'}
               </button>
               <span className="text-[11px] font-bold text-sky-300 tabular-nums w-10 text-center">
                 {currentOpenPct}%
