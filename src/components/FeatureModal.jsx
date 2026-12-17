@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flashlight, Ghost, FileText, Puzzle, BookOpen, Columns2, X, ArrowRight } from 'lucide-react';
+import { Flashlight, Ghost, FileText, Puzzle, BookOpen, Columns2, Sparkles, X, ArrowRight } from 'lucide-react';
 
 export const GAME_FEATURES = [
   {
@@ -60,6 +60,16 @@ export const GAME_FEATURES = [
     icon: Columns2,
     color: 'from-sky-500 via-cyan-500 to-indigo-500',
     badge: 'Chức năng 6 (Shorts)',
+    active: true
+  },
+  {
+    id: 'scratch_card',
+    title: 'Kính Mờ Hơi Nước',
+    subtitle: 'Frosted Glass Wipe',
+    description: 'Di chuyển chuột hoặc ngón tay đến đâu, lớp kính mờ tan biến để lộ ảnh bên dưới đến đó rồi từ từ mờ trở lại.',
+    icon: Sparkles,
+    color: 'from-sky-400 via-cyan-300 to-slate-300',
+    badge: 'Chức năng 7 (Shorts)',
     active: true
   }
 ];
