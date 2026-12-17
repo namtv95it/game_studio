@@ -309,6 +309,8 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
   const [brushWidth, setBrushWidth] = useState(initialMeta?.brushWidth ?? 120);
   const [brushHeight, setBrushHeight] = useState(initialMeta?.brushHeight ?? 70);
   const [brushAngle, setBrushAngle] = useState(initialMeta?.brushAngle ?? 0);
+  const [brushSoftness, setBrushSoftness] = useState(initialMeta?.brushSoftness ?? 65);
+  const [brushFeatherRange, setBrushFeatherRange] = useState(initialMeta?.brushFeatherRange ?? 24);
   const [brushOffsetX, setBrushOffsetX] = useState(initialMeta?.brushOffsetX ?? 0);
   const [brushOffsetY, setBrushOffsetY] = useState(initialMeta?.brushOffsetY ?? 0);
   const [calibratingWipe, setCalibratingWipe] = useState(false);
@@ -322,6 +324,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
   const stageWrapperRef = useRef(null);
   const glassCanvasRef = useRef(null);
   const baseCanvasRef = useRef(null);
+  const wipeMaskCanvasRef = useRef(null);
   const wipeTrailRef = useRef([]);
   const lastPointRef = useRef(null);
   const isPointerDownRef = useRef(false);
@@ -373,6 +376,8 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
           brushWidth,
           brushHeight,
           brushAngle,
+          brushSoftness,
+          brushFeatherRange,
           brushOffsetX,
           brushOffsetY,
           fadeDurationMs,
@@ -383,7 +388,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     } catch {
       // Ignore quota errors
     }
-  }, [pcStageRotation, darkStage, coverMode, coverTintColor, showChoices, topItems, imageBox, bluePanel, glassStyleId, glassLabel, glassOpacity, brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushOffsetX, brushOffsetY, fadeDurationMs, wipeTool, toolSize]);
+  }, [pcStageRotation, darkStage, coverMode, coverTintColor, showChoices, topItems, imageBox, bluePanel, glassStyleId, glassLabel, glassOpacity, brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushSoftness, brushFeatherRange, brushOffsetX, brushOffsetY, fadeDurationMs, wipeTool, toolSize]);
 
   React.useLayoutEffect(() => {
     const updateScale = () => {
@@ -424,33 +429,45 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     ctx.drawImage(base, 0, 0);
 
     if (activePts.length > 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-out';
-      const drawRoundedRectPath = (w, h, r) => {
+      if (!wipeMaskCanvasRef.current) {
+        wipeMaskCanvasRef.current = document.createElement('canvas');
+      }
+      const maskCanvas = wipeMaskCanvasRef.current;
+      if (maskCanvas.width !== canvas.width || maskCanvas.height !== canvas.height) {
+        maskCanvas.width = canvas.width;
+        maskCanvas.height = canvas.height;
+      }
+      const mCtx = maskCanvas.getContext('2d');
+      mCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+
+      const drawRoundedRectPath = (targetCtx, w, h, r) => {
         const hw = w / 2;
         const hh = h / 2;
         const cr = Math.min(r, hw, hh);
-        ctx.beginPath();
-        ctx.moveTo(-hw + cr, -hh);
-        ctx.lineTo(hw - cr, -hh);
-        ctx.quadraticCurveTo(hw, -hh, hw, -hh + cr);
-        ctx.lineTo(hw, hh - cr);
-        ctx.quadraticCurveTo(hw, hh, hw - cr, hh);
-        ctx.lineTo(-hw + cr, hh);
-        ctx.quadraticCurveTo(-hw, hh, -hw, hh - cr);
-        ctx.lineTo(-hw, -hh + cr);
-        ctx.quadraticCurveTo(-hw, -hh, -hw + cr, -hh);
-        ctx.closePath();
+        targetCtx.beginPath();
+        targetCtx.moveTo(-hw + cr, -hh);
+        targetCtx.lineTo(hw - cr, -hh);
+        targetCtx.quadraticCurveTo(hw, -hh, hw, -hh + cr);
+        targetCtx.lineTo(hw, hh - cr);
+        targetCtx.quadraticCurveTo(hw, hh, hw - cr, hh);
+        targetCtx.lineTo(-hw + cr, hh);
+        targetCtx.quadraticCurveTo(-hw, hh, -hw, hh - cr);
+        targetCtx.lineTo(-hw, -hh + cr);
+        targetCtx.quadraticCurveTo(-hw, -hh, -hw + cr, -hh);
+        targetCtx.closePath();
       };
-      const drawHeartPath = (s) => {
-        ctx.beginPath();
-        ctx.moveTo(0, s * 0.35);
-        ctx.bezierCurveTo(s * 0.05, -s * 0.15, s * 0.95, -s * 0.15, s * 0.95, s * 0.35);
-        ctx.bezierCurveTo(s * 0.95, s * 0.72, s * 0.45, s * 0.95, 0, s * 1.15);
-        ctx.bezierCurveTo(-s * 0.45, s * 0.95, -s * 0.95, s * 0.72, -s * 0.95, s * 0.35);
-        ctx.bezierCurveTo(-s * 0.95, -s * 0.15, -s * 0.05, -s * 0.15, 0, s * 0.35);
-        ctx.closePath();
+      const drawHeartPath = (targetCtx, s) => {
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, s * 0.35);
+        targetCtx.bezierCurveTo(s * 0.05, -s * 0.15, s * 0.95, -s * 0.15, s * 0.95, s * 0.35);
+        targetCtx.bezierCurveTo(s * 0.95, s * 0.72, s * 0.45, s * 0.95, 0, s * 1.15);
+        targetCtx.bezierCurveTo(-s * 0.45, s * 0.95, -s * 0.95, s * 0.72, -s * 0.95, s * 0.35);
+        targetCtx.bezierCurveTo(-s * 0.95, -s * 0.15, -s * 0.05, -s * 0.15, 0, s * 0.35);
+        targetCtx.closePath();
       };
+
+      const blurPx = brushFeatherRange * (brushSoftness / 100) * 0.55;
+      const useCanvasBlur = blurPx > 0.5 && 'filter' in mCtx;
 
       for (let i = 0; i < activePts.length; i++) {
         const p = activePts[i];
@@ -458,64 +475,103 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
         const alpha = Math.pow(Math.max(0, 1 - ageRatio), 1.35);
         if (alpha <= 0.01) continue;
         const shape = p.shape || 'circle';
+        const softness = Math.max(0, Math.min(100, p.softness ?? brushSoftness)) / 100;
 
         if (shape === 'ellipse') {
           const rx = Math.max(4, p.rx || p.r);
           const ry = Math.max(4, p.ry || p.r);
           const baseR = Math.max(rx, ry);
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          if (p.angle) ctx.rotate((p.angle * Math.PI) / 180);
-          ctx.scale(rx / baseR, ry / baseR);
-          const rg = ctx.createRadialGradient(0, 0, baseR * 0.35, 0, 0, baseR);
-          rg.addColorStop(0, `rgba(0,0,0,${alpha.toFixed(3)})`);
-          rg.addColorStop(0.7, `rgba(0,0,0,${(alpha * 0.65).toFixed(3)})`);
-          rg.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.arc(0, 0, baseR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          mCtx.save();
+          mCtx.translate(p.x, p.y);
+          if (p.angle) mCtx.rotate((p.angle * Math.PI) / 180);
+          mCtx.scale(rx / baseR, ry / baseR);
+          if (useCanvasBlur || softness <= 0.02) {
+            mCtx.fillStyle = `rgba(0,0,0,${alpha.toFixed(3)})`;
+          } else {
+            const innerR = baseR * Math.max(0, 1 - softness);
+            const rg = mCtx.createRadialGradient(0, 0, innerR, 0, 0, baseR);
+            rg.addColorStop(0, `rgba(0,0,0,${alpha.toFixed(3)})`);
+            rg.addColorStop(0.54, `rgba(0,0,0,${(alpha * 0.65).toFixed(3)})`);
+            rg.addColorStop(1, 'rgba(0,0,0,0)');
+            mCtx.fillStyle = rg;
+          }
+          mCtx.beginPath();
+          mCtx.arc(0, 0, baseR, 0, Math.PI * 2);
+          mCtx.fill();
+          mCtx.restore();
         } else if (shape === 'rect') {
           const w = Math.max(8, (p.rx || p.r) * 2);
           const h = Math.max(8, (p.ry || p.r) * 2);
           const cornerR = Math.min(w, h) * 0.24;
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          if (p.angle) ctx.rotate((p.angle * Math.PI) / 180);
-          ctx.fillStyle = `rgba(0,0,0,${(alpha * 0.28).toFixed(3)})`;
-          drawRoundedRectPath(w, h, cornerR);
-          ctx.fill();
-          ctx.fillStyle = `rgba(0,0,0,${(alpha * 0.52).toFixed(3)})`;
-          drawRoundedRectPath(w * 0.84, h * 0.84, cornerR * 0.84);
-          ctx.fill();
-          ctx.fillStyle = `rgba(0,0,0,${alpha.toFixed(3)})`;
-          drawRoundedRectPath(w * 0.68, h * 0.68, cornerR * 0.68);
-          ctx.fill();
-          ctx.restore();
+          mCtx.save();
+          mCtx.translate(p.x, p.y);
+          if (p.angle) mCtx.rotate((p.angle * Math.PI) / 180);
+          if (useCanvasBlur || softness <= 0.02) {
+            mCtx.fillStyle = `rgba(0,0,0,${alpha.toFixed(3)})`;
+            drawRoundedRectPath(mCtx, w, h, cornerR);
+            mCtx.fill();
+          } else {
+            const feather = softness * 0.48;
+            const steps = [
+              { scale: 1, mult: 0.22 },
+              { scale: 1 - feather * 0.35, mult: 0.42 },
+              { scale: 1 - feather * 0.7, mult: 0.68 },
+              { scale: 1 - feather, mult: 1 },
+            ];
+            for (const st of steps) {
+              mCtx.fillStyle = `rgba(0,0,0,${(alpha * st.mult).toFixed(3)})`;
+              drawRoundedRectPath(mCtx, w * st.scale, h * st.scale, cornerR * st.scale);
+              mCtx.fill();
+            }
+          }
+          mCtx.restore();
         } else if (shape === 'heart') {
           const s = Math.max(8, p.r * 0.85);
-          ctx.save();
-          ctx.translate(p.x, p.y - s * 0.45);
-          if (p.angle) ctx.rotate((p.angle * Math.PI) / 180);
-          ctx.fillStyle = `rgba(0,0,0,${(alpha * 0.4).toFixed(3)})`;
-          drawHeartPath(s);
-          ctx.fill();
-          ctx.fillStyle = `rgba(0,0,0,${alpha.toFixed(3)})`;
-          drawHeartPath(s * 0.78);
-          ctx.fill();
-          ctx.restore();
+          mCtx.save();
+          mCtx.translate(p.x, p.y - s * 0.45);
+          if (p.angle) mCtx.rotate((p.angle * Math.PI) / 180);
+          if (useCanvasBlur || softness <= 0.02) {
+            mCtx.fillStyle = `rgba(0,0,0,${alpha.toFixed(3)})`;
+            drawHeartPath(mCtx, s);
+            mCtx.fill();
+          } else {
+            const feather = softness * 0.36;
+            const steps = [
+              { scale: 1, mult: 0.26 },
+              { scale: 1 - feather * 0.4, mult: 0.52 },
+              { scale: 1 - feather * 0.75, mult: 0.78 },
+              { scale: 1 - feather, mult: 1 },
+            ];
+            for (const st of steps) {
+              mCtx.fillStyle = `rgba(0,0,0,${(alpha * st.mult).toFixed(3)})`;
+              drawHeartPath(mCtx, s * st.scale);
+              mCtx.fill();
+            }
+          }
+          mCtx.restore();
         } else {
-          const rg = ctx.createRadialGradient(p.x, p.y, p.r * 0.35, p.x, p.y, p.r);
-          rg.addColorStop(0, `rgba(0,0,0,${alpha.toFixed(3)})`);
-          rg.addColorStop(0.7, `rgba(0,0,0,${(alpha * 0.65).toFixed(3)})`);
-          rg.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fill();
+          if (useCanvasBlur || softness <= 0.02) {
+            mCtx.fillStyle = `rgba(0,0,0,${alpha.toFixed(3)})`;
+          } else {
+            const innerR = p.r * Math.max(0, 1 - softness);
+            const rg = mCtx.createRadialGradient(p.x, p.y, innerR, p.x, p.y, p.r);
+            rg.addColorStop(0, `rgba(0,0,0,${alpha.toFixed(3)})`);
+            rg.addColorStop(0.54, `rgba(0,0,0,${(alpha * 0.65).toFixed(3)})`);
+            rg.addColorStop(1, 'rgba(0,0,0,0)');
+            mCtx.fillStyle = rg;
+          }
+          mCtx.beginPath();
+          mCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          mCtx.fill();
         }
       }
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      if (useCanvasBlur) {
+        ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
+      }
+      ctx.drawImage(maskCanvas, 0, 0);
       ctx.restore();
     }
 
@@ -524,7 +580,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     } else {
       animLoopRef.current = null;
     }
-  }, [fadeDurationMs]);
+  }, [fadeDurationMs, brushSoftness, brushFeatherRange]);
 
   const ensureFadeLoop = useCallback(() => {
     if (!animLoopRef.current) {
@@ -606,6 +662,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
           ry,
           shape: brushShape,
           angle: brushAngle,
+          softness: brushSoftness,
           bornAt: now,
         });
       }
@@ -614,7 +671,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
       }
       ensureFadeLoop();
     },
-    [brushSize, brushShape, brushWidth, brushHeight, brushAngle, ensureFadeLoop]
+    [brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushSoftness, ensureFadeLoop]
   );
 
   const clearWipe = useCallback(() => {
@@ -1367,6 +1424,22 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                 <input type="range" min={-90} max={90} value={brushAngle} onChange={(e) => setBrushAngle(Number(e.target.value))} className="accent-sky-400 cursor-pointer" />
               </div>
             )}
+
+            <div className="flex flex-col gap-1">
+              <div className="flex justify-between text-[11px] text-slate-300">
+                <span>Độ mờ viền vùng lau</span>
+                <span className="font-mono text-sky-300">{brushSoftness === 0 ? 'Sắc nét (0%)' : `${brushSoftness}%`}</span>
+              </div>
+              <input type="range" min={0} max={100} value={brushSoftness} onChange={(e) => setBrushSoftness(Number(e.target.value))} className="accent-sky-400 cursor-pointer" />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <div className="flex justify-between text-[11px] text-slate-300">
+                <span>Phạm vi độ mờ viền</span>
+                <span className="font-mono text-sky-300">{brushFeatherRange}px</span>
+              </div>
+              <input type="range" min={0} max={120} value={brushFeatherRange} onChange={(e) => setBrushFeatherRange(Number(e.target.value))} className="accent-sky-400 cursor-pointer" />
+            </div>
 
             <div className="flex flex-col gap-1">
               <div className="flex justify-between text-[11px] text-slate-300">
