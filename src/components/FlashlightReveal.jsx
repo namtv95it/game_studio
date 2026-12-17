@@ -6101,7 +6101,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                   item.visible && (
                     <div
                       key={i}
-                      className="absolute z-20 pointer-events-none grid place-items-center"
+                      className="absolute z-[5] pointer-events-none grid place-items-center"
                       style={topItemStyle(i, item)}
                     >
                       {i < 2 ? (
