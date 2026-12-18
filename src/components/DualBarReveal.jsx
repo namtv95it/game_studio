@@ -267,11 +267,42 @@ const DEMO_COVER_SVG = makeSvgUrl(`
   </svg>
 `);
 
+const publicImg = (filename) => `${import.meta.env.BASE_URL}img/${encodeURIComponent(filename)}`;
+
 const ROD_PRESETS = [
-  { id: 'hand_katana', label: 'Tay cầm kiếm', src: handKatanaRightImg, width: 342, height: 1024, edge: 29 },
-  { id: 'real_hand', label: 'Tay thật cầm que', src: realHandImg, width: 725, height: 2169, edge: 54 },
-  { id: 'neon', label: 'Đũa Sáng Neon' },
-  { id: 'wood', label: 'Thanh Gỗ Vẽ' }
+  { id: 'hand_katana', group: '2d', label: 'Tay cầm kiếm', src: handKatanaRightImg, width: 342, height: 1024, edge: 29 },
+  { id: 'baguette-2d', group: '2d', label: 'Baguette vàng', src: publicImg('Bàn tay cầm baguette vàng-22.png'), width: 724, height: 2172, edge: 36 },
+  { id: 'toothbrush-2d', group: '2d', label: 'Bàn chải', src: publicImg('Bàn tay cầm bàn chải khổng lồ-19.png'), width: 724, height: 2172, edge: 42 },
+  { id: 'pencil-2d', group: '2d', label: 'Bút chì vàng', src: publicImg('Bàn tay cầm bút chì vàng.png'), width: 724, height: 2172, edge: 114 },
+  { id: 'highlighter-2d', group: '2d', label: 'Bút dạ quang', src: publicImg('Bàn tay cầm bút dạ quang-14.png'), width: 725, height: 2170, edge: 36 },
+  { id: 'quill-2d', group: '2d', label: 'Bút lông xanh', src: publicImg('Bàn tay cầm bút lông xanh-23.png'), width: 725, height: 2170, edge: 40 },
+  { id: 'brush-2d', group: '2d', label: 'Cọ cầu vồng', src: publicImg('Bàn tay cầm cọ cầu vồng-1.png'), width: 724, height: 2172, edge: 64 },
+  { id: 'wand-2d', group: '2d', label: 'Đũa phép tím', src: publicImg('Bàn tay cầm đũa phép tím-16.png'), width: 724, height: 2172, edge: 12 },
+  { id: 'drumstick-2d', group: '2d', label: 'Dùi trống gỗ', src: publicImg('Bàn tay cầm dùi trống gỗ-13.png'), width: 724, height: 2172, edge: 80 },
+  { id: 'neon-stick-2d', group: '2d', label: 'Gậy neon xanh', src: publicImg('Gậy neon xanh trong tay-29.png'), width: 724, height: 2172, edge: 84 },
+  { id: 'candle-2d', group: '2d', label: 'Nến đỏ', src: publicImg('Bàn tay nâng nến đỏ cháy sáng-24.png'), width: 724, height: 2172, edge: 82 },
+  { id: 'ruler-2d', group: '2d', label: 'Thước cầu vồng', src: publicImg('Bàn tay cầm thước cầu vồng-10.png'), width: 724, height: 2172, edge: 60 },
+  { id: 'screwdriver-2d', group: '2d', label: 'Tua vít', src: publicImg('Bàn tay cầm tua vít chữ thập-30.png'), width: 724, height: 2172, edge: 96 },
+  { id: 'crayon-2d', group: '2d', label: 'Bút sáp đỏ', src: publicImg('Bàn tay nắm bút sáp đỏ.png'), width: 724, height: 2172, edge: 72 },
+  { id: 'chopsticks-2d', group: '2d', label: 'Đôi đũa', src: publicImg('Nắm tay giữ đôi đũa vàng-15.png'), width: 724, height: 2172, edge: 124 },
+  { id: 'lollipop-2d', group: '2d', label: 'Kẹo que cầu vồng', src: publicImg('Tay cầm que kẹo cầu vồng-18.png'), width: 724, height: 2172, edge: 80 },
+
+  { id: 'real_hand', group: 'real', label: 'Tay thật cầm que', src: realHandImg, width: 725, height: 2169, edge: 54 },
+  { id: 'baguette-real', group: 'real', label: 'Baguette vàng', src: publicImg('Bàn tay cầm baguette vàng-28.png'), width: 724, height: 2172, edge: 36 },
+  { id: 'toothbrush-real', group: 'real', label: 'Bàn chải', src: publicImg('Bàn tay cầm bàn chải xanh trắng-7.png'), width: 725, height: 2170, edge: 80 },
+  { id: 'pencil-real', group: 'real', label: 'Bút chì vàng', src: publicImg('Tay cầm bút chì vàng khổng lồ-5.png'), width: 724, height: 2172, edge: 76 },
+  { id: 'highlighter-real', group: 'real', label: 'Bút dạ quang', src: publicImg('Bàn tay cầm bút dạ quang neon-8.png'), width: 725, height: 2170, edge: 78 },
+  { id: 'quill-real', group: 'real', label: 'Bút lông xanh', src: publicImg('Bàn tay cầm bút lông xanh-20.png'), width: 725, height: 2170, edge: 44 },
+  { id: 'brush-real', group: 'real', label: 'Cọ cầu vồng', src: publicImg('Bàn tay cầm cọ cầu vồng-2.png'), width: 724, height: 2172, edge: 66 },
+  { id: 'wand-real', group: 'real', label: 'Đũa phép tím', src: publicImg('Bàn tay cầm đũa phép tím-9.png'), width: 725, height: 2170, edge: 0 },
+  { id: 'drumstick-real', group: 'real', label: 'Dùi trống gỗ', src: publicImg('Tay cầm dùi trống gỗ phong-11.png'), width: 725, height: 2170, edge: 96 },
+  { id: 'neon-stick-real', group: 'real', label: 'Gậy neon xanh', src: publicImg('Bàn tay cầm gậy neon xanh-21.png'), width: 725, height: 2170, edge: 118 },
+  { id: 'candle-real', group: 'real', label: 'Nến đỏ', src: publicImg('Bàn tay cầm nến đỏ-25.png'), width: 724, height: 2172, edge: 90 },
+  { id: 'ruler-real', group: 'real', label: 'Thước cầu vồng', src: publicImg('Bàn tay cầm thước acrylic cầu vồng-12.png'), width: 725, height: 2170, edge: 102 },
+  { id: 'screwdriver-real', group: 'real', label: 'Tua vít', src: publicImg('Bàn tay cầm tua vít Phillips-27.png'), width: 725, height: 2170, edge: 116 },
+  { id: 'crayon-real', group: 'real', label: 'Bút sáp đỏ', src: publicImg('Bút sáp đỏ khổng lồ trong tay-6.png'), width: 724, height: 2172, edge: 44 },
+  { id: 'chopsticks-real', group: 'real', label: 'Đôi đũa', src: publicImg('Tay cầm đôi đũa nâu viền vàng-17.png'), width: 724, height: 2172, edge: 140 },
+  { id: 'lollipop-real', group: 'real', label: 'Kẹo que cầu vồng', src: publicImg('Tay cầm kẹo que cầu vồng-26.png'), width: 725, height: 2170, edge: 82 },
 ];
 
 function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg }) {
@@ -549,7 +580,12 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     if (editBlue) setBlue(prev => ({ ...prev, ...offset }));
     else setImageOffset(offset);
   };
-  const [rodPreset, setRodPreset] = useState(initialMeta?.rodPreset ?? 'hand_katana');
+  const [rodPreset, setRodPreset] = useState(
+    initialMeta?.rodPreset && initialMeta.rodPreset !== 'neon' && initialMeta.rodPreset !== 'wood'
+      ? initialMeta.rodPreset
+      : 'hand_katana'
+  );
+  const [rodPresetsExpanded, setRodPresetsExpanded] = useState(false);
   const [revealMode, setRevealMode] = useState(initialMeta?.revealMode ?? 'rods'); // 'rods' | 'roller'
   const [rollerPreset, setRollerPreset] = useState(initialMeta?.rollerPreset ?? 'bar_hand');
   const [rollerPct, setRollerPct] = useState(0);
@@ -1786,27 +1822,84 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 ) : (
                   <>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-400">Mẫu que</span>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {ROD_PRESETS.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setRodPreset(p.id);
-                          setCustomRodImage(null);
-                          removeLocalImage(STORAGE_ROD_IMG_KEY);
-                        }}
-                        className={`py-1.5 px-1.5 rounded-xl border text-[10px] font-semibold cursor-pointer ${
-                          !customRodImage && rodPreset === p.id
-                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                            : 'bg-slate-800 border-slate-700 text-slate-300'
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      Mẫu que ({ROD_PRESETS.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRodPresetsExpanded((v) => !v)}
+                      className="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold text-sky-300 cursor-pointer"
+                    >
+                      {rodPresetsExpanded ? 'Thu gọn ▲' : 'Mở rộng ▼'}
+                    </button>
                   </div>
+
+                  {!rodPresetsExpanded ? (
+                    <button
+                      type="button"
+                      onClick={() => setRodPresetsExpanded(true)}
+                      className="w-full py-1.5 px-2 rounded-xl border border-amber-400/60 bg-amber-500/15 text-amber-200 text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer hover:bg-amber-500/20"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        {(() => {
+                          const current = ROD_PRESETS.find((p) => p.id === rodPreset);
+                          if (customRodImage) return 'Ảnh que riêng';
+                          return (
+                            <>
+                              {current?.src && (
+                                <img src={current.src} alt="" className="w-4 h-6 object-contain shrink-0" />
+                              )}
+                              <span className="truncate">
+                                {current ? `${current.group === 'real' ? 'Tay thật' : 'Tay 2D'}: ${current.label}` : rodPreset}
+                              </span>
+                            </>
+                          );
+                        })()}
+                      </span>
+                      <span className="text-[10px] text-amber-300/80 shrink-0">Đổi mẫu</span>
+                    </button>
+                  ) : (
+                    <div className="flex flex-col gap-2.5 max-h-72 overflow-y-auto pr-1">
+                      {[
+                        { key: '2d', title: '🎨 Tay 2D' },
+                        { key: 'real', title: '🖐️ Tay thật' },
+                      ].map((section) => {
+                        const items = ROD_PRESETS.filter((p) => p.group === section.key);
+                        return (
+                          <div key={section.key} className="flex flex-col gap-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              {section.title} ({items.length})
+                            </span>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {items.map((p) => (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setRodPreset(p.id);
+                                    setCustomRodImage(null);
+                                    removeLocalImage(STORAGE_ROD_IMG_KEY);
+                                  }}
+                                  className={`py-1 px-1.5 rounded-xl border text-[10px] font-semibold cursor-pointer flex items-center gap-1.5 text-left ${
+                                    !customRodImage && rodPreset === p.id
+                                      ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700/70'
+                                  }`}
+                                >
+                                  {p.src && (
+                                    <img src={p.src} alt="" className="w-4 h-6 object-contain shrink-0" loading="lazy" />
+                                  )}
+                                  <span className="truncate">{p.label}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   <label className="mt-0.5 py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-dashed border-slate-600 text-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
                     <Upload size={12} /> Tải ảnh que riêng (tự lật đối xứng 2 bên)
                     <input

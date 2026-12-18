@@ -6,7 +6,13 @@ import {
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.png';
 import handSpongeImg from '../assets/dual-bar/hand-sponge.png';
-import handMatchstickImg from '../assets/hand/hand-matchstick.webp';
+import handSponge2dImg from '../assets/dual-bar/hand-sponge-2d.png';
+import handMatchstickImg from '../assets/dual-bar/hand-matchstick.webp';
+import handMatchstick2dImg from '../assets/dual-bar/hand-matchstick-2d.png';
+import handZippoImg from '../assets/dual-bar/hand-zippo.png';
+import handZippo2dImg from '../assets/dual-bar/hand-zippo-2d.png';
+import handCandleImg from '../assets/dual-bar/hand-candle.png';
+import handCandle2dImg from '../assets/dual-bar/hand-candle-2d.png';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 
 const DEFAULT_BLUE = '#0585ce';
@@ -29,8 +35,14 @@ const GLASS_STYLES = [
 ];
 
 const WIPE_TOOLS = [
-  { id: 'sponge', label: '🧽 Tay cầm mút', img: handSpongeImg },
-  { id: 'matchstick', label: '🔥 Tay cầm diêm', img: handMatchstickImg },
+  { id: 'sponge', label: '🧽 Tay cầm mút', img: handSpongeImg, transform: 'translate(-37%, -19%)' },
+  { id: 'sponge-2d', label: '🧽 Mút 2D', img: handSponge2dImg, transform: 'translate(-37%, -19%)' },
+  { id: 'matchstick', label: '🔥 Tay cầm diêm', img: handMatchstickImg, transform: 'translate(-15%, -10%)' },
+  { id: 'matchstick-2d', label: '🔥 Diêm 2D', img: handMatchstick2dImg, transform: 'translate(-12%, -8%)' },
+  { id: 'zippo', label: '🪔 Tay cầm Zippo', img: handZippoImg, transform: 'translate(-29%, -5%)' },
+  { id: 'zippo-2d', label: '🪔 Zippo 2D', img: handZippo2dImg, transform: 'translate(-29%, -5%)' },
+  { id: 'candle', label: '🕯️ Tay cầm nến', img: handCandleImg, transform: 'translate(-27%, -4%)' },
+  { id: 'candle-2d', label: '🕯️ Nến 2D', img: handCandle2dImg, transform: 'translate(-27%, -4%)' },
   { id: 'none', label: '🚫 Ẩn công cụ' },
 ];
 
@@ -311,7 +323,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
   const [brushOffsetY, setBrushOffsetY] = useState(initialMeta?.brushOffsetY ?? 0);
   const [calibratingWipe, setCalibratingWipe] = useState(false);
   const [fadeDurationMs, setFadeDurationMs] = useState(initialMeta?.fadeDurationMs ?? 1000);
-  const [wipeTool, setWipeTool] = useState(initialMeta?.wipeTool === 'none' ? 'none' : 'sponge');
+  const [wipeTool, setWipeTool] = useState(initialMeta?.wipeTool || 'sponge');
   const [toolSize, setToolSize] = useState(initialMeta?.toolSize ?? 450);
   const [toolPos, setToolPos] = useState(null);
   const [editing, setEditing] = useState(false); // false | 'image' | 'blue' | 'choices' | 'choices_all'
@@ -1747,7 +1759,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                   top: (960 - imageBox.height) / 2 + imageBox.y + toolPos.y,
                   width: `${toolSize}px`,
                   height: 'auto',
-                  transform: activeTool.id === 'matchstick' ? 'translate(-15%, -10%)' : 'translate(-37%, -19%)',
+                  transform: activeTool.transform || 'translate(-37%, -19%)',
                 }}
               />
             )}
@@ -1797,7 +1809,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                         top: anchorY,
                         width: `${toolSize}px`,
                         height: 'auto',
-                        transform: activeTool.id === 'matchstick' ? 'translate(-15%, -10%)' : 'translate(-37%, -19%)',
+                        transform: activeTool.transform || 'translate(-37%, -19%)',
                       }}
                     />
                   )}
