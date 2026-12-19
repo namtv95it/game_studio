@@ -4,6 +4,7 @@ import {
   Image as ImageIcon, Droplets, Play
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
+import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.png';
 import handSpongeImg from '../assets/dual-bar/hand-sponge.png';
 import handSponge2dImg from '../assets/dual-bar/hand-sponge-2d.png';
@@ -315,6 +316,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
 
   const [imageBox, setImageBox] = useState(initialMeta?.imageBox ?? { width: 442, height: 590, x: 0, y: 120 });
   const [bluePanel, setBluePanel] = useState(initialMeta?.bluePanel ?? { width: 442, height: 590, x: 0, y: 120, color: DEFAULT_BLUE });
+  const [cornerText, setCornerText] = useState(() => initialMeta?.cornerText ?? DEFAULT_CORNER_TEXT);
 
   // Frosted / wipe settings
   const [glassStyleId, setGlassStyleId] = useState(initialMeta?.glassStyleId ?? 'steam');
@@ -386,6 +388,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
           topItems,
           imageBox,
           bluePanel,
+          cornerText,
           glassStyleId,
           glassLabel,
           glassOpacity,
@@ -406,7 +409,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     } catch {
       // Ignore quota errors
     }
-  }, [pcStageRotation, darkStage, coverMode, coverTintColor, showChoices, topItems, imageBox, bluePanel, glassStyleId, glassLabel, glassOpacity, brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushSoftness, brushFeatherRange, brushOffsetX, brushOffsetY, fadeDurationMs, wipeTool, toolSize]);
+  }, [pcStageRotation, darkStage, coverMode, coverTintColor, showChoices, topItems, imageBox, bluePanel, cornerText, glassStyleId, glassLabel, glassOpacity, brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushSoftness, brushFeatherRange, brushOffsetX, brushOffsetY, fadeDurationMs, wipeTool, toolSize]);
 
   React.useLayoutEffect(() => {
     const updateScale = () => {
@@ -1218,7 +1221,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                           />
                           Hiện {TOP_ITEMS[selectedTop].name.toLowerCase()}
                         </label>
-                        <button type="button" onClick={() => resetTopItem(selectedTop)} className="text-sky-300 hover:underline cursor-pointer">
+                        <button type="button" onClick={() => resetTopItem(selectedTop)} className="hidden text-sky-300 hover:underline cursor-pointer">
                           Đặt lại
                         </button>
                       </div>
@@ -1338,7 +1341,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                       <button
                         type="button"
                         onClick={resetAllTopItems}
-                        className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold cursor-pointer"
+                        className="hidden w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold cursor-pointer"
                       >
                         🔄 Đặt lại toàn bộ về mặc định
                       </button>
@@ -1387,6 +1390,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                     />
                   </div>
                 </div>
+                <BluePanelCornerTextSettings value={cornerText} onChange={setCornerText} />
               </div>
             )}
           </div>
@@ -1749,6 +1753,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                         className={`w-full h-full block touch-none ${wipeTool !== 'none' ? 'cursor-none' : 'cursor-crosshair'}`}
                       />
                     </div>
+                    <BluePanelCornerTextOverlay config={cornerText} zIndexClass="z-[25]" />
                   </>
                 );
               })()}

@@ -9,6 +9,7 @@ import heroImg from '../assets/hero.png';
 import { saveFlashlightImage, loadFlashlightImage, clearFlashlightImage, getFlashlightImageSync } from '../utils/imageStorage';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 import { KINH_LUP_FRAMES, KHUNG_NGANG_FRAMES, BEAM_FRAME_CATEGORIES } from '../constants/beamFramePresets';
+import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
 
 // Danh sách các hình dạng hỗ trợ cho Vệt Đèn và Lớp Phủ Màu
 export const SPOTLIGHT_SHAPES = [
@@ -525,6 +526,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [bluePanel, setBluePanel] = useState(
     initialSettings.bluePanel || { color: '#0585ce', width: 410, height: 575, x: 0, y: 120 }
   );
+  const [cornerText, setCornerText] = useState(() => initialSettings.cornerText ?? DEFAULT_CORNER_TEXT);
 
   // Ảnh & emoji phía trên + chế độ kéo/resize trực tiếp trên sân khấu
   const [showChoices, setShowChoices] = useState(initialSettings.showChoices ?? true);
@@ -837,7 +839,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       selectedBeamFrameCategory,
       selectedBeamFrameId,
       showChoices,
-      topItems
+      topItems,
+      cornerText
     };
 
     try {
@@ -851,7 +854,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         console.error('Không thể lưu cài đặt vào localStorage:', err2);
       }
     }
-  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, enableBluePanel, bluePanel, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, touchOffsetX, touchOffsetY, selectedBeamFrameCategory, selectedBeamFrameId, showChoices, topItems]);
+  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, enableBluePanel, bluePanel, cornerText, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, touchOffsetX, touchOffsetY, selectedBeamFrameCategory, selectedBeamFrameId, showChoices, topItems]);
 
   // Chọn khung PNG mẫu có sẵn (Kính Lúp hoặc Khung Ngang)
   const handleSelectBeamFramePreset = (preset) => {
@@ -2668,7 +2671,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                         </label>
                         <button
                           type="button"
-                          className="text-sky-300 hover:underline cursor-pointer"
+                          className="hidden text-sky-300 hover:underline cursor-pointer"
                           title={
                             selectedTopIndex < FLASHLIGHT_CHOICE_KEYS.length
                               ? 'Dùng lại ảnh nhân vật và đặt lại vị trí, kích thước'
@@ -2855,7 +2858,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                       <button
                         type="button"
                         onClick={resetAllTopItems}
-                        className="w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                        className="hidden w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
                         title="Đặt lại cả 2 ảnh và 2 emoji về vị trí, kích thước và ảnh mặc định"
                       >
                         🔄 Đặt lại toàn bộ về mặc định
@@ -5790,6 +5793,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                       </button>
                     </div>
                   </div>
+                  <BluePanelCornerTextSettings value={cornerText} onChange={setCornerText} />
                 </div>
               )}
             </div>
@@ -6079,16 +6083,29 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
             }}
           >
             {enableBluePanel && (
-              <div
-                className="pointer-events-none absolute"
-                style={{
-                  left: `${270 + bluePanel.x - bluePanel.width / 2}px`,
-                  top: `${480 + bluePanel.y - bluePanel.height / 2}px`,
-                  width: `${bluePanel.width}px`,
-                  height: `${bluePanel.height}px`,
-                  backgroundColor: bluePanel.color
-                }}
-              />
+              <>
+                <div
+                  className="pointer-events-none absolute"
+                  style={{
+                    left: `${270 + bluePanel.x - bluePanel.width / 2}px`,
+                    top: `${480 + bluePanel.y - bluePanel.height / 2}px`,
+                    width: `${bluePanel.width}px`,
+                    height: `${bluePanel.height}px`,
+                    backgroundColor: bluePanel.color
+                  }}
+                />
+                <div
+                  className="pointer-events-none absolute z-20 overflow-hidden"
+                  style={{
+                    left: `${270 + bluePanel.x - bluePanel.width / 2}px`,
+                    top: `${480 + bluePanel.y - bluePanel.height / 2}px`,
+                    width: `${bluePanel.width}px`,
+                    height: `${bluePanel.height}px`,
+                  }}
+                >
+                  <BluePanelCornerTextOverlay config={cornerText} zIndexClass="z-20" />
+                </div>
+              </>
             )}
             <canvas
               ref={canvasRef}

@@ -4,6 +4,7 @@ import {
   Sparkles, Columns2, Eye, MoveHorizontal, Lock, Unlock, Image as ImageIcon
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
+import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.png';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 import handKatanaRightImg from '../assets/dual-bar/hand-katana-right.png';
@@ -507,6 +508,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
 
   const [choices, setChoices] = useState([null, null]);
   const [showChoices, setShowChoices] = useState(initialMeta?.showChoices ?? true);
+  const [cornerText, setCornerText] = useState(() => initialMeta?.cornerText ?? DEFAULT_CORNER_TEXT);
   const [topItems, setTopItems] = useState(() => initialMeta?.topItems ?? TOP_ITEMS.map(defaultItem));
   const [selected, setSelected] = useState(0);
   const activeItem = topItems[selected];
@@ -686,6 +688,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           imageWidthPct,
           imageAspect,
           rodFrame, imageOffset, blue, darkStage, rodBase,
+          cornerText,
           pcStageRotation,
           rodPreset,
           revealMode,
@@ -719,6 +722,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     imageWidthPct,
     imageAspect,
     rodFrame, imageOffset, blue, darkStage, rodBase,
+    cornerText,
     pcStageRotation,
     rodPreset,
     revealMode,
@@ -1525,6 +1529,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       </div>
                       <LayoutField label="Rộng" min={20} max={540} value={blue.width} onChange={width => setBlue({...blue, width})} />
                       <LayoutField label="Cao" min={20} max={960} value={blue.height} onChange={height => setBlue({...blue, height})} />
+                      <BluePanelCornerTextSettings value={cornerText} onChange={setCornerText} />
                     </>
                   ) : (
                     <>
@@ -1583,7 +1588,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                           }} />
                           Hiện {TOP_ITEMS[selected].name.toLowerCase()}
                         </label>
-                        <button type="button" className="text-sky-300 cursor-pointer"
+                        <button type="button" className="hidden text-sky-300 cursor-pointer"
                           title={selected < CHOICE_KEYS.length ? 'Dùng lại ảnh màu và đặt lại vị trí, kích thước' : 'Đặt lại vị trí và kích thước'}
                           onClick={() => resetTopItem(selected)}>Đặt lại</button>
                       </div>
@@ -1670,7 +1675,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       <button
                         type="button"
                         onClick={resetAllTopItems}
-                        className="w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                        className="hidden w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
                         title="Đặt lại cả 2 ảnh và 2 emoji về vị trí, kích thước và ảnh mặc định"
                       >
                         🔄 Đặt lại toàn bộ về mặc định
@@ -2120,9 +2125,11 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               transformOrigin: 'center center'
             }}
           >
-            <div className={`absolute ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`}
+            <div className={`absolute overflow-hidden ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`}
               onPointerDown={e => startDrag(e, 'symmetric')}
-              style={{...blueStyle, backgroundColor: panelColor}} />
+              style={{...blueStyle, backgroundColor: panelColor}}>
+              <BluePanelCornerTextOverlay config={cornerText} zIndexClass="z-[15]" />
+            </div>
             <div className={`absolute ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`} style={imageStyle}
               onPointerDown={e => startDrag(e, 'symmetric')}>
               {/* COVER LAYER (outside the 2 rods) */}
