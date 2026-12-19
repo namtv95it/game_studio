@@ -965,6 +965,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     if (!file) return;
     const url = await saveLocalImage(STORAGE_REVEAL_IMG_KEY, file);
     setRevealImage(url);
+    setChoices([null, null]);
+    await Promise.all(CHOICE_KEYS.map((key) => removeLocalImage(key)));
   };
 
   const handleUploadCover = async (file) => {
@@ -984,11 +986,13 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     await Promise.all([
       removeLocalImage(STORAGE_REVEAL_IMG_KEY),
       removeLocalImage(STORAGE_COVER_IMG_KEY),
-      removeLocalImage(STORAGE_ROD_IMG_KEY)
+      removeLocalImage(STORAGE_ROD_IMG_KEY),
+      ...CHOICE_KEYS.map((key) => removeLocalImage(key)),
     ]);
     setRevealImage(DEMO_REVEAL_SVG);
     setCoverImage(DEMO_COVER_SVG);
     setCustomRodImage(null);
+    setChoices([null, null]);
     setCoverMode('custom');
     handleReset();
   };

@@ -288,6 +288,14 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
       });
     });
 
+  const handleUploadReveal = async (file) => {
+    if (!file) return;
+    const url = await saveLocalImage(STORAGE_REVEAL_IMG_KEY, file);
+    setRevealImage(url);
+    setChoices([null, null]);
+    await Promise.all(CHOICE_KEYS.map((key) => removeLocalImage(key)));
+  };
+
   const restoreChoiceToReveal = (index) => {
     setChoices((prev) => prev.map((src, i) => (i === index ? null : src)));
     return removeLocalImage(CHOICE_KEYS[index]);
@@ -1078,8 +1086,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                     setDragUploadZone(null);
                     const file = e.dataTransfer?.files?.[0];
                     if (file && file.type.startsWith('image/')) {
-                      const url = await saveLocalImage(STORAGE_REVEAL_IMG_KEY, file);
-                      setRevealImage(url);
+                      await handleUploadReveal(file);
                     }
                   }}
                   className={`p-2 rounded-xl border transition-colors ${
@@ -1098,8 +1105,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                           const file = e.target.files?.[0];
                           e.target.value = '';
                           if (!file) return;
-                          const url = await saveLocalImage(STORAGE_REVEAL_IMG_KEY, file);
-                          setRevealImage(url);
+                          await handleUploadReveal(file);
                         }}
                       />
                     </label>

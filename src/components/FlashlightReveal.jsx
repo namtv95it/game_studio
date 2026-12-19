@@ -2129,6 +2129,9 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     // Lưu ảnh vào bộ nhớ local (IndexedDB + localStorage cache)
     const dataUrl = await saveFlashlightImage(file);
     setImageSrc(dataUrl);
+    // Đặt lại 2 ảnh lựa chọn phía trên về ảnh mới tải lên (xóa ảnh riêng của phiên trước)
+    setChoices([null, null]);
+    await Promise.all(FLASHLIGHT_CHOICE_KEYS.map((key) => removeLocalImage(key)));
   };
 
   const handleImageUpload = async (e) => {
