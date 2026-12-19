@@ -915,13 +915,20 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
 
   const handleReset = useCallback(() => setSymmetricOpen(0), [setSymmetricOpen]);
 
+  const prevIs916Ref = useRef(false);
   React.useLayoutEffect(() => {
-    if (!is916Mode) return;
+    const entered916 = is916Mode && !prevIs916Ref.current;
+    prevIs916Ref.current = is916Mode;
+    if (!entered916) return;
     dragInfoRef.current = null;
     setEditing(false);
 
-    handleReset();
-  }, [is916Mode, handleReset]);
+    if (revealMode === 'roller') {
+      playRollerTake(true, 0);
+    } else {
+      playTake(createTake(), true);
+    }
+  }, [is916Mode, revealMode, playRollerTake, playTake, createTake]);
 
   const exitStage = useCallback(() => {
     handleReset();
@@ -2408,9 +2415,10 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               <button
                 type="button"
                 onClick={openAndReturn}
+                title="Tách hết rồi khép lại (Phím cách hoặc T)"
                 className="px-3 py-1 rounded-full bg-gradient-to-r from-sky-500 to-cyan-500 text-white text-[11px] font-bold cursor-pointer shadow"
               >
-                Tách hết (T)
+                Tách hết (Phím cách)
               </button>
               <button
                 type="button"
