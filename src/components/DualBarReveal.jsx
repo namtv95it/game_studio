@@ -934,11 +934,16 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target.isContentEditable) return;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      const tag = e.target.tagName;
+      const isTextInput =
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'color', 'file'].includes(e.target.type));
+      if (isTextInput) return;
       if (e.key === 'Escape') {
         setEditing(false);
         exitStage();
-      } else if (e.code === 'KeyT') {
+      } else if (e.code === 'KeyT' || e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
         if (!e.repeat) openAndReturn();
       } else if (e.code === 'KeyP') {
@@ -949,7 +954,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
         handleReset();
       } else if (is916Mode) {
         return;
-      } else if (e.key === 'ArrowRight' || e.key === ' ') {
+      } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         setSymmetricOpen(currentOpenPct + 12);
       } else if (e.key === 'ArrowLeft') {
@@ -957,8 +962,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
         setSymmetricOpen(currentOpenPct - 12);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [currentOpenPct, handleReset, exitStage, is916Mode, openAndReturn, setSymmetricOpen, toggleTake]);
 
   const handleUploadReveal = async (file) => {
