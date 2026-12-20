@@ -6103,7 +6103,20 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                     height: `${bluePanel.height}px`,
                   }}
                 >
-                  <BluePanelCornerTextOverlay config={cornerText} zIndexClass="z-20" />
+                  <BluePanelCornerTextOverlay
+                    config={cornerText}
+                    zIndexClass="z-20"
+                    is916Mode={is916Mode}
+                    onStartEdit={() => {
+                      if (gameMode === 'reveal') {
+                        setActiveSection('shadowStyle');
+                        setTimeout(() => {
+                          document.getElementById('corner-text-settings')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }, 50);
+                      }
+                    }}
+                    onChangeText={(text) => setCornerText((prev) => ({ ...prev, text }))}
+                  />
                 </div>
               </>
             )}

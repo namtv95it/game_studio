@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 export const DEFAULT_CORNER_TEXT = {
   enabled: false,
@@ -39,12 +39,41 @@ function hexToRgba(hex, opacityPct) {
 /**
  * Renders optional corner text inside the blue panel bounds.
  */
-export function BluePanelCornerTextOverlay({ config, zIndexClass = 'z-[25]' }) {
+export function BluePanelCornerTextOverlay({ config, zIndexClass = 'z-[25]', onChangeText, onStartEdit, is916Mode = false }) {
   const cfg = { ...DEFAULT_CORNER_TEXT, ...(config || {}) };
-  if (!cfg.enabled || !cfg.text?.trim()) return null;
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState(cfg.text);
+  const inputRef = useRef(null);
 
+  useEffect(() => {
+    if (!isEditing) setDraft(cfg.text);
+  }, [cfg.text, isEditing]);
+
+  useEffect(() => {
+    if (is916Mode && isEditing) setIsEditing(false);
+  }, [is916Mode, isEditing]);
+
+  useEffect(() => {
+    if (isEditing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [isEditing]);
+
+  if (!cfg.enabled || (!cfg.text?.trim() && !isEditing)) return null;
+
+  const canEdit = Boolean(onChangeText) && !is916Mode;
   const isTop = cfg.corner.startsWith('top');
   const isLeft = cfg.corner.endsWith('left');
+
+  const commitEdit = () => {
+    const next = draft.trim() ? draft : cfg.text;
+    setDraft(next);
+    if (onChangeText && next !== cfg.text) {
+      onChangeText(next);
+    }
+    setIsEditing(false);
+  };
 
   const posStyle = {
     ...(isTop ? { top: `${cfg.offsetY}px` } : { bottom: `${cfg.offsetY}px` }),
@@ -53,15 +82,74 @@ export function BluePanelCornerTextOverlay({ config, zIndexClass = 'z-[25]' }) {
     color: cfg.color,
     fontWeight: cfg.bold ? 800 : 500,
     textTransform: cfg.uppercase ? 'uppercase' : 'none',
-    lineHeight: 1.2,
+    lineHeight: 1.05,
     textShadow: cfg.shadow ? '0 2px 6px rgba(0,0,0,0.65)' : 'none',
     backgroundColor: cfg.bgEnabled ? hexToRgba(cfg.bgColor, cfg.bgOpacity) : 'transparent',
+    ...(cfg.bgEnabled ? { padding: '0.26em 0.55em 0.34em' } : {}),
   };
+
+  if (isEditing) {
+    return (
+      <div
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        className={`pointer-events-auto absolute inline-flex items-center ${zIndexClass} max-w-[92%] ${
+          cfg.bgEnabled ? 'rounded-lg backdrop-blur-[2px]' : 'px-1.5 py-0.5 rounded bg-slate-950/75'
+        } ring-2 ring-sky-400`}
+        style={posStyle}
+      >
+        <input
+          ref={inputRef}
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commitEdit}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitEdit();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              setDraft(cfg.text);
+              setIsEditing(false);
+            }
+          }}
+          size={Math.max(8, draft.length + 1)}
+          className="bg-transparent outline-none border-none text-inherit font-inherit uppercase-inherit min-w-[60px] max-w-full"
+          style={{
+            fontSize: 'inherit',
+            fontWeight: 'inherit',
+            color: 'inherit',
+            textTransform: 'inherit',
+            textAlign: isLeft ? 'left' : 'right',
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`pointer-events-none select-none absolute ${zIndexClass} max-w-[90%] whitespace-pre-wrap break-words ${
-        cfg.bgEnabled ? 'px-2.5 py-1 rounded-lg backdrop-blur-[2px]' : ''
+      onPointerDown={(e) => {
+        if (canEdit) e.stopPropagation();
+      }}
+      onMouseDown={(e) => {
+        if (canEdit) e.stopPropagation();
+      }}
+      onClick={(e) => {
+        if (!canEdit) return;
+        e.stopPropagation();
+        setDraft(cfg.text);
+        setIsEditing(true);
+        onStartEdit?.();
+      }}
+      title={canEdit ? 'Nhấp để sửa văn bản (Enter để hoàn tất)' : undefined}
+      className={`${
+        canEdit ? 'pointer-events-auto cursor-text hover:ring-1 hover:ring-sky-300/80 rounded' : 'pointer-events-none'
+      } select-none absolute inline-flex items-center ${zIndexClass} max-w-[90%] whitespace-pre-wrap break-words ${
+        cfg.bgEnabled ? 'rounded-lg backdrop-blur-[2px]' : ''
       }`}
       style={posStyle}
     >
@@ -78,7 +166,7 @@ export function BluePanelCornerTextSettings({ value, onChange }) {
   const update = (patch) => onChange({ ...cfg, ...patch });
 
   return (
-    <div className="flex flex-col gap-2.5 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-xs">
+    <div id="corner-text-settings" className="scroll-mt-3 flex flex-col gap-2.5 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-xs">
       <div className="flex items-center justify-between gap-2">
         <label className="flex items-center gap-2 font-semibold text-slate-200 cursor-pointer">
           <input

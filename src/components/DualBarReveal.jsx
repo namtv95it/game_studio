@@ -2128,7 +2128,19 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
             <div className={`absolute overflow-hidden ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`}
               onPointerDown={e => startDrag(e, 'symmetric')}
               style={{...blueStyle, backgroundColor: panelColor}}>
-              <BluePanelCornerTextOverlay config={cornerText} zIndexClass="z-[15]" />
+              <BluePanelCornerTextOverlay
+                config={cornerText}
+                zIndexClass="z-[25]"
+                is916Mode={is916Mode}
+                onStartEdit={() => {
+                  setActiveSection('images');
+                  setEditBlue(true);
+                  setTimeout(() => {
+                    document.getElementById('corner-text-settings')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }, 50);
+                }}
+                onChangeText={(text) => setCornerText((prev) => ({ ...prev, text }))}
+              />
             </div>
             <div className={`absolute ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`} style={imageStyle}
               onPointerDown={e => startDrag(e, 'symmetric')}>

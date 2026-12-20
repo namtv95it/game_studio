@@ -1753,7 +1753,18 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                         className={`w-full h-full block touch-none ${wipeTool !== 'none' ? 'cursor-none' : 'cursor-crosshair'}`}
                       />
                     </div>
-                    <BluePanelCornerTextOverlay config={cornerText} zIndexClass="z-[25]" />
+                    <BluePanelCornerTextOverlay
+                      config={cornerText}
+                      zIndexClass="z-[25]"
+                      is916Mode={is916Mode}
+                      onStartEdit={() => {
+                        setActiveSection('images');
+                        setTimeout(() => {
+                          document.getElementById('corner-text-settings')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }, 50);
+                      }}
+                      onChangeText={(text) => setCornerText((prev) => ({ ...prev, text }))}
+                    />
                   </>
                 );
               })()}
