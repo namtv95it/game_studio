@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Images, Trash2, Play, Upload, Download, ChevronUp, ChevronDown, GripVertical, ListOrdered } from 'lucide-react'
+import { Images, Trash2, Play, Upload, Download, ChevronUp, ChevronDown, GripVertical, ListOrdered, ArrowUpDown } from 'lucide-react'
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext'
 import { demo, demoCuts, initialParts, loadArt, surface } from './skeletonArt'
 import { background, drawGrip, layout, play, point } from './skeletonPlay'
@@ -7,8 +7,8 @@ import './SkeletonPuzzle.css'
 
 const origin={x:0,y:0,size:100}
 const defaults={
-  frame:origin,art:origin,opacity:100,hand:'real',handSize:100,tilt:-18,
-  tipX:0,tipY:50,angle:0,snap:55,tolerance:15,edge:true,paper:true,sound:false,
+  frame:origin,art:origin,opacity:100,hand:'real',handSize:100,tilt:0,
+  tipX:0,tipY:50,angle:0,snap:100,tolerance:30,edge:true,paper:true,sound:false,
   auto:false,seconds:3,mistakes:2,pause:450
 }
 import {groupFiles,loadPiece,checkSize,checkCoverage,playOrder} from './skeletonUploads'
@@ -161,6 +161,9 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
   const [mix,setMix]=useState(100)
   const [message,tell]=useState('')
   const [zoom,setZoom]=useState(1)
+  const [dropActive,setDropActive]=useState('')
+  const [dragPieceIdx,setDragPieceIdx]=useState(null)
+  const [dragOverIdx,setDragOverIdx]=useState(null)
   const canvas=useRef(null)
   const root=useRef(null)
   const parts=useMemo(()=>{
@@ -170,7 +173,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
   const change=patch=>setProject(prev=>({...prev,...patch}))
   const configure=patch=>setProject(prev=>({...prev,settings:{...prev.settings,...patch}}))
   const clear=()=>{select('');tell('')}
-  async function upload(key,file) {
+  async function upload(key,file,targetId=selected) {
     if(importing.current) return
     importing.current=true
     setBusy(true)
@@ -189,9 +192,9 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
           next[key+'Name']=file.name
         } else if(key==='replace') {
           const part=await loadPiece(file)
-          next.prepared=raw.map(p=>p.id===selected?{...part,id:selected}:p)
+          next.prepared=raw.map(p=>p.id===targetId?{...part,id:targetId}:p)
           next.grips={...grips}
-          delete next.grips[selected]
+          delete next.grips[targetId]
         } else {
           const grouped=groupFiles(file,key==='batch')
           if(grouped.art) {
@@ -221,12 +224,32 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
       setBusy(false)
     }
   }
-  function removePiece() {
-    const remaining=raw.filter(p=>p.id!==selected)
+  function removeBaseImage(key) {
+    change({sample:false,[key]:null,[key+'Name']:''})
+    tell('')
+  }
+  function swapBaseImages() {
+    if(!bones && !art) return
+    change({
+      sample:false,
+      bones:art,
+      art:bones,
+      bonesName:project.artName||'',
+      artName:project.bonesName||''
+    })
+  }
+  function removePiece(targetId=selected) {
+    const remaining=raw.filter(p=>p.id!==targetId)
     const nextGrips={...grips}
-    delete nextGrips[selected]
-    change({sample:false,prepared:remaining,order:order.filter(id=>id!==selected),grips:nextGrips})
-    clear()
+    delete nextGrips[targetId]
+    change({sample:false,prepared:remaining,order:order.filter(id=>id!==targetId),grips:nextGrips})
+    if(selected===targetId) clear()
+  }
+  function movePartOrder(from,to) {
+    if(from===null || from===to || to<0 || to>=parts.length) return
+    const ids=parts.map(p=>p.id)
+    ids.splice(to,0,ids.splice(from,1)[0])
+    change({order:ids})
   }
   function local(e) {
     const p=point(canvas.current,e,false)
@@ -322,8 +345,14 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
     return <label className="sk-check"><input type="checkbox" checked={s[key]} onChange={()=>configure({[key]:!s[key]})}/>{label}</label>
   }
   return <div ref={root} className={'sk-root '+(live?'sk-live':'')}>
-    {!live && <aside>
-      <header><Images size={19}/> Ghép hình khung xương</header>
+    {!live && <aside className="sk-sidebar-left">
+      <header className="sk-header">
+        <div className="sk-header-icon"><Images size={16} /></div>
+        <div className="sk-header-text">
+          <h2>Ghép Hình Khung Xương</h2>
+          <p>Lắp mảnh ghép theo khung xương 9:16</p>
+        </div>
+      </header>
       <nav>{['Tải ảnh','Căn ảnh','Khi quay'].map(t=><button key={t} aria-pressed={tab===t}
         onClick={()=>{clear();setTab(t);setMix(t==='Căn ảnh'?50:100)}}>{t}</button>)}</nav>
       {tab==='Căn ảnh' && <>
@@ -347,16 +376,169 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
         </div>
         {project.sample && <p>Đang xem bộ mẫu. Tải ảnh đầu tiên để bắt đầu bộ mới.</p>}
         <section>
-          <h3>Tải từng phần</h3>
-          {['bones','art'].map((key,i)=><div className="sk-file" key={key}>
-            <UploadButton onFile={f=>upload(key,f)}>{i?'02 · Ảnh đầy đủ':'01 · Khung xương'}</UploadButton>
-            <span title={project[key+'Name']}>{project[key]?(project[key+'Name']||'Đã có'):'Chưa có'}</span>
-          </div>)}
-          <div className="sk-row">
-            <UploadButton multiple onFile={files=>upload('pieces',files)}>{raw.length&&!project.sample?'Thay các mảnh':'03+ · Tải các mảnh'}</UploadButton>
-            {raw.length>0&&!project.sample&&<UploadButton multiple onFile={files=>upload('append',files)}>Thêm mảnh</UploadButton>}
+          <h3>
+            Tải từng phần
+            {(bones || art) && (
+              <button type="button" title="Đổi chỗ Khung xương và Ảnh đầy đủ" onClick={swapBaseImages}>
+                <ArrowUpDown size={11}/> Đổi 01 ↔ 02
+              </button>
+            )}
+          </h3>
+          <div className="sk-base-grid">
+            {['bones','art'].map((key,i)=>{
+              const label=i?'02 · Ảnh đầy đủ':'01 · Khung xương'
+              const img=project[key]
+              return (
+                <div
+                  key={key}
+                  className={'sk-base-card'+(dropActive===key?' sk-drop-active':'')}
+                  onDragOver={e=>{e.preventDefault();setDropActive(key)}}
+                  onDragLeave={()=>setDropActive(d=>d===key?'':d)}
+                  onDrop={e=>{
+                    e.preventDefault()
+                    setDropActive('')
+                    const f=Array.from(e.dataTransfer.files||[]).find(x=>x.type.startsWith('image/')||/\.(png|webp|jpe?g)$/i.test(x.name))
+                    if(f) upload(key,f)
+                  }}
+                >
+                  <label className="sk-base-thumb" title="Bấm để chọn hoặc thay ảnh">
+                    <input type="file" hidden accept="image/*" onChange={e=>{
+                      const f=e.target.files?.[0]
+                      e.target.value=''
+                      if(f) upload(key,f)
+                    }}/>
+                    {img ? <PiecePreview image={img}/> : <Upload size={18}/>}
+                  </label>
+                  <div className="sk-base-meta">
+                    <strong>{label}</strong>
+                    <span title={project[key+'Name'] || ''}>
+                      {img ? (project[key+'Name'] || (project.sample ? 'Ảnh mẫu' : 'Đã tải lên')) : 'Chưa có ảnh'}
+                    </span>
+                    <em className="sk-base-action">
+                      {img ? `${img.width}×${img.height}px · Kéo thả để thay` : 'Kéo thả hoặc bấm tải lên'}
+                    </em>
+                  </div>
+                  <div className="sk-part-actions">
+                    <label className="sk-mini-btn" title={img ? 'Tải ảnh lên thay thế' : 'Tải ảnh lên'}>
+                      <Upload size={12}/>
+                      <input type="file" hidden accept="image/*" onChange={e=>{
+                        const f=e.target.files?.[0]
+                        e.target.value=''
+                        if(f) upload(key,f)
+                      }}/>
+                    </label>
+                    {img && (
+                      <button
+                        type="button"
+                        className="sk-mini-btn sk-mini-del"
+                        title={`Xóa ${label}`}
+                        onClick={()=>removeBaseImage(key)}
+                      >
+                        <Trash2 size={12}/>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
           </div>
-          <p>Mảnh PNG hoặc WebP nền trong suốt, giữ nguyên vị trí và kích thước {art&&!project.sample?art.width+' × '+art.height+' px':'của ảnh đầy đủ'}. Mỗi nhân vật theo thứ tự chân, thân, đầu.</p>
+
+          <div
+            className={'sk-pieces-drop'+(dropActive==='pieces-add'?' sk-drop-active':'')}
+            onDragOver={e=>{
+              if(dragPieceIdx===null) {
+                e.preventDefault()
+                setDropActive('pieces-add')
+              }
+            }}
+            onDragLeave={e=>{
+              if(!e.currentTarget.contains(e.relatedTarget)) {
+                setDropActive(d=>d==='pieces-add'?'':d)
+              }
+            }}
+            onDrop={e=>{
+              if(!e.dataTransfer.files?.length) return
+              e.preventDefault()
+              e.stopPropagation()
+              setDropActive('')
+              const files=Array.from(e.dataTransfer.files).filter(f=>f.type.startsWith('image/')||/\.(png|webp|jpe?g)$/i.test(f.name))
+              if(files.length) upload(raw.length&&!project.sample?'append':'pieces',files)
+            }}
+          >
+            <div className="sk-pieces-head">
+              <strong>03+ · Các mảnh ({parts.length})</strong>
+              <div className="sk-row">
+                <UploadButton multiple onFile={files=>upload('pieces',files)}>{raw.length&&!project.sample?'Thay tất cả':'Tải các mảnh'}</UploadButton>
+                {raw.length>0&&!project.sample&&<UploadButton multiple onFile={files=>upload('append',files)}>Thêm mảnh</UploadButton>}
+              </div>
+            </div>
+            {parts.length>0 ? (
+              <div className="sk-parts-list">
+                {parts.map((part,i)=>(
+                  <div
+                    key={part.id}
+                    draggable
+                    onDragStart={e=>{
+                      e.dataTransfer.effectAllowed='move'
+                      e.dataTransfer.setData('text/x-sk-piece',String(i))
+                      setDragPieceIdx(i)
+                    }}
+                    onDragEnd={()=>{setDragPieceIdx(null);setDragOverIdx(null)}}
+                    onDragOver={e=>{
+                      if(dragPieceIdx===null) return
+                      e.preventDefault()
+                      if(dragPieceIdx!==i) setDragOverIdx(i)
+                    }}
+                    onDragLeave={()=>{
+                      setDragOverIdx(d=>d===i?null:d)
+                    }}
+                    onDrop={e=>{
+                      if(e.dataTransfer.files?.length) return
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setDragOverIdx(null)
+                      if(dragPieceIdx!==null && dragPieceIdx!==i) {
+                        movePartOrder(dragPieceIdx,i)
+                      }
+                      setDragPieceIdx(null)
+                    }}
+                    onClick={()=>select(selected===part.id?'':part.id)}
+                    className={
+                      'sk-part-card'+
+                      (selected===part.id?' sk-part-selected':'')+
+                      (dragOverIdx===i?' sk-target':'')+
+                      (dragPieceIdx===i?' sk-moving':'')
+                    }
+                  >
+                    <span className="sk-part-idx">#{i+1}</span>
+                    <div className="sk-part-thumb">
+                      <PiecePreview image={part.image}/>
+                    </div>
+                    <div className="sk-part-info">
+                      <span className="sk-name" title={part.name}>{part.name}</span>
+                      <small>{part.image.width}×{part.image.height}px</small>
+                    </div>
+                    <div className="sk-part-actions" onClick={e=>e.stopPropagation()}>
+                      <label className="sk-mini-btn" title="Thay ảnh mảnh này">
+                        <Upload size={12}/>
+                        <input type="file" hidden accept="image/*" onChange={e=>{
+                          const f=e.target.files?.[0]
+                          e.target.value=''
+                          if(f) upload('replace',f,part.id)
+                        }}/>
+                      </label>
+                      <button type="button" className="sk-mini-btn" title="Đưa lên" disabled={!i} onClick={()=>movePartOrder(i,i-1)}><ChevronUp size={12}/></button>
+                      <button type="button" className="sk-mini-btn" title="Đưa xuống" disabled={i===parts.length-1} onClick={()=>movePartOrder(i,i+1)}><ChevronDown size={12}/></button>
+                      <button type="button" className="sk-mini-btn sk-mini-del" title="Xóa mảnh" onClick={()=>removePiece(part.id)}><Trash2 size={12}/></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="sk-pieces-empty">Kéo thả các mảnh PNG/WebP nền trong suốt vào đây.</p>
+            )}
+          </div>
+          <p>Mảnh PNG hoặc WebP nền trong suốt, giữ nguyên vị trí và kích thước {art&&!project.sample?art.width+' × '+art.height+' px':'của ảnh đầy đủ'}. Kéo thả ảnh vào vùng Các mảnh để thêm mới, hoặc kéo thả thẻ mảnh để đổi thứ tự xuất hiện.</p>
         </section>
         {warning && <p role="alert">{warning}</p>}
         <section>

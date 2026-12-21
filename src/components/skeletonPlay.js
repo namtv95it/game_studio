@@ -1,4 +1,4 @@
-import handUrl from '../assets/hand/3-ban-tay-that.png'
+import handUrl from '../assets/hand/hand-tweezers.png'
 
 const hand = new Image()
 hand.src = handUrl
@@ -44,6 +44,9 @@ export function drawGrip(ctx,p,settings,custom) {
   if(custom) {
     const w=680,h=w*custom.height/custom.width
     ctx.drawImage(custom,-w*settings.tipX/100,-h*settings.tipY/100,w,h)
+  } else if(settings.hand==='real' && hand.naturalWidth) {
+    const w=1050,h=w*hand.naturalHeight/hand.naturalWidth
+    ctx.drawImage(hand,-w*0.0255,-h*0.97,w,h)
   } else {
     const metal=ctx.createLinearGradient(0,-14,0,18)
     ;['#435469','#fafafa','#a9bac6','#536375'].forEach((c,i)=>metal.addColorStop(i/3,c))
@@ -53,26 +56,6 @@ export function drawGrip(ctx,p,settings,custom) {
     const tool=new Path2D('M0 -3 L120 -16 L338 -19 Q360 0 338 19 L120 16 L0 3 L0 1 L130 5 L191 0 L130 -5 L0 -1Z')
     ctx.fill(tool)
     ctx.stroke(tool)
-    if(settings.hand==='real' && hand.naturalWidth) {
-      ctx.translate(228,-8)
-      ctx.rotate(-1.1)
-      const w=hand.naturalWidth/3
-      const height=520*hand.naturalHeight/w
-      ctx.drawImage(hand,2*w,0,w,hand.naturalHeight,-118,-50,520,height)
-      // Keep the wrist connected to the edge even at the far side of the board.
-      const cuff=height-102
-      const sleeve=ctx.createLinearGradient(14,0,352,0)
-      sleeve.addColorStop(0,'#18253c')
-      sleeve.addColorStop(.32,'#445571')
-      sleeve.addColorStop(1,'#101c2c')
-      ctx.fillStyle=sleeve
-      ctx.beginPath()
-      ctx.roundRect(21,cuff+40,335,8000,45)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.roundRect(39,cuff,292,90,20)
-      ctx.fill()
-    }
   }
   ctx.restore()
 }
@@ -143,9 +126,52 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
     tone.start()
     tone.stop(audio.currentTime+.15)
   }
+  const trayBox={cx:540,cy:108,w:176,h:176}
+  const canPickNext=()=>!placed.some(p=>!p.locked)
+  const nextIndex=()=>parts.findIndex((_,j)=>!placed.some(p=>p.i===j) && held?.i!==j)
+  const hitTray=p=>Math.abs(p.x-trayBox.cx)<=trayBox.w/2 && Math.abs(p.y-trayBox.cy)<=trayBox.h/2
+
   function render(now=performance.now()) {
     cancelAnimationFrame(animation)
     background(ctx,bones,{...settings,opacity:allDone()?0:settings.opacity})
+    if(!settings.auto && !allDone()) {
+      const ni=nextIndex()
+      const readyNext=ni>=0 && canPickNext()
+      const left=trayBox.cx-trayBox.w/2, top=trayBox.cy-trayBox.h/2
+      ctx.save()
+      ctx.shadowColor='#0f172a45'
+      ctx.shadowBlur=18
+      ctx.shadowOffsetY=6
+      ctx.fillStyle=readyNext?'rgba(255,255,255,0.95)':'rgba(241,245,249,0.65)'
+      ctx.beginPath()
+      ctx.roundRect(left,top,trayBox.w,trayBox.h,26)
+      ctx.fill()
+      ctx.shadowColor='transparent'
+      ctx.lineWidth=4
+      ctx.strokeStyle=readyNext?'#38bdf8':ni>=0?'#f59e0b':'#94a3b8'
+      if(!readyNext) ctx.setLineDash([10,8])
+      ctx.stroke()
+      ctx.setLineDash([])
+      if(ni>=0) {
+        const img=parts[ni].image
+        const pad=22
+        const r=Math.min((trayBox.w-pad*2)/img.width,(trayBox.h-pad*2)/img.height)
+        const dw=img.width*r, dh=img.height*r
+        ctx.globalAlpha=readyNext?1:0.45
+        ctx.drawImage(img,trayBox.cx-dw/2,trayBox.cy-dh/2,dw,dh)
+        ctx.globalAlpha=1
+        ctx.fillStyle=readyNext?'#0284c7':'#d97706'
+        ctx.beginPath()
+        ctx.roundRect(left+10,top+10,44,28,10)
+        ctx.fill()
+        ctx.fillStyle='#ffffff'
+        ctx.font='bold 16px sans-serif'
+        ctx.textAlign='center'
+        ctx.textBaseline='middle'
+        ctx.fillText(`#${ni+1}`,left+32,top+24)
+      }
+      ctx.restore()
+    }
     if(allDone()) ctx.drawImage(art,x,y,art.width*scale,art.height*scale)
     else for(const item of held?[...placed,held]:placed) {
       const part=parts[item.i]
@@ -162,7 +188,9 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
       ctx.restore()
     }
     if(!visible) return
-    if(held) drawGrip(ctx,held,settings,custom)
+    if(!settings.auto) {
+      drawGrip(ctx,cursor,settings,custom)
+    } else if(held) drawGrip(ctx,held,settings,custom)
     else if(retreat) {
       const t=Math.min(1,(now-retreat.start)/300)
       if(t<1) {
@@ -173,16 +201,18 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
   }
   function pick(i,at) {
     if(i<0 || i>=parts.length || held) return
-    history.push(placed)
     const old=placed.find(p=>p.i===i)
+    if(old?.sealed) return
+    if(!old && !canPickNext()) return
+    history.push(placed)
     offset=null
-    placed=placed.filter(p=>p.i!==i)
-    held={i,angle:old?.angle??settings.angle,...(old||at||cursor),locked:false}
+    placed=old?placed.filter(p=>p.i!==i):placed.map(p=>({...p,sealed:true}))
+    held={i,angle:old?.angle??settings.angle,...(old||at||cursor),locked:false,sealed:false}
     retreat=null
     render()
   }
   function next() {
-    if(held) return
+    if(held || !canPickNext()) return
     const i=parts.findIndex((_,j)=>!placed.some(p=>p.i===j))
     pick(i,settings.edge?{x:1650,y:cursor.y}:cursor)
     if(held && settings.edge) glide(()=>cursor,350)
@@ -193,7 +223,7 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
     const target=targets[held.i]
     const distance=Math.hypot(held.x-target.x,held.y-target.y)
     const locked=force || (!loose && settings.snap>0 && distance<=settings.snap && Math.abs(held.angle)<=settings.tolerance)
-    const item=locked?{i:held.i,...target,angle:0,locked}:held
+    const item=locked?{i:held.i,...target,angle:0,locked,sealed:false}:{...held,sealed:false}
     placed=[...placed,item]
     retreat={...item,start:performance.now()}
     held=null
@@ -202,6 +232,7 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
   }
   function hit(p) {
     return placed.findLast(item=>{
+      if(item.sealed) return false
       const part=parts[item.i], a=radians(-item.angle)
       const dx=(p.x-item.x)/scale,dy=(p.y-item.y)/scale
       const u=Math.floor(part.grip.x+dx*Math.cos(a)-dy*Math.sin(a))
@@ -216,8 +247,8 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
       stopMotion()
       held.x=cursor.x+(offset?.dx||0)
       held.y=cursor.y+(offset?.dy||0)
-      render()
     }
+    render()
   }
   function press(e) {
     if(e.button!==0 && e.button!==2) return
@@ -225,8 +256,12 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
     if(held) return drop(false,e.button===2)
     if(e.button===2) return
     const found=hit(cursor)
-    if(found) pick(found.i)
-    else pick(parts.findIndex((_,j)=>!placed.some(p=>p.i===j)))
+    if(found) {
+      pick(found.i)
+    } else if(hitTray(cursor)) {
+      const ni=nextIndex()
+      if(ni>=0) pick(ni,cursor)
+    }
     if(held) {
       canvas.setPointerCapture(e.pointerId)
       offset={dx:held.x-cursor.x,dy:held.y-cursor.y}
