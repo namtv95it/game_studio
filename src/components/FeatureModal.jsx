@@ -71,6 +71,16 @@ export const GAME_FEATURES = [
     color: 'from-sky-400 via-cyan-300 to-slate-300',
     badge: 'Chức năng 7 (Shorts)',
     active: true
+  },
+  {
+    id: 'skeleton_puzzle',
+    title: 'Ghép Hình Khung Xương',
+    subtitle: 'Skeleton Puzzle',
+    description: 'Tải bộ ảnh đã tách sẵn, dùng nhíp gắp từng mảnh vào khung xương.',
+    icon: Puzzle,
+    color: 'from-teal-500 to-cyan-600',
+    badge: 'Chức năng 8 (Shorts)',
+    active: true
   }
 ];
 

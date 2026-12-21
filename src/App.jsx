@@ -14,6 +14,7 @@ import ShadowClueQuiz from './components/ShadowClueQuiz';
 import AccordionStoryStudio from './components/AccordionStoryStudio';
 import DualBarReveal from './components/DualBarReveal';
 import ScratchCardReveal from './components/ScratchCardReveal';
+import SkeletonPuzzle from './components/SkeletonPuzzle';
 import FeatureModal, { GAME_FEATURES } from './components/FeatureModal';
 import BackgroundSelectorModal from './components/BackgroundSelectorModal';
 import AuthGate from './components/AuthGate';
@@ -111,8 +112,7 @@ export default function App() {
 
               <button
                 onClick={() => {
-                  window.dispatchEvent(new CustomEvent('app:launch-916'));
-                  setIs916Mode(true);
+                  if (window.dispatchEvent(new CustomEvent('app:launch-916', {cancelable:true}))) setIs916Mode(true);
                 }}
                 className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/25 transition-colors active:scale-98 cursor-pointer ring-1 ring-emerald-400/40 whitespace-nowrap shrink-0"
                 title="Khởi chạy chế độ quay video (Nhấn ESC để thoát)"
@@ -167,6 +167,9 @@ export default function App() {
           {activeTab === 'dual_bar_reveal' && (
             <DualBarReveal is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
+          {activeTab === 'skeleton_puzzle' && (
+            <SkeletonPuzzle is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
+          )}
           {activeTab === 'scratch_card' && (
             <ScratchCardReveal is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
@@ -188,8 +191,7 @@ export default function App() {
           initialTab={bgModalTab}
           onLaunchPreview={() => {
             setIsBgModalOpen(false);
-            window.dispatchEvent(new CustomEvent('app:launch-916'));
-            setIs916Mode(true);
+            if (window.dispatchEvent(new CustomEvent('app:launch-916', {cancelable:true}))) setIs916Mode(true);
           }}
         />
         {/* POPUP MODAL QUẢN LÝ PHÂN QUYỀN ADMIN */}

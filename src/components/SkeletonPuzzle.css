@@ -1,0 +1,59 @@
+.sk-root{position:absolute;inset:0;display:flex;background:#080f20;color:#e2e8f0;font-size:13px;accent-color:#2dd4bf}
+.sk-root aside{width:clamp(295px,26vw,370px);flex:none;background:#111c30;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:14px;border-right:1px solid #27354c}
+.sk-root aside>*{flex:none}
+.sk-root .sk-list{width:clamp(315px,27vw,380px);padding:14px;gap:10px;border-left:1px solid #27354c}
+.sk-root header,.sk-root h3,.sk-row,.sk-check,.sk-key{display:flex;align-items:center;gap:6px}
+.sk-root header{font-size:17px;font-weight:750;color:#f1f5f9;gap:10px}
+.sk-root header svg{color:#2dd4bf}
+.sk-root h3,.sk-key{justify-content:space-between}
+.sk-root h3{font-weight:700;color:#c6e7fa}
+.sk-root button,.sk-upload,.sk-root select{display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;font-size:12px;font-weight:600;background:#20304a;border:1px solid #354661;border-radius:8px;padding:8px 6px}
+.sk-root button:disabled{opacity:.35;cursor:default}
+.sk-root button:enabled:hover,.sk-upload:hover{border-color:#5eead4}
+.sk-root button[aria-pressed=true]{background:#13424b;color:#6ff3dd;border-color:#18b8aa}
+.sk-root nav,.sk-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.sk-tools{grid-template-columns:repeat(2,1fr)}
+.sk-row>*{flex:1}
+.sk-root p,.sk-key{font-size:12px;line-height:1.6;color:#a6bad4}
+.sk-root p[role=alert]{color:#fbbf24}
+.sk-root section{border-top:1px solid #314058;padding-top:13px;display:grid;gap:9px}
+.sk-slider{display:grid;grid-template-columns:98px 1fr 50px;gap:6px;align-items:center;font-size:12px}
+.sk-slider input{width:100%;min-width:0}
+.sk-slider input[type=number],.sk-key kbd{background:#091327;border-radius:5px;padding:4px;color:#99f6e4;text-align:center}
+.sk-key kbd{padding:1px 6px}
+
+.sk-file>*{min-width:0}
+.sk-file span,.sk-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.sk-file{display:grid;grid-template-columns:55% 1fr;align-items:center;gap:9px}
+.sk-file span{font-size:11px;color:#99f6e4}
+.sk-batch{background:#102e3c;border:1px dashed #2ab5ad;border-radius:13px;display:grid;gap:9px;padding:12px}
+.sk-batch .sk-upload{background:#087f76;border-color:#2dd4bf;font-size:14px;padding:11px;color:#fff}
+.sk-batch p{color:#c4dde5}
+.sk-root .sk-start:disabled{opacity:.4}
+
+.sk-root .sk-order{display:flex;flex-direction:column;gap:8px}
+.sk-order h3 svg{color:#5eead4}
+.sk-order h3 button{margin-left:auto;padding:4px 8px}
+.sk-order-items{display:grid;gap:5px;overflow:auto;max-height:max(230px,53dvh);overscroll-behavior:contain}
+.sk-order-item{display:grid;grid-template-columns:16px 42px minmax(0,1fr) 26px 26px;align-items:center;gap:4px;padding:4px;border:1px solid #30405c;border-radius:10px;background:#192841;cursor:grab;user-select:none}
+.sk-order-item>svg{color:#90a4bb;touch-action:none}
+.sk-order-item select{color:#99f6e4;font-size:14px;padding:6px 2px;width:100%}
+.sk-order-item button{padding:6px 2px}
+.sk-order-item .sk-piece{cursor:grab;touch-action:none;justify-content:start;min-width:0;padding:2px;background:transparent;border-color:transparent}
+.sk-piece span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.sk-piece canvas{width:clamp(36px,5.6dvh,54px);flex:none;aspect-ratio:1;border-radius:6px;background:#f1f5fa}
+.sk-order-item.sk-moving{opacity:.55;cursor:grabbing}
+.sk-order-item.sk-target{background:#10494c;border-color:#5eead4}
+.sk-order footer{display:flex;gap:5px}
+.sk-order footer button{flex:1;padding:7px 3px;font-size:11px}
+
+.sk-root .sk-start{background:#0f968a;color:white;font-size:14px;padding:11px}
+.sk-view{flex:1;min-width:0;overflow:auto;padding:18px;background:radial-gradient(#24334c 1px,transparent 1.5px) 0 0/19px 19px}
+.sk-board{position:relative;aspect-ratio:9/16;margin:auto;overflow:hidden;background:white;box-shadow:0 12px 40px #0007}
+.sk-board canvas{position:absolute;inset:0;width:100%;height:100%;z-index:20;touch-action:none;cursor:crosshair}
+.sk-root.sk-live{position:fixed;z-index:45;background:black;user-select:none}
+.sk-live .sk-view{display:grid;place-items:center;padding:0;overflow:hidden;background:black}
+.sk-live .sk-board{position:absolute;top:50%;left:50%;width:min(100dvh,56.25vw);transform:translate(-50%,-50%) rotate(-90deg);margin:0}
+.sk-live canvas{cursor:none}
+@media(max-width:860px){.sk-root:not(.sk-live){display:grid;grid-template-columns:1fr 1fr;grid-template-rows:56% 44%}.sk-root aside{width:100%;padding:10px}.sk-root .sk-list{width:100%;grid-column:1/-1}.sk-view{padding:4px}}
