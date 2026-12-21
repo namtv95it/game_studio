@@ -1,14 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Images, Trash2, Play, Upload, Download, ChevronUp, ChevronDown, GripVertical, ListOrdered, ArrowUpDown } from 'lucide-react'
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext'
+import darkTexture from '../assets/dual-bar/nen-den-van-doc.png'
 import { demo, demoCuts, initialParts, loadArt, surface } from './skeletonArt'
-import { background, drawGrip, layout, play, point } from './skeletonPlay'
+import { background, drawGrip, drawTopTray, getTraySlots, layout, play, point } from './skeletonPlay'
 import './SkeletonPuzzle.css'
 
+const DEFAULT_BLUE = '#0585ce'
+const PANEL_COLORS = [
+  ['Xanh gốc', DEFAULT_BLUE],
+  ['Xanh trời', '#65c8ff'],
+  ['Xanh ngọc', '#32d6cb'],
+  ['Xanh lá', '#86df78'],
+  ['Vàng', '#ffdb57'],
+  ['Cam đào', '#ffab73'],
+  ['Hồng', '#ff91bd'],
+  ['Tím nhạt', '#bc9cff'],
+]
+const defaultBluePanel = { color: DEFAULT_BLUE, width: 410, height: 575, x: 0, y: 120 }
+const defaultTray = { show: true, y: 108, size: 164, gap: 22 }
 const origin={x:0,y:0,size:100}
 const defaults={
   frame:origin,art:origin,opacity:100,hand:'real',handSize:100,tilt:0,
-  tipX:0,tipY:50,angle:0,snap:100,tolerance:30,edge:true,paper:true,sound:false,
+  tipX:0,tipY:50,angle:0,snap:100,tolerance:30,edge:true,paper:false,darkStage:true,
+  enableBluePanel:true,bluePanel:defaultBluePanel,tray:defaultTray,sound:false,
   auto:false,seconds:3,mistakes:2,pause:450
 }
 import {groupFiles,loadPiece,checkSize,checkCoverage,playOrder} from './skeletonUploads'
@@ -161,10 +176,12 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
   const [mix,setMix]=useState(100)
   const [message,tell]=useState('')
   const [zoom,setZoom]=useState(1)
+  const [editingTarget,setEditingTarget]=useState('') // '' | 'bluePanel' | 'frame' | 'art'
   const [dropActive,setDropActive]=useState('')
   const [dragPieceIdx,setDragPieceIdx]=useState(null)
   const [dragOverIdx,setDragOverIdx]=useState(null)
   const canvas=useRef(null)
+  const boardRef=useRef(null)
   const root=useRef(null)
   const parts=useMemo(()=>{
     const list=raw.map(p=>({...p,grip:grips[p.id]||p.grip}))
@@ -333,6 +350,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
       })
     }
     ctx.restore()
+    if(tab!=='Tải ảnh' && parts.length) drawTopTray(ctx,parts,s)
     if(tab==='Khi quay' && s.hand!=='off') drawGrip(ctx,{x:450,y:1020},s,s.hand==='custom'?custom:null)
   },[art,bones,parts,custom,s,live,setIs916Mode,tab,mix,selected,ready,reference])
 
@@ -354,17 +372,110 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
         </div>
       </header>
       <nav>{['Tải ảnh','Căn ảnh','Khi quay'].map(t=><button key={t} aria-pressed={tab===t}
-        onClick={()=>{clear();setTab(t);setMix(t==='Căn ảnh'?50:100)}}>{t}</button>)}</nav>
+        onClick={()=>{clear();setEditingTarget('');setTab(t);setMix(t==='Căn ảnh'?50:100)}}>{t}</button>)}</nav>
       {tab==='Căn ảnh' && <>
         <p>Chồng hai ảnh cùng tư thế. Dùng PNG nền trong suốt để thấy rõ khung bên dưới.</p>
         <Slider label="Hiện ảnh màu" value={mix} min={0} max={100} onChange={setMix}/>
+        <div className="sk-align-modes">
+          <span>Kéo trực tiếp trên sân khấu</span>
+          <div className="sk-align-pills">
+            {[
+              { id: 'both', label: '✋ Cả 2 (Khung & Màu)' },
+              { id: 'frame', label: '🦴 Khung' },
+              { id: 'art', label: '🎨 Ảnh màu' },
+            ].map(m=>(
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={editingTarget===m.id}
+                onClick={()=>setEditingTarget(t=>t===m.id?'':m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
         {['frame','art'].map(group=><section key={group}>
           <h3>{group==='frame'?'01 / Khung xương':'02 / Ảnh màu'}
             <button onClick={()=>configure({[group]:origin})}>Đặt lại</button></h3>
+          <button
+            type="button"
+            className={'sk-drag-toggle'+(editingTarget===group?' sk-drag-active':'')}
+            onClick={()=>setEditingTarget(t=>t===group?'':group)}
+          >
+            {editingTarget===group?'✓ Xong chỉnh':'✋ Kéo vị trí & cỡ'}
+          </button>
           {slider('Kích cỡ (%)','size',10,220,group)}
           {slider('Trái / phải','x',-540,540,group)}
           {slider('Trên / dưới','y',-960,960,group)}
         </section>)}
+        <section>
+          <h3>03 / Nền sau nhân vật
+            <button type="button" onClick={()=>configure({bluePanel:defaultBluePanel})}>Đặt lại</button>
+          </h3>
+          {check('enableBluePanel','Bật nền màu sau nhân vật')}
+          {s.enableBluePanel && (
+            <div className="sk-blue-box">
+              <button
+                type="button"
+                className={'sk-drag-toggle'+(editingTarget==='bluePanel'?' sk-drag-active':'')}
+                onClick={()=>setEditingTarget(t=>t==='bluePanel'?'':'bluePanel')}
+              >
+                {editingTarget==='bluePanel'?'✓ Xong chỉnh nền xanh':'✋ Kéo vị trí & cỡ nền xanh'}
+              </button>
+              <div className="sk-swatches">
+                {PANEL_COLORS.map(([name,hex])=>(
+                  <button
+                    key={hex}
+                    type="button"
+                    title={name}
+                    onClick={()=>configure({bluePanel:{...s.bluePanel,color:hex}})}
+                    className={'sk-swatch'+((s.bluePanel?.color||DEFAULT_BLUE)===hex?' sk-swatch-active':'')}
+                    style={{backgroundColor:hex}}
+                  />
+                ))}
+                <input
+                  type="color"
+                  aria-label="Màu tùy chọn"
+                  value={s.bluePanel?.color||DEFAULT_BLUE}
+                  onChange={e=>configure({bluePanel:{...s.bluePanel,color:e.target.value}})}
+                  className="sk-color-input"
+                />
+              </div>
+              {slider('Rộng nền','width',20,540,'bluePanel')}
+              {slider('Cao nền','height',20,960,'bluePanel')}
+              {slider('Vị trí X','x',-270,270,'bluePanel')}
+              {slider('Vị trí Y','y',-480,480,'bluePanel')}
+            </div>
+          )}
+        </section>
+        <section>
+          <h3>04 / Khay 3 ảnh phía trên
+            <button type="button" onClick={()=>configure({tray:defaultTray})}>Đặt lại</button>
+          </h3>
+          <label className="sk-check">
+            <input
+              type="checkbox"
+              checked={s.tray?.show!==false}
+              onChange={()=>configure({tray:{...(s.tray||defaultTray),show:s.tray?.show===false}})}
+            />
+            Hiển thị 3 ảnh phía trên
+          </label>
+          {s.tray?.show!==false && (
+            <div className="sk-blue-box">
+              <button
+                type="button"
+                className={'sk-drag-toggle'+(editingTarget==='tray'?' sk-drag-active':'')}
+                onClick={()=>setEditingTarget(t=>t==='tray'?'':'tray')}
+              >
+                {editingTarget==='tray'?'✓ Xong chỉnh khay':'✋ Kéo vị trí & cỡ khay'}
+              </button>
+              <Slider label="Vị trí dọc (Y)" min={40} max={700} value={s.tray?.y??108} onChange={y=>configure({tray:{...(s.tray||defaultTray),y}})}/>
+              <Slider label="Cỡ ô ảnh (px)" min={80} max={280} value={s.tray?.size??164} onChange={size=>configure({tray:{...(s.tray||defaultTray),size}})}/>
+              <Slider label="Khoảng cách (px)" min={0} max={100} value={s.tray?.gap??22} onChange={gap=>configure({tray:{...(s.tray||defaultTray),gap}})}/>
+            </div>
+          )}
+        </section>
       </>}
       {tab==='Tải ảnh' && <>
         <div className="sk-batch" onDragOver={e=>e.preventDefault()} onDrop={e=>{
@@ -583,6 +694,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
           {check('edge','Space lấy mảnh từ mép phải')}
         </>}
         {slider('Hiện khung (%)','opacity',0,100)}
+        {check('darkStage','Nền đen vân dọc (tắt để dùng Ảnh nền)')}
         {check('paper','Tờ giấy trắng trên nền sân khấu')}
         {check('sound','Âm báo khi ghép đúng')}
       </>}
@@ -599,10 +711,271 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
       </section>
     </aside>}
     <div className="sk-view">
-      <div className="sk-board" style={!live?{height:(tab==='Tải ảnh'?zoom:1)*100+'%'}:{}}>
-        <StageBackgroundOverlay/>
+      <div
+        ref={boardRef}
+        className="sk-board"
+        style={{
+          ...(!live?{height:(tab==='Tải ảnh'?zoom:1)*100+'%'}:{}),
+          ...(s.darkStage?{backgroundImage:`url(${darkTexture})`,backgroundSize:'cover',backgroundPosition:'center'}:{})
+        }}
+      >
+        {!s.darkStage && <StageBackgroundOverlay/>}
         <canvas ref={canvas} width="1080" height="1920" aria-label="Sân khấu ghép hình"
           onPointerDown={live?undefined:press}/>
+        {!live && editingTarget && (() => {
+          let boxStyle = null
+          if(editingTarget==='tray' && s.tray?.show!==false && parts.length) {
+            const slots=getTraySlots(parts,s)
+            if(slots.length) {
+              const minX=slots[0].cx-slots[0].w/2
+              const maxX=slots[slots.length-1].cx+slots[slots.length-1].w/2
+              const topY=slots[0].cy-slots[0].h/2
+              boxStyle={
+                left:(minX/1080)*100+'%',
+                top:(topY/1920)*100+'%',
+                width:((maxX-minX)/1080)*100+'%',
+                height:(slots[0].h/1920)*100+'%'
+              }
+            }
+          } else if(editingTarget==='bluePanel' && s.enableBluePanel) {
+            const bp=s.bluePanel||defaultBluePanel
+            boxStyle={
+              left:((270-(bp.width??410)/2+(bp.x??0))/540)*100+'%',
+              top:((480-(bp.height??575)/2+(bp.y??120))/960)*100+'%',
+              width:((bp.width??410)/540)*100+'%',
+              height:((bp.height??575)/960)*100+'%'
+            }
+          } else if(editingTarget==='both' && (bones || art)) {
+            const boxes=[]
+            if(bones) {
+              const l=layout(bones,s.frame)
+              boxes.push({x:l.x,y:l.y,w:bones.width*l.scale,h:bones.height*l.scale})
+            }
+            if(art) {
+              const l=layout(art,s.art)
+              boxes.push({x:l.x,y:l.y,w:art.width*l.scale,h:art.height*l.scale})
+            }
+            const minX=Math.min(...boxes.map(b=>b.x)), minY=Math.min(...boxes.map(b=>b.y))
+            const maxX=Math.max(...boxes.map(b=>b.x+b.w)), maxY=Math.max(...boxes.map(b=>b.y+b.h))
+            boxStyle={
+              left:(minX/1080)*100+'%',
+              top:(minY/1920)*100+'%',
+              width:((maxX-minX)/1080)*100+'%',
+              height:((maxY-minY)/1920)*100+'%'
+            }
+          } else if((editingTarget==='frame' && bones) || (editingTarget==='art' && art)) {
+            const img=editingTarget==='frame'?bones:art
+            const cfg=s[editingTarget]
+            const l=layout(img,cfg)
+            boxStyle={
+              left:(l.x/1080)*100+'%',
+              top:(l.y/1920)*100+'%',
+              width:((img.width*l.scale)/1080)*100+'%',
+              height:((img.height*l.scale)/1920)*100+'%'
+            }
+          }
+          if(!boxStyle) return null
+
+          const startOverlayDrag=(e,isResize)=>{
+            e.preventDefault()
+            e.stopPropagation()
+            const rect=boardRef.current?.getBoundingClientRect()
+            if(!rect) return
+            const startX=e.clientX, startY=e.clientY
+            const target=editingTarget
+            if(target==='tray') {
+              const init={...(s.tray||defaultTray)}
+              const onMove=ev=>{
+                const dx=(ev.clientX-startX)*(1080/rect.width)
+                const dy=(ev.clientY-startY)*(1920/rect.height)
+                if(isResize) {
+                  configure({tray:{...init,size:Math.max(80,Math.min(280,Math.round(init.size+Math.max(dx,dy))))}})
+                } else {
+                  configure({tray:{...init,y:Math.max(40,Math.min(700,Math.round(init.y+dy)))}})
+                }
+              }
+              const onUp=()=>{window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerup',onUp)}
+              window.addEventListener('pointermove',onMove)
+              window.addEventListener('pointerup',onUp)
+            } else if(target==='bluePanel') {
+              const init={...(s.bluePanel||defaultBluePanel)}
+              const onMove=ev=>{
+                const dx=(ev.clientX-startX)*(540/rect.width)
+                const dy=(ev.clientY-startY)*(960/rect.height)
+                if(isResize) {
+                  configure({bluePanel:{
+                    ...init,
+                    width:Math.max(20,Math.min(540,Math.round(init.width+2*dx))),
+                    height:Math.max(20,Math.min(960,Math.round(init.height+2*dy)))
+                  }})
+                } else if(target==='both') {
+              const initFrame={...s.frame}, initArt={...s.art}
+              const boxes=[]
+              if(bones) { const l=layout(bones,initFrame); boxes.push({x:l.x,y:l.y,w:bones.width*l.scale,h:bones.height*l.scale}) }
+              if(art) { const l=layout(art,initArt); boxes.push({x:l.x,y:l.y,w:art.width*l.scale,h:art.height*l.scale}) }
+              const minX=Math.min(...boxes.map(b=>b.x)), minY=Math.min(...boxes.map(b=>b.y))
+              const maxX=Math.max(...boxes.map(b=>b.x+b.w)), maxY=Math.max(...boxes.map(b=>b.y+b.h))
+              const bw=maxX-minX, bh=maxY-minY
+              const gcx=minX+bw/2, gcy=minY+bh/2
+              const onMove=ev=>{
+                const dx=(ev.clientX-startX)*(1080/rect.width)
+                const dy=(ev.clientY-startY)*(1920/rect.height)
+                if(isResize) {
+                  const factor=1+2*(dx*bw+dy*bh)/Math.max(1,bw*bw+bh*bh)
+                  const scaleGroup=init=>({
+                    size:Math.max(10,Math.min(220,Math.round(init.size*factor))),
+                    x:Math.max(-540,Math.min(540,Math.round(gcx-540+(init.x+540-gcx)*factor))),
+                    y:Math.max(-960,Math.min(960,Math.round(gcy-960+(init.y+960-gcy)*factor)))
+                  })
+                  configure({frame:scaleGroup(initFrame),art:scaleGroup(initArt)})
+                } else {
+                  configure({
+                    frame:{
+                      ...initFrame,
+                      x:Math.max(-540,Math.min(540,Math.round(initFrame.x+dx))),
+                      y:Math.max(-960,Math.min(960,Math.round(initFrame.y+dy)))
+                    },
+                    art:{
+                      ...initArt,
+                      x:Math.max(-540,Math.min(540,Math.round(initArt.x+dx))),
+                      y:Math.max(-960,Math.min(960,Math.round(initArt.y+dy)))
+                    }
+                  })
+                }
+              }
+              const onUp=()=>{window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerup',onUp)}
+              window.addEventListener('pointermove',onMove)
+              window.addEventListener('pointerup',onUp)
+            } else {
+                  configure({bluePanel:{
+                    ...init,
+                    x:Math.max(-270,Math.min(270,Math.round(init.x+dx))),
+                    y:Math.max(-480,Math.min(480,Math.round(init.y+dy)))
+                  }})
+                }
+              }
+              const onUp=()=>{window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerup',onUp)}
+              window.addEventListener('pointermove',onMove)
+              window.addEventListener('pointerup',onUp)
+            } else if(target==='both') {
+              const initFrame={...s.frame}, initArt={...s.art}
+              const boxes=[]
+              if(bones) { const l=layout(bones,initFrame); boxes.push({x:l.x,y:l.y,w:bones.width*l.scale,h:bones.height*l.scale}) }
+              if(art) { const l=layout(art,initArt); boxes.push({x:l.x,y:l.y,w:art.width*l.scale,h:art.height*l.scale}) }
+              const minX=Math.min(...boxes.map(b=>b.x)), minY=Math.min(...boxes.map(b=>b.y))
+              const maxX=Math.max(...boxes.map(b=>b.x+b.w)), maxY=Math.max(...boxes.map(b=>b.y+b.h))
+              const bw=maxX-minX, bh=maxY-minY
+              const gcx=minX+bw/2, gcy=minY+bh/2
+              const onMove=ev=>{
+                const dx=(ev.clientX-startX)*(1080/rect.width)
+                const dy=(ev.clientY-startY)*(1920/rect.height)
+                if(isResize) {
+                  const factor=1+2*(dx*bw+dy*bh)/Math.max(1,bw*bw+bh*bh)
+                  const scaleGroup=init=>({
+                    size:Math.max(10,Math.min(220,Math.round(init.size*factor))),
+                    x:Math.max(-540,Math.min(540,Math.round(gcx-540+(init.x+540-gcx)*factor))),
+                    y:Math.max(-960,Math.min(960,Math.round(gcy-960+(init.y+960-gcy)*factor)))
+                  })
+                  configure({frame:scaleGroup(initFrame),art:scaleGroup(initArt)})
+                } else {
+                  configure({
+                    frame:{
+                      ...initFrame,
+                      x:Math.max(-540,Math.min(540,Math.round(initFrame.x+dx))),
+                      y:Math.max(-960,Math.min(960,Math.round(initFrame.y+dy)))
+                    },
+                    art:{
+                      ...initArt,
+                      x:Math.max(-540,Math.min(540,Math.round(initArt.x+dx))),
+                      y:Math.max(-960,Math.min(960,Math.round(initArt.y+dy)))
+                    }
+                  })
+                }
+              }
+              const onUp=()=>{window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerup',onUp)}
+              window.addEventListener('pointermove',onMove)
+              window.addEventListener('pointerup',onUp)
+            } else {
+              const img=target==='frame'?bones:art
+              const init={...s[target]}
+              const l=layout(img,init)
+              const bw=img.width*l.scale, bh=img.height*l.scale
+              const onMove=ev=>{
+                const dx=(ev.clientX-startX)*(1080/rect.width)
+                const dy=(ev.clientY-startY)*(1920/rect.height)
+                if(isResize) {
+                  const factor=1+2*(dx*bw+dy*bh)/Math.max(1,bw*bw+bh*bh)
+                  configure({[target]:{...init,size:Math.max(10,Math.min(220,Math.round(init.size*factor)))}})
+                } else if(target==='both') {
+              const initFrame={...s.frame}, initArt={...s.art}
+              const boxes=[]
+              if(bones) { const l=layout(bones,initFrame); boxes.push({x:l.x,y:l.y,w:bones.width*l.scale,h:bones.height*l.scale}) }
+              if(art) { const l=layout(art,initArt); boxes.push({x:l.x,y:l.y,w:art.width*l.scale,h:art.height*l.scale}) }
+              const minX=Math.min(...boxes.map(b=>b.x)), minY=Math.min(...boxes.map(b=>b.y))
+              const maxX=Math.max(...boxes.map(b=>b.x+b.w)), maxY=Math.max(...boxes.map(b=>b.y+b.h))
+              const bw=maxX-minX, bh=maxY-minY
+              const gcx=minX+bw/2, gcy=minY+bh/2
+              const onMove=ev=>{
+                const dx=(ev.clientX-startX)*(1080/rect.width)
+                const dy=(ev.clientY-startY)*(1920/rect.height)
+                if(isResize) {
+                  const factor=1+2*(dx*bw+dy*bh)/Math.max(1,bw*bw+bh*bh)
+                  const scaleGroup=init=>({
+                    size:Math.max(10,Math.min(220,Math.round(init.size*factor))),
+                    x:Math.max(-540,Math.min(540,Math.round(gcx-540+(init.x+540-gcx)*factor))),
+                    y:Math.max(-960,Math.min(960,Math.round(gcy-960+(init.y+960-gcy)*factor)))
+                  })
+                  configure({frame:scaleGroup(initFrame),art:scaleGroup(initArt)})
+                } else {
+                  configure({
+                    frame:{
+                      ...initFrame,
+                      x:Math.max(-540,Math.min(540,Math.round(initFrame.x+dx))),
+                      y:Math.max(-960,Math.min(960,Math.round(initFrame.y+dy)))
+                    },
+                    art:{
+                      ...initArt,
+                      x:Math.max(-540,Math.min(540,Math.round(initArt.x+dx))),
+                      y:Math.max(-960,Math.min(960,Math.round(initArt.y+dy)))
+                    }
+                  })
+                }
+              }
+              const onUp=()=>{window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerup',onUp)}
+              window.addEventListener('pointermove',onMove)
+              window.addEventListener('pointerup',onUp)
+            } else {
+                  configure({[target]:{
+                    ...init,
+                    x:Math.max(-540,Math.min(540,Math.round(init.x+dx))),
+                    y:Math.max(-960,Math.min(960,Math.round(init.y+dy)))
+                  }})
+                }
+              }
+              const onUp=()=>{window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerup',onUp)}
+              window.addEventListener('pointermove',onMove)
+              window.addEventListener('pointerup',onUp)
+            }
+          }
+
+          return (
+            <>
+              <div className="sk-edit-box" style={boxStyle} onPointerDown={e=>startOverlayDrag(e,false)}>
+                <span className="sk-resize-handle" onPointerDown={e=>startOverlayDrag(e,true)}>↘</span>
+              </div>
+              <div className="sk-edit-bar">
+                <span>
+                  {editingTarget==='both'
+                    ? 'Đang kéo cả Khung & Ảnh màu · Kéo góc ↘ để đổi cỡ'
+                    : editingTarget==='bluePanel'
+                      ? 'Đang kéo Nền sau nhân vật · Kéo góc ↘ để đổi cỡ'
+                      : 'Kéo để di chuyển · Kéo góc ↘ để đổi cỡ'}
+                </span>
+                <button type="button" onClick={()=>setEditingTarget('')}>Xong</button>
+              </div>
+            </>
+          )
+        })()}
       </div>
     </div>
     {!live && <aside className="sk-list">

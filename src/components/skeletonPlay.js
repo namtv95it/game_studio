@@ -27,6 +27,13 @@ export function background(ctx,bones,settings) {
     ctx.fillRect(0,170,1080,1580)
     ctx.shadowColor='transparent'
   }
+  if(settings.enableBluePanel && settings.bluePanel) {
+    const bp=settings.bluePanel
+    const bw=(bp.width??410)*2, bh=(bp.height??575)*2
+    const bx=540-bw/2+(bp.x??0)*2, by=960-bh/2+(bp.y??120)*2
+    ctx.fillStyle=bp.color||'#0585ce'
+    ctx.fillRect(bx,by,bw,bh)
+  }
   const {x,y,scale}=layout(bones,settings.frame)
   ctx.globalAlpha=settings.opacity/100
   ctx.drawImage(bones,x,y,bones.width*scale,bones.height*scale)
@@ -38,9 +45,6 @@ export function drawGrip(ctx,p,settings,custom) {
   ctx.translate(p.x,p.y)
   ctx.rotate(radians(settings.tilt))
   ctx.scale(settings.handSize/100,settings.handSize/100)
-  ctx.shadowColor='#15233855'
-  ctx.shadowOffsetY=10
-  ctx.shadowBlur=12
   if(custom) {
     const w=680,h=w*custom.height/custom.width
     ctx.drawImage(custom,-w*settings.tipX/100,-h*settings.tipY/100,w,h)
@@ -58,6 +62,58 @@ export function drawGrip(ctx,p,settings,custom) {
     ctx.stroke(tool)
   }
   ctx.restore()
+}
+
+export function getTraySlots(parts, settings, placed = []) {
+  if (settings.tray?.show === false) return []
+  const cy = settings.tray?.y ?? 108
+  const size = settings.tray?.size ?? 164
+  const gap = settings.tray?.gap ?? 22
+  const remaining = parts.map((_, j) => j).filter(j => !placed.some(p => p.i === j && p.locked)).slice(0, 3)
+  const count = remaining.length
+  const step = size + gap
+  return remaining.map((pieceIndex, idx) => ({
+    pieceIndex,
+    cx: 540 + (idx - (count - 1) / 2) * step,
+    cy,
+    w: size,
+    h: size
+  }))
+}
+
+export function drawTopTray(ctx, parts, settings, placed = [], held = null) {
+  if (settings.auto || settings.tray?.show === false) return
+  const slots = getTraySlots(parts, settings, placed)
+  const allowPick = !placed.some(p => !p.locked)
+  for (const slot of slots) {
+    const isHeld = held?.i === slot.pieceIndex || placed.some(p => p.i === slot.pieceIndex && !p.locked)
+    const readySlot = !isHeld && allowPick
+    const left = slot.cx - slot.w / 2, top = slot.cy - slot.h / 2
+    ctx.save()
+    ctx.shadowColor = '#0f172a45'
+    ctx.shadowBlur = 16
+    ctx.shadowOffsetY = 6
+    ctx.fillStyle = readySlot ? 'rgba(255,255,255,0.95)' : 'rgba(241,245,249,0.55)'
+    ctx.beginPath()
+    ctx.roundRect(left, top, slot.w, slot.h, Math.max(12, Math.round(slot.w * 0.14)))
+    ctx.fill()
+    ctx.shadowColor = 'transparent'
+    ctx.lineWidth = 4
+    ctx.strokeStyle = readySlot ? '#38bdf8' : isHeld ? '#94a3b8' : '#f59e0b'
+    if (!readySlot) ctx.setLineDash([10, 8])
+    ctx.stroke()
+    ctx.setLineDash([])
+    if (!isHeld) {
+      const img = parts[slot.pieceIndex].image
+      const pad = Math.max(10, Math.round(slot.w * 0.12))
+      const r = Math.min((slot.w - pad * 2) / img.width, (slot.h - pad * 2) / img.height)
+      const dw = img.width * r, dh = img.height * r
+      ctx.globalAlpha = readySlot ? 1 : 0.45
+      ctx.drawImage(img, slot.cx - dw / 2, slot.cy - dh / 2, dw, dh)
+      ctx.globalAlpha = 1
+    }
+    ctx.restore()
+  }
 }
 
 export function play(canvas,art,bones,parts,settings,custom,exit) {
@@ -126,52 +182,13 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
     tone.start()
     tone.stop(audio.currentTime+.15)
   }
-  const trayBox={cx:540,cy:108,w:176,h:176}
   const canPickNext=()=>!placed.some(p=>!p.locked)
-  const nextIndex=()=>parts.findIndex((_,j)=>!placed.some(p=>p.i===j) && held?.i!==j)
-  const hitTray=p=>Math.abs(p.x-trayBox.cx)<=trayBox.w/2 && Math.abs(p.y-trayBox.cy)<=trayBox.h/2
+  const hitTraySlot=p=>getTraySlots(parts,settings,placed).find(slot=>Math.abs(p.x-slot.cx)<=slot.w/2 && Math.abs(p.y-slot.cy)<=slot.h/2)
 
   function render(now=performance.now()) {
     cancelAnimationFrame(animation)
     background(ctx,bones,{...settings,opacity:allDone()?0:settings.opacity})
-    if(!settings.auto && !allDone()) {
-      const ni=nextIndex()
-      const readyNext=ni>=0 && canPickNext()
-      const left=trayBox.cx-trayBox.w/2, top=trayBox.cy-trayBox.h/2
-      ctx.save()
-      ctx.shadowColor='#0f172a45'
-      ctx.shadowBlur=18
-      ctx.shadowOffsetY=6
-      ctx.fillStyle=readyNext?'rgba(255,255,255,0.95)':'rgba(241,245,249,0.65)'
-      ctx.beginPath()
-      ctx.roundRect(left,top,trayBox.w,trayBox.h,26)
-      ctx.fill()
-      ctx.shadowColor='transparent'
-      ctx.lineWidth=4
-      ctx.strokeStyle=readyNext?'#38bdf8':ni>=0?'#f59e0b':'#94a3b8'
-      if(!readyNext) ctx.setLineDash([10,8])
-      ctx.stroke()
-      ctx.setLineDash([])
-      if(ni>=0) {
-        const img=parts[ni].image
-        const pad=22
-        const r=Math.min((trayBox.w-pad*2)/img.width,(trayBox.h-pad*2)/img.height)
-        const dw=img.width*r, dh=img.height*r
-        ctx.globalAlpha=readyNext?1:0.45
-        ctx.drawImage(img,trayBox.cx-dw/2,trayBox.cy-dh/2,dw,dh)
-        ctx.globalAlpha=1
-        ctx.fillStyle=readyNext?'#0284c7':'#d97706'
-        ctx.beginPath()
-        ctx.roundRect(left+10,top+10,44,28,10)
-        ctx.fill()
-        ctx.fillStyle='#ffffff'
-        ctx.font='bold 16px sans-serif'
-        ctx.textAlign='center'
-        ctx.textBaseline='middle'
-        ctx.fillText(`#${ni+1}`,left+32,top+24)
-      }
-      ctx.restore()
-    }
+    if(!allDone()) drawTopTray(ctx,parts,settings,placed,held)
     if(allDone()) ctx.drawImage(art,x,y,art.width*scale,art.height*scale)
     else for(const item of held?[...placed,held]:placed) {
       const part=parts[item.i]
@@ -179,11 +196,6 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
       ctx.translate(item.x,item.y)
       ctx.rotate(radians(item.angle))
       ctx.scale(scale,scale)
-      if(item===held || !item.locked) {
-        ctx.shadowColor='#1a182a55'
-        ctx.shadowBlur=item===held?21:6
-        ctx.shadowOffsetY=item===held?19:4
-      }
       ctx.drawImage(part.image,-part.grip.x,-part.grip.y)
       ctx.restore()
     }
@@ -258,9 +270,9 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
     const found=hit(cursor)
     if(found) {
       pick(found.i)
-    } else if(hitTray(cursor)) {
-      const ni=nextIndex()
-      if(ni>=0) pick(ni,cursor)
+    } else {
+      const slot=hitTraySlot(cursor)
+      if(slot && canPickNext()) pick(slot.pieceIndex,cursor)
     }
     if(held) {
       canvas.setPointerCapture(e.pointerId)
