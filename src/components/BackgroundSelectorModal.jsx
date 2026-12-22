@@ -602,9 +602,6 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
                                 <Check size={10} strokeWidth={3} />
                               </div>
                             )}
-                            <div className="absolute inset-x-0 bottom-0 bg-black/55 text-[9px] text-white font-semibold py-0.5 text-center truncate px-1">
-                              {preset.name}
-                            </div>
                           </button>
                         );
                       })}

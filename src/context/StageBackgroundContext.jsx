@@ -1552,7 +1552,7 @@ const STORAGE_PRESET_IMAGE_KEY = 'game_studio_stage_bg_preset_v1';
 const STORAGE_BG_ANIMATED_EFFECT_KEY = 'game_studio_stage_bg_animated_effect_v1';
 const STORAGE_BG_ANIMATED_SETTINGS_KEY = 'game_studio_stage_bg_animated_settings_v1';
 
-const presetBgModules = import.meta.glob('../assets/backgrounds/*.webp', {
+const presetBgModules = import.meta.glob('../assets/backgrounds/*.{webp,png,jpg,jpeg}', {
   eager: true,
   import: 'default'
 });
@@ -1582,49 +1582,52 @@ export const PRESET_BG_IMAGES = [
   ...BUILTIN_STAGE_BG_PRESETS,
   ...Object.entries(presetBgModules)
     .map(([filePath, url]) => {
-      const match = filePath.match(/bg-(\d+)\.webp$/i);
-      const num = match ? Number(match[1]) : 999;
+      const fileName = filePath.split('/').pop() || filePath;
+      const baseName = fileName.replace(/\.[^.]+$/, '');
+      const match = baseName.match(/^bg-(\d+)$/i);
+      const num = match ? Number(match[1]) : 9999;
       return {
-        id: `bg-${num}`,
+        id: match ? `bg-${num}` : `bg-${baseName}`,
         num,
-        name: `Ảnh nền ${num}`,
+        fileName,
+        name: match ? `Ảnh nền ${num}` : baseName,
         url
       };
     })
-    .sort((a, b) => a.num - b.num)
+    .sort((a, b) => a.num - b.num || a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: 'base' }))
 ];
 
 const StageBackgroundContext = createContext({
   stageBgColor: '#ffffff',
-  setStageBgColor: () => {},
+  setStageBgColor: () => { },
   selectedPatternId: 'grid-classic',
-  setSelectedPatternId: () => {},
+  setSelectedPatternId: () => { },
   currentPattern: STAGE_PATTERN_OPTIONS[1],
   patternOpacity: 50,
-  setPatternOpacity: () => {},
-  handleResetToWhite: () => {},
+  setPatternOpacity: () => { },
+  handleResetToWhite: () => { },
   favoritePatternIds: [],
-  toggleFavoritePattern: () => {},
+  toggleFavoritePattern: () => { },
   isFavoritePattern: () => false,
   // Tùy chọn Hình Ảnh Nền
   stageBgType: 'pattern',
-  setStageBgType: () => {},
+  setStageBgType: () => { },
   stageBgImage: null,
-  setStageBgImage: () => {},
+  setStageBgImage: () => { },
   stageBgImageSettings: DEFAULT_BG_IMAGE_SETTINGS,
-  setStageBgImageSettings: () => {},
-  updateStageBgImageSetting: () => {},
-  handleUploadStageBgImage: () => {},
-  handleSelectPresetBgImage: () => {},
-  handleClearStageBgImage: () => {},
-  handleResetStageBgImageSettings: () => {},
+  setStageBgImageSettings: () => { },
+  updateStageBgImageSetting: () => { },
+  handleUploadStageBgImage: () => { },
+  handleSelectPresetBgImage: () => { },
+  handleClearStageBgImage: () => { },
+  handleResetStageBgImageSettings: () => { },
   // Tùy chọn Hiệu Ứng Nền Động (Mưa rơi, Bong bóng, Trái tim, Lá thu...)
   stageBgAnimatedEffect: 'none',
-  setStageBgAnimatedEffect: () => {},
+  setStageBgAnimatedEffect: () => { },
   stageBgAnimatedSettings: DEFAULT_ANIMATED_SETTINGS,
-  setStageBgAnimatedSettings: () => {},
-  updateStageBgAnimatedSetting: () => {},
-  handleClearStageBgAnimatedEffect: () => {}
+  setStageBgAnimatedSettings: () => { },
+  updateStageBgAnimatedSetting: () => { },
+  handleClearStageBgAnimatedEffect: () => { }
 });
 
 export function StageBackgroundProvider({ children }) {
@@ -1721,7 +1724,7 @@ export function StageBackgroundProvider({ children }) {
   const handleSelectPresetBgImage = (url) => {
     try {
       localStorage.setItem(STORAGE_PRESET_IMAGE_KEY, url);
-    } catch {}
+    } catch { }
     setStageBgImage(url);
     setStageBgType('image');
   };
@@ -1730,7 +1733,7 @@ export function StageBackgroundProvider({ children }) {
     try {
       localStorage.removeItem(STORAGE_PRESET_IMAGE_KEY);
       await removeLocalImage(STORAGE_CUSTOM_IMAGE_KEY);
-    } catch {}
+    } catch { }
     setStageBgImage(null);
     setStageBgType('pattern');
     setStageBgImageSettings({ ...DEFAULT_BG_IMAGE_SETTINGS });
@@ -1860,12 +1863,12 @@ export function useStageBackground() {
  * Tự động áp dụng cả màu nền, hoa văn CSS, hình ảnh nền và hiệu ứng động
  */
 export function StageBackgroundOverlay({ className = '' }) {
-  const { 
-    stageBgColor, 
-    stageBgType, 
-    stageBgImage, 
+  const {
+    stageBgColor,
+    stageBgType,
+    stageBgImage,
     stageBgImageSettings,
-    currentPattern, 
+    currentPattern,
     patternOpacity,
     stageBgAnimatedEffect,
     stageBgAnimatedSettings
@@ -1910,7 +1913,7 @@ export function StageBackgroundOverlay({ className = '' }) {
   const animTotalRotation = baseRotation + (s.rotation || 0) + animDirection;
 
   return (
-    <div 
+    <div
       ref={containerRef}
       className={`absolute inset-0 pointer-events-none overflow-hidden transition-all duration-300 ${className}`}
       style={{ backgroundColor: stageBgColor }}

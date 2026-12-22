@@ -83,13 +83,13 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 const smooth=t=>t*t*(3-2*t)
 export const slots=['left','middle','right']
 export const initial={
-  base:{x:540,y:1550,w:1000}, body:{x:540,y:1142,w:520},
+  base:{x:540,y:1550,w:1000,angle:0}, body:{x:540,y:1142,w:520,angle:0},
   pin:{x:540,y:1360}, grip:{x:687,y:1222},
   left:{x:215,y:932,w:218,text:'F',angle:-17,bodyAngle:-51},
   middle:{x:540,y:720,w:218,text:'B',angle:7,bodyAngle:0},
   right:{x:865,y:932,w:218,text:'A',angle:17,bodyAngle:51},
   correct:0, auto:true, autoOrderMode:'wrong-first', customOrder:[2,1,0], loop:false, speed:70, swing:51, hand:'real',
-  handSize:68,tilt:25, tipX:0, tipY:50, marker:true, cards:true,showPin:true, desk:true, sound:true
+  handSize:68,tilt:25, tipX:0, tipY:50, startAngle:0, marker:true, cards:true,showPin:true, desk:false, sound:true, lockBodyPos:false
 }
 const targetBodyAngle=(s,i)=>s[slots[i]]?.bodyAngle??(i-1)*s.swing
 
@@ -137,13 +137,26 @@ function paper(c,p,img) {
   c.shadowBlur=14
   c.shadowOffsetX=11
   c.shadowOffsetY=10
+  if(p.angle) {
+    c.translate(p.x,p.y)
+    c.rotate(rad(p.angle))
+    c.translate(-p.x,-p.y)
+  }
   c.drawImage(img,p.x-p.w/2,p.y-h/2,p.w,h)
   c.restore()
 }
 
+export function markPos(p) {
+  return {
+    x: p.markX ?? clamp(p.x, 90, 990),
+    y: p.markY ?? clamp(p.y - p.w * .58 - 100, 90, 1830)
+  }
+}
+
 function mark(c,p,ok) {
   c.save()
-  c.translate(clamp(p.x,90,990),clamp(p.y-p.w*.58-100,90,1830))
+  const pos=markPos(p)
+  c.translate(pos.x,pos.y)
   const path=new Path2D(ok?'M-62 0 L-16 48 L67 -53':'M-55 -55 L55 55 M55 -55 L-55 55')
   c.lineJoin=c.lineCap='round'
   c.strokeStyle='white'
@@ -155,7 +168,7 @@ function mark(c,p,ok) {
   c.restore()
 }
 
-export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0) {
+export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0,waitForSpace=false) {
   const c=canvas.getContext('2d')
   const still=surface(1080,1920)
   const bg=still.getContext('2d')
@@ -166,7 +179,8 @@ export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0
   paper(bg,s.base,images.base)
   const {x,y}=s.pin
   const dx=s.grip.x-x,dy=s.grip.y-y
-  let angle=live?0:previewAngle,answer=-1,reach=0
+  const initialAngle=s.startAngle??0
+  let angle=live?initialAngle:previewAngle,answer=-1,reach=0
   function draw(){
     c.clearRect(0,0,1080,1920)
     c.drawImage(still,0,0)
@@ -194,11 +208,12 @@ export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0
       drawGrip(c,{x:gx+(1170-gx)*reach,y:gy+50*reach,wrist:angle*.12},s,s.hand==='custom'?images.custom:null,reach<0.15)
     }
     if(answer>=0 && s.marker) mark(c,s[slots[answer]],answer===s.correct)
+    else if(!live && s.marker) slots.forEach((key,i)=>mark(c,s[key],i===s.correct))
   }
   if(!live) {draw();return}
   const abort=new AbortController()
   const listen=(el,event,fn)=>el.addEventListener(event,fn,{signal:abort.signal})
-  let frame,paused=false,drag=null
+  let frame,paused=false,drag=null,started=!waitForSpace
   const buildAutoOrder=()=>{
     const mode=s.autoOrderMode||'wrong-first'
     if(mode==='direct') return [s.correct,...[2,1,0].filter(i=>i!==s.correct)]
@@ -247,7 +262,7 @@ export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0
           if(step<order.length-1) choose(order[step+1],step+1)
           else if(s.loop) {
             answer=-1
-            tween(740,t=>{angle=end*(1-t);reach=1-t},restart)
+            tween(740,t=>{angle=end+(initialAngle-end)*t;reach=1-t},restart)
           }
         })
       })
@@ -255,16 +270,22 @@ export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0
     if(back) tween(300,t=>{reach=back*(1-t)},move)
     else move()
   }
-  function restart() {
+  function restart(immediate=true) {
     cancelAnimationFrame(frame)
     stopPivotSounds()
     order=buildAutoOrder()
     paused=false
     drag=null
-    angle=reach=0
+    angle=initialAngle
+    reach=0
     answer=-1
     draw()
-    if(s.auto && order.length) choose(order[0],0)
+    if(s.auto && order.length && immediate) {
+      started=true
+      choose(order[0],0)
+    } else {
+      started=false
+    }
   }
   function pointerAngle(e) {
     const p=point(canvas,e,rotated)
@@ -303,10 +324,19 @@ export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0
     if(['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)) return
     const key=e.key.toLowerCase()
     if(key==='escape') exit()
-    if(key==='r') restart()
-    if(key===' ' && s.auto) {e.preventDefault();paused=!paused}
+    if(key==='r') restart(true)
+    if(key===' ' && s.auto) {
+      e.preventDefault()
+      if(!started) {
+        started=true
+        paused=false
+        if(order.length) choose(order[0],0)
+      } else {
+        paused=!paused
+      }
+    }
     if(!s.auto && /^[123]$/.test(key)) {drag=null;choose(Number(key)-1)}
   })
-  restart()
+  restart(!waitForSpace)
   return ()=>{abort.abort();cancelAnimationFrame(frame);stopPivotSounds()}
 }
