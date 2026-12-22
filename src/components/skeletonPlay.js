@@ -1,8 +1,11 @@
 import handUrl from '../assets/hand/hand-tweezers.png'
 import cartoonUrl from '../assets/hand/tweezers-2d.png'
+import finger2dUrl from '../assets/hand/finger-2d.webp'
 
 const cartoon = new Image()
 cartoon.src = cartoonUrl
+const finger2d = new Image()
+finger2d.src = finger2dUrl
 const hand = new Image()
 hand.src = handUrl
 const radians = degrees => degrees*Math.PI/180
@@ -57,6 +60,11 @@ export function drawGrip(ctx,p,settings,custom,closed=false) {
     ctx.drawImage(cartoon,0,row,1254,627,-46,-tipY,1254,627)
     // Continue the forearm beyond the frame even when reaching to the left.
     ctx.drawImage(cartoon,1250,row,4,627,1208,-tipY,3000,627)
+  } else if(settings.hand==='finger' && finger2d.naturalWidth) {
+    // Align the fingertip (row 0 = open/hover, row 1 = pressing) at the grip point.
+    const row=closed?512:0, tipX=closed?162:144, tipY=closed?339:299, scale=0.85
+    ctx.drawImage(finger2d,0,row,1024,512,-tipX*scale,-tipY*scale,1024*scale,512*scale)
+    ctx.drawImage(finger2d,1020,row,4,512,(1024-tipX)*scale-2,-tipY*scale,3000,512*scale)
   } else if(settings.hand==='real' && hand.naturalWidth) {
     const w=1050,h=w*hand.naturalHeight/hand.naturalWidth
     ctx.drawImage(hand,-w*0.0255,-h*0.97,w,h)

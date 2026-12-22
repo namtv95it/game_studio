@@ -716,6 +716,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
         <h3>Tay và nhíp</h3>
         <select value={s.hand} onChange={e=>configure({hand:e.target.value})}>
           <option value="cartoon">Tay 2D và nhíp mở / kẹp</option>
+          <option value="finger">Ngón trỏ 2D đẩy</option>
           <option value="real">Bàn tay thật và nhíp</option><option value="tool">Chỉ nhíp</option>
           {custom && <option value="custom">Ảnh tay riêng</option>}<option value="off">Ẩn tay</option>
         </select>

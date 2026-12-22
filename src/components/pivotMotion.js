@@ -89,7 +89,7 @@ export const initial={
   middle:{x:540,y:720,w:218,text:'B',angle:7,bodyAngle:0},
   right:{x:865,y:932,w:218,text:'A',angle:17,bodyAngle:51},
   correct:0, auto:true, autoOrderMode:'wrong-first', customOrder:[2,1,0], loop:false, speed:70, swing:51, hand:'real',
-  handSize:68,tilt:25, marker:true, cards:true,showPin:true, desk:true, sound:true
+  handSize:68,tilt:25, tipX:0, tipY:50, marker:true, cards:true,showPin:true, desk:true, sound:true
 }
 const targetBodyAngle=(s,i)=>s[slots[i]]?.bodyAngle??(i-1)*s.swing
 
@@ -191,7 +191,7 @@ export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0
     if(s.hand!=='off' && reach<1) {
       const gx=x+dx*Math.cos(a)-dy*Math.sin(a)
       const gy=y+dx*Math.sin(a)+dy*Math.cos(a)
-      drawGrip(c,{x:gx+(1170-gx)*reach,y:gy+50*reach,wrist:angle*.12},s,null,true)
+      drawGrip(c,{x:gx+(1170-gx)*reach,y:gy+50*reach,wrist:angle*.12},s,s.hand==='custom'?images.custom:null,reach<0.15)
     }
     if(answer>=0 && s.marker) mark(c,s[slots[answer]],answer===s.correct)
   }

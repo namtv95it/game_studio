@@ -65,6 +65,7 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
           const img=await loadArt(file)
           update(old=>({...old,[key]:img}))
           if(key==='desk') patch({desk:true})
+          else if(key==='custom') patch({hand:'custom'})
           else select(key)
           tell('')
         } catch {tell('Không đọc được ảnh. Hãy thử PNG hoặc WebP.')}
@@ -255,6 +256,21 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
         })}
         {!playing && !arrangingCards && <div className="absolute z-30 pointer-events-none rounded-full border-2 border-dashed border-sky-500 shadow-sm"
           style={{left:layer.x/10.8+'%',top:layer.y/19.2+'%',width:22,height:22,transform:'translate(-50%,-50%)'}}/>}
+        {!playing && arrangingCards && (
+          <div
+            onPointerDown={e=>e.stopPropagation()}
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 whitespace-nowrap px-3 py-1.5 rounded-xl bg-slate-900/90 backdrop-blur-md border border-white/15 text-white text-xs shadow-xl"
+          >
+            <span>Kéo để di chuyển · ↻ Xoay · ↘ Đổi cỡ</span>
+            <button
+              type="button"
+              onClick={()=>setArrangingCards(false)}
+              className="px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold cursor-pointer"
+            >
+              Xong
+            </button>
+          </div>
+        )}
       </div>
     </div>
     {!live && <aside className="sk-list">
@@ -325,10 +341,16 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
         <h3>Nhíp và chốt xoay</h3>
         <select aria-label="Loại nhíp" value={s.hand} onChange={e=>patch({hand:e.target.value})}>
           <option value="real">Tay thật và nhíp</option><option value="cartoon">Tay 2D và nhíp</option>
-          <option value="tool">Chỉ nhíp</option><option value="off">Ẩn nhíp</option>
+          <option value="finger">Ngón trỏ 2D đẩy</option>
+          <option value="tool">Chỉ nhíp</option>{images.custom&&<option value="custom">Ảnh tay riêng</option>}<option value="off">Ẩn nhíp</option>
         </select>
-        <Range label="Cỡ tay (%)" min={30} max={160} value={s.handSize} onChange={handSize=>patch({handSize})}/>
+        {upload('custom','Tải ảnh tay riêng')}
+        <Range label="Cỡ tay (%)" min={30} max={250} value={s.handSize} onChange={handSize=>patch({handSize})}/>
         <Range label="Góc tay (°)" min={-180} max={180} value={s.tilt} onChange={tilt=>patch({tilt})}/>
+        {s.hand==='custom' && <>
+          <Range label="Đầu nhíp X (%)" min={0} max={100} value={s.tipX??0} onChange={tipX=>patch({tipX})}/>
+          <Range label="Đầu nhíp Y (%)" min={0} max={100} value={s.tipY??50} onChange={tipY=>patch({tipY})}/>
+        </>}
         {check('showPin','Hiện chốt tròn')}
       </section>
       <section>
