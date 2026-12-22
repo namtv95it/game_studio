@@ -89,7 +89,7 @@ export const initial={
   middle:{x:540,y:720,w:218,text:'B',angle:7,bodyAngle:0},
   right:{x:865,y:932,w:218,text:'A',angle:17,bodyAngle:51},
   correct:0, auto:true, autoOrderMode:'wrong-first', customOrder:[2,1,0], loop:false, speed:70, swing:51, hand:'real',
-  handSize:68,tilt:25, tipX:0, tipY:50, startAngle:0, marker:true, cards:true, linkCardSize:false, showPin:true, desk:false, sound:true, lockBodyPos:false
+  handSize:68,tilt:25, tipX:0, tipY:50, startAngle:0, marker:true, markerOpacity:100, cards:true, linkCardSize:false, showPin:true, desk:false, sound:true, lockBodyPos:false
 }
 const targetBodyAngle=(s,i)=>s[slots[i]]?.bodyAngle??(i-1)*s.swing
 
@@ -153,8 +153,9 @@ export function markPos(p) {
   }
 }
 
-function mark(c,p,ok) {
+function mark(c,p,ok,opacity=100) {
   c.save()
+  c.globalAlpha=Math.max(0,Math.min(100,opacity))/100
   const pos=markPos(p)
   c.translate(pos.x,pos.y)
   if(p.markAngle) c.rotate(rad(p.markAngle))
@@ -210,8 +211,8 @@ export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0
       const gy=y+dx*Math.sin(a)+dy*Math.cos(a)
       drawGrip(c,{x:gx+(1170-gx)*reach,y:gy+50*reach,wrist:angle*.12},s,s.hand==='custom'?images.custom:null,reach<0.15)
     }
-    if(answer>=0 && s.marker) mark(c,s[slots[answer]],answer===s.correct)
-    else if(!live && s.marker) slots.forEach((key,i)=>mark(c,s[key],i===s.correct))
+    if(answer>=0 && s.marker) mark(c,s[slots[answer]],answer===s.correct,s.markerOpacity??100)
+    else if(!live && s.marker) slots.forEach((key,i)=>mark(c,s[key],i===s.correct,s.markerOpacity??100))
   }
   if(!live) {draw();return}
   const abort=new AbortController()
