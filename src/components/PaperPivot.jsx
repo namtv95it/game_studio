@@ -33,19 +33,37 @@ function Range({label,value,min,max,onChange}) {
 export default function PaperPivot({is916Mode:live,setIs916Mode}) {
   const [s,set]=useState(initial)
   const [images,update]=useState({})
-  const [selected,select]=useState('body')
-  const [arrangingCards,setArrangingCards]=useState(false)
+  const [selected,selectRaw]=useState('body')
+  const [selectedKeys,setSelectedKeys]=useState(['body'])
+  const [arrangingAll,setArrangingAll]=useState(false)
   const [previewing,setPreviewing]=useState(false)
   const [error,tell]=useState('')
   const canvas=useRef(null)
   const drag=useRef(null)
   const playing=live||previewing
   const layer=s[selected]
+  const select=(key,multi=false)=>{
+    if(!multi) {
+      selectRaw(key)
+      setSelectedKeys([key])
+      return
+    }
+    setSelectedKeys(prev=>{
+      if(prev.includes(key)) {
+        if(prev.length===1) return prev
+        const next=prev.filter(k=>k!==key)
+        if(selected===key) selectRaw(next[next.length-1])
+        return next
+      }
+      selectRaw(key)
+      return [...prev,key]
+    })
+  }
   const patch=p=>set(old=>({...old,...p}))
   const change=p=>set(old=>({...old,[selected]:{...old[selected],...p}}))
   useEffect(()=>{
     if(live) setPreviewing(false)
-    if(live||previewing) setArrangingCards(false)
+    if(live||previewing) setArrangingAll(false)
   },[live,previewing])
   useEffect(()=>{
     let active=true
@@ -53,7 +71,7 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
       .catch(()=>{if(active) tell('Không tải được ảnh mẫu. Hãy chọn ảnh của bạn.')})
     return ()=>{active=false}
   },[])
-  const previewAngle=!playing&&!arrangingCards&&slots.includes(selected)?(layer.bodyAngle??(slots.indexOf(selected)-1)*s.swing):0
+  const previewAngle=!playing&&!arrangingAll&&slots.includes(selected)?(layer.bodyAngle??(slots.indexOf(selected)-1)*s.swing):0
   useEffect(()=>mountPivot(canvas.current,s,images,playing,()=>{setPreviewing(false);if(live) setIs916Mode(false)},live,previewAngle),[s,images,playing,live,setIs916Mode,previewAngle])
   useEffect(()=>{
     if(playing) return
@@ -65,22 +83,24 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
       if(!d) return
       e.preventDefault()
       const step=e.shiftKey?10:2
+      const keysToMove=arrangingAll&&selectedKeys.length?selectedKeys:[selected]
       set(old=>{
-        const cur=old[selected]
-        if(!cur) return old
-        return {
-          ...old,
-          [selected]:{
+        const next={...old}
+        for(const k of keysToMove) {
+          const cur=old[k]
+          if(!cur) continue
+          next[k]={
             ...cur,
             x:Math.max(0,Math.min(1080,cur.x+d[0]*step)),
             y:Math.max(0,Math.min(1920,cur.y+d[1]*step))
           }
         }
+        return next
       })
     }
     window.addEventListener('keydown',onKeyDown)
     return ()=>window.removeEventListener('keydown',onKeyDown)
-  },[playing,selected])
+  },[playing,selected,selectedKeys,arrangingAll])
   function upload(key,label) {
     return <label className="sk-upload"><Upload size={14}/>{label}
       <input hidden type="file" accept="image/*" onChange={async e=>{
@@ -103,26 +123,54 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
     if(document.activeElement instanceof HTMLElement) document.activeElement.blur()
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
-    select(key)
+    const isMulti=e.ctrlKey||e.metaKey
+    const wasSelected=selectedKeys.includes(key)
+    let activeGroup=selectedKeys
+    let toggleOffOnUp=false
+    if(mode!=='move') {
+      select(key,false)
+      activeGroup=[key]
+    } else if(isMulti) {
+      if(wasSelected) {
+        toggleOffOnUp=true
+      } else {
+        activeGroup=[...selectedKeys,key]
+        select(key,true)
+      }
+    } else if(!wasSelected) {
+      select(key,false)
+      activeGroup=[key]
+    } else {
+      selectRaw(key)
+    }
     const p=point(canvas.current,e,false)
     const cur=s[key]
+    const items={}
+    for(const k of activeGroup) {
+      if(s[k]) items[k]={x:s[k].x,y:s[k].y}
+    }
     drag.current={
       id:e.pointerId,
       key,
       mode,
-      x:cur.x-p.x,
-      y:cur.y-p.y,
+      moved:false,
+      toggleOffOnUp,
+      collapseOnUp:!isMulti && wasSelected && activeGroup.length>1,
+      items,
       startX:p.x,
       startY:p.y,
       startW:cur.w,
       startPointerAngle:Math.atan2(p.y-cur.y,p.x-cur.x)*180/Math.PI,
-      startCardAngle:cur.angle
+      startCardAngle:cur.angle??0
     }
   }
   function moveCardDrag(e) {
     if(playing || drag.current?.id!==e.pointerId) return
     const p=point(canvas.current,e,false)
     const {key,mode}=drag.current
+    if(Math.hypot(p.x-drag.current.startX,p.y-drag.current.startY)>3) {
+      drag.current.moved=true
+    }
     if(mode==='resize') {
       const delta=Math.max(p.x-drag.current.startX,p.y-drag.current.startY)
       const w=Math.round(Math.max(40,Math.min(1800,drag.current.startW+delta*2)))
@@ -134,7 +182,30 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
       const angle=Math.round(((drag.current.startCardAngle+delta+540)%360)-180)
       set(old=>({...old,[key]:{...old[key],angle}}))
     } else {
-      set(old=>({...old,[key]:{...old[key],x:Math.round(Math.max(0,Math.min(1080,p.x+drag.current.x))),y:Math.round(Math.max(0,Math.min(1920,p.y+drag.current.y)))}}))
+      const dx=p.x-drag.current.startX
+      const dy=p.y-drag.current.startY
+      const items=drag.current.items
+      set(old=>{
+        const next={...old}
+        for(const [k,initPos] of Object.entries(items)) {
+          if(!old[k]) continue
+          next[k]={
+            ...old[k],
+            x:Math.round(Math.max(0,Math.min(1080,initPos.x+dx))),
+            y:Math.round(Math.max(0,Math.min(1920,initPos.y+dy)))
+          }
+        }
+        return next
+      })
+    }
+  }
+  function endCardDrag(e) {
+    if(drag.current?.id!==e.pointerId) return
+    const {key,moved,toggleOffOnUp,collapseOnUp}=drag.current
+    drag.current=null
+    if(!moved) {
+      if(toggleOffOnUp) select(key,true)
+      else if(collapseOnUp) select(key,false)
     }
   }
   function press(e) {
@@ -152,7 +223,7 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
     change({x:Math.round(Math.max(0,Math.min(1080,p.x+drag.current.x))),y:Math.round(Math.max(0,Math.min(1920,p.y+drag.current.y)))})
   }
   const check=(key,label)=><label className="sk-check"><input type="checkbox" checked={s[key]} onChange={()=>patch({[key]:!s[key]})}/>{label}</label>
-  const choices=keys=>keys.map(key=><button key={key} aria-pressed={selected===key} onClick={()=>select(key)}>{names[key]}</button>)
+  const choices=keys=>keys.map(key=><button key={key} aria-pressed={selectedKeys.includes(key)} onClick={e=>select(key,arrangingAll&&(e.ctrlKey||e.metaKey))}>{names[key]}</button>)
   const control=(label,key,min,max)=><Range label={label} min={min} max={max} value={layer[key]} onChange={v=>change({[key]:v})}/>
   return <div className={'sk-root '+(live?'sk-live':'')}>
     {!live && <aside>
@@ -165,25 +236,29 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
         <p>Dùng hai PNG trong suốt. Chọn lớp rồi kéo trên ảnh để căn vị trí. Bấm vào eo để đặt chốt, vào tay áo để đặt nhíp sau khi chọn công cụ tương ứng.</p>
         <div className="sk-row">{choices(['base','body'])}</div>
         <div className="sk-row">{choices(['pin','grip'])}</div>
+        <button
+          type="button"
+          aria-pressed={arrangingAll}
+          onClick={()=>setArrangingAll(v=>!v)}
+        >
+          {arrangingAll?'✓ Xong kéo thả tất cả':'✋ Kéo thả tất cả thành phần'}
+        </button>
       </section>
       <section>
         <h3>02 / Ba lựa chọn</h3>
         <nav>
           {slots.map((key,i)=>(
-            <button key={key} aria-pressed={selected===key} onClick={()=>select(key)}>
+            <button key={key} aria-pressed={selectedKeys.includes(key)} onClick={e=>select(key,arrangingAll&&(e.ctrlKey||e.metaKey))}>
               {names[key]}{s.correct===i?' ✓':''}
             </button>
           ))}
         </nav>
         <button
           type="button"
-          aria-pressed={arrangingCards}
-          onClick={()=>{
-            setArrangingCards(v=>!v)
-            if(!slots.includes(selected)) select('left')
-          }}
+          aria-pressed={arrangingAll}
+          onClick={()=>setArrangingAll(v=>!v)}
         >
-          {arrangingCards?'✓ Xong sắp xếp 3 đáp án':'✋ Kéo thả sắp xếp 3 đáp án'}
+          {arrangingAll?'✓ Xong kéo thả tất cả':'✋ Kéo thả tất cả thành phần'}
         </button>
         {check('cards','Hiện ba thẻ phía sau nhân vật')}
         {slots.includes(selected) && <>
@@ -227,50 +302,94 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
         {!s.desk && <StageBackgroundOverlay/>}
         <canvas ref={canvas} width="1080" height="1920" aria-label="Sân khấu xoay giấy"
           onPointerDown={press} onPointerMove={move} onLostPointerCapture={()=>{drag.current=null}}/>
-        {!playing && arrangingCards && slots.map((key,i)=>{
-          const cardItem=s[key]
-          const isSel=selected===key
+        {!playing && arrangingAll && ['base','body',...slots,'pin','grip'].map((key)=>{
+          const item=s[key]
+          if(!item) return null
+          if(slots.includes(key) && !s.cards) return null
+          if(key==='pin' && !s.showPin) return null
+          const isSel=selectedKeys.includes(key)
+          const isPrimary=selected===key
+          const isPoint=key==='pin'||key==='grip'
+          if(isPoint) {
+            return (
+              <div
+                key={key}
+                onPointerDown={e=>startCardDrag(e,key,'move')}
+                onPointerMove={moveCardDrag}
+                onPointerUp={endCardDrag}
+                onLostPointerCapture={()=>{drag.current=null}}
+                className={`absolute z-40 w-9 h-9 rounded-full border-2 border-dashed cursor-move touch-none select-none flex items-center justify-center transition-colors ${
+                  isSel?'border-amber-400 bg-amber-400/30':'border-emerald-400/90 bg-emerald-500/20 hover:border-amber-300'
+                }`}
+                style={{
+                  left:item.x/10.8+'%',
+                  top:item.y/19.2+'%',
+                  transform:'translate(-50%,-50%)'
+                }}
+              >
+                <span className={`absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shadow ${
+                  isSel?'bg-amber-400 text-slate-950':'bg-slate-900/90 text-emerald-200 border border-emerald-400/50'
+                }`}>
+                  {names[key]}
+                </span>
+              </div>
+            )
+          }
           const img=images[key]
-          const ratio=img?img.height/img.width:1
-          const boxW=cardItem.w
-          const boxH=img?Math.round(boxW*(ratio>1?1:ratio)):Math.round(boxW*216/220)
-          const drawW=img&&ratio>1?Math.round(boxW/ratio):boxW
+          const isSlot=slots.includes(key)
+          const slotIdx=slots.indexOf(key)
+          let drawW=item.w
+          let boxH=item.w
+          if(isSlot) {
+            const ratio=img?img.height/img.width:1
+            boxH=img?Math.round(drawW*(ratio>1?1:ratio)):Math.round(drawW*216/220)
+            drawW=img&&ratio>1?Math.round(drawW/ratio):drawW
+          } else if(img) {
+            boxH=Math.round(drawW*img.height/img.width)
+          } else {
+            boxH=Math.round(drawW*0.7)
+          }
           return (
             <div
               key={key}
               onPointerDown={e=>startCardDrag(e,key,'move')}
               onPointerMove={moveCardDrag}
+              onPointerUp={endCardDrag}
               onLostPointerCapture={()=>{drag.current=null}}
-              className={`absolute z-30 cursor-move touch-none select-none rounded-lg border-2 border-dashed transition-colors ${
-                isSel?'border-amber-400 bg-amber-400/15':'border-sky-400/80 bg-sky-400/10 hover:border-amber-300'
+              className={`absolute ${isSlot?'z-30':'z-20'} cursor-move touch-none select-none rounded-lg border-2 border-dashed transition-colors ${
+                isSel?'border-amber-400 bg-amber-400/15':'border-sky-400/75 bg-sky-400/10 hover:border-amber-300'
               }`}
               style={{
-                left:cardItem.x/10.8+'%',
-                top:cardItem.y/19.2+'%',
+                left:item.x/10.8+'%',
+                top:item.y/19.2+'%',
                 width:drawW/10.8+'%',
                 height:boxH/19.2+'%',
-                transform:`translate(-50%,-50%) rotate(${cardItem.angle}deg)`
+                transform:`translate(-50%,-50%) rotate(${item.angle||0}deg)`
               }}
             >
               <span className={`absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shadow ${
                 isSel?'bg-amber-400 text-slate-950':'bg-slate-900/90 text-sky-200 border border-sky-400/50'
               }`}>
-                {names[key]}{s.correct===i?' ✓':''}
+                {names[key]}{isSlot&&s.correct===slotIdx?' ✓':''}
               </span>
-              {isSel && (
+              {isPrimary && selectedKeys.length===1 && (
                 <>
-                  <span
-                    onPointerDown={e=>startCardDrag(e,key,'rotate')}
-                    onPointerMove={moveCardDrag}
-                    onLostPointerCapture={()=>{drag.current=null}}
-                    title="Kéo để xoay góc thẻ"
-                    className="absolute left-0 bottom-0 -translate-x-1/2 translate-y-1/2 w-5 h-5 rounded-full bg-sky-400 text-slate-950 border border-white text-[11px] font-bold grid place-items-center cursor-grab active:cursor-grabbing"
-                  >
-                    ↻
-                  </span>
+                  {isSlot && (
+                    <span
+                      onPointerDown={e=>startCardDrag(e,key,'rotate')}
+                      onPointerMove={moveCardDrag}
+                      onPointerUp={endCardDrag}
+                      onLostPointerCapture={()=>{drag.current=null}}
+                      title="Kéo để xoay góc thẻ"
+                      className="absolute left-0 bottom-0 -translate-x-1/2 translate-y-1/2 w-5 h-5 rounded-full bg-sky-400 text-slate-950 border border-white text-[11px] font-bold grid place-items-center cursor-grab active:cursor-grabbing"
+                    >
+                      ↻
+                    </span>
+                  )}
                   <span
                     onPointerDown={e=>startCardDrag(e,key,'resize')}
                     onPointerMove={moveCardDrag}
+                    onPointerUp={endCardDrag}
                     onLostPointerCapture={()=>{drag.current=null}}
                     title="Kéo để đổi kích thước"
                     className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-5 h-5 rounded bg-amber-400 text-slate-950 border border-white text-[10px] font-bold grid place-items-center cursor-nwse-resize"
@@ -282,17 +401,21 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
             </div>
           )
         })}
-        {!playing && !arrangingCards && <div className="absolute z-30 pointer-events-none rounded-full border-2 border-dashed border-sky-500 shadow-sm"
+        {!playing && !arrangingAll && <div className="absolute z-30 pointer-events-none rounded-full border-2 border-dashed border-sky-500 shadow-sm"
           style={{left:layer.x/10.8+'%',top:layer.y/19.2+'%',width:22,height:22,transform:'translate(-50%,-50%)'}}/>}
-        {!playing && arrangingCards && (
+        {!playing && arrangingAll && (
           <div
             onPointerDown={e=>e.stopPropagation()}
             className="absolute bottom-3 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 whitespace-nowrap px-3 py-1.5 rounded-xl bg-slate-900/90 backdrop-blur-md border border-white/15 text-white text-xs shadow-xl"
           >
-            <span>Kéo để di chuyển · ↻ Xoay · ↘ Đổi cỡ</span>
+            <span>
+              {selectedKeys.length>1
+                ? `Đã chọn ${selectedKeys.length} thành phần · Kéo hoặc dùng phím mũi tên`
+                : 'Giữ Ctrl để chọn nhiều · Kéo di chuyển · ↻ Xoay · ↘ Đổi cỡ'}
+            </span>
             <button
               type="button"
-              onClick={()=>setArrangingCards(false)}
+              onClick={()=>setArrangingAll(false)}
               className="px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold cursor-pointer"
             >
               Xong
