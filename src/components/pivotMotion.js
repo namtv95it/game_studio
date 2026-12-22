@@ -85,7 +85,6 @@ export function mountPivot(canvas,s,images,live,exit) {
     const img=images.desk,k=Math.max(1080/img.width,1920/img.height)
     bg.drawImage(img,(1080-img.width*k)/2,(1920-img.height*k)/2,img.width*k,img.height*k)
   }
-  if(s.cards) for(const key of slots) card(bg,s[key],images[key])
   paper(bg,s.base,images.base)
   const {x,y}=s.pin
   const dx=s.grip.x-x,dy=s.grip.y-y
@@ -110,6 +109,7 @@ export function mountPivot(canvas,s,images,live,exit) {
       c.arc(x,y,26,0,Math.PI*2)
       c.fill()
     }
+    if(s.cards) for(const key of slots) card(c,s[key],images[key])
     if(s.hand!=='off' && reach<1) {
       const gx=x+dx*Math.cos(a)-dy*Math.sin(a)
       const gy=y+dx*Math.sin(a)+dy*Math.cos(a)
