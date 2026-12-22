@@ -806,7 +806,7 @@
 }
 
 .sk-live canvas {
-  cursor: none;
+  cursor: default;
 }
 
 @media (max-width: 860px) {

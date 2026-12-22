@@ -89,7 +89,7 @@ export const initial={
   middle:{x:540,y:720,w:218,text:'B',angle:7,bodyAngle:0},
   right:{x:865,y:932,w:218,text:'A',angle:17,bodyAngle:51},
   correct:0, auto:true, autoOrderMode:'wrong-first', customOrder:[2,1,0], loop:false, speed:70, swing:51, hand:'real',
-  handSize:68,tilt:25, tipX:0, tipY:50, startAngle:0, marker:true, cards:true,showPin:true, desk:false, sound:true, lockBodyPos:false
+  handSize:68,tilt:25, tipX:0, tipY:50, startAngle:0, marker:true, cards:true, linkCardSize:false, showPin:true, desk:false, sound:true, lockBodyPos:false
 }
 const targetBodyAngle=(s,i)=>s[slots[i]]?.bodyAngle??(i-1)*s.swing
 
@@ -157,6 +157,9 @@ function mark(c,p,ok) {
   c.save()
   const pos=markPos(p)
   c.translate(pos.x,pos.y)
+  if(p.markAngle) c.rotate(rad(p.markAngle))
+  const sc=(p.markScale??100)/100
+  if(sc!==1) c.scale(sc,sc)
   const path=new Path2D(ok?'M-62 0 L-16 48 L67 -53':'M-55 -55 L55 55 M55 -55 L-55 55')
   c.lineJoin=c.lineCap='round'
   c.strokeStyle='white'
@@ -257,13 +260,20 @@ export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0
         answer=i
         draw()
         if(s.sound) playPivotSound(i===s.correct)
-        if(step<0) return
-        tween(i===s.correct?1600:1050,()=>{},()=>{
-          if(step<order.length-1) choose(order[step+1],step+1)
-          else if(s.loop) {
-            answer=-1
-            tween(740,t=>{angle=end+(initialAngle-end)*t;reach=1-t},restart)
-          }
+        const showMs=650
+        if(step<0) {
+          tween(showMs,()=>{},()=>{answer=-1;draw()})
+          return
+        }
+        tween(showMs,()=>{},()=>{
+          answer=-1
+          draw()
+          tween(i===s.correct?700:350,()=>{},()=>{
+            if(step<order.length-1) choose(order[step+1],step+1)
+            else if(s.loop) {
+              tween(740,t=>{angle=end+(initialAngle-end)*t;reach=1-t},restart)
+            }
+          })
         })
       })
     })

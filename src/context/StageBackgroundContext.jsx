@@ -1885,9 +1885,15 @@ export function StageBackgroundOverlay({ className = '' }) {
     const updateSize = () => {
       const el = containerRef.current;
       if (el) {
-        const rect = el.getBoundingClientRect();
-        if (rect.width && rect.height) {
-          setDims({ w: rect.width, h: rect.height });
+        const w = el.clientWidth;
+        const h = el.clientHeight;
+        if (w && h) {
+          setDims({ w, h });
+        } else {
+          const rect = el.getBoundingClientRect();
+          if (rect.width && rect.height) {
+            setDims({ w: rect.width, h: rect.height });
+          }
         }
       }
     };

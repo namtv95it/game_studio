@@ -1,6 +1,7 @@
 import {useState,useEffect,useRef} from 'react'
 import {RotateCw,Play,Square,Upload} from 'lucide-react'
 import {StageBackgroundOverlay} from '../context/StageBackgroundContext'
+import {saveLocalImage,loadLocalImage,removeLocalImage} from '../utils/localImageStorage'
 import {surface,loadArt} from './skeletonArt'
 import {point} from './skeletonPlay'
 import {initial,slots,mountPivot,markPos} from './pivotMotion'
@@ -8,7 +9,17 @@ import desk from '../assets/backgrounds/pivot-desk.webp'
 import fox from '../assets/pivot-fox.webp'
 import './SkeletonPuzzle.css'
 
+const STORAGE_META_KEY='paper_pivot_settings_v1'
+const IMAGE_KEYS=['base','body','left','middle','right','desk','custom']
 const names={base:'Phần cố định',body:'Phần xoay',pin:'Chốt xoay',grip:'Điểm kẹp',left:'Trái',middle:'Giữa',right:'Phải'}
+async function imageToCanvas(url) {
+  const img=new Image()
+  img.src=url
+  await img.decode()
+  const c=surface(img.naturalWidth||img.width,img.naturalHeight||img.height)
+  c.getContext('2d').drawImage(img,0,0)
+  return c
+}
 async function image(url) {
   const img=new Image()
   img.src=url
@@ -31,7 +42,26 @@ function Range({label,value,min,max,onChange}) {
 }
 
 export default function PaperPivot({is916Mode:live,setIs916Mode}) {
-  const [s,set]=useState(initial)
+  const [s,set]=useState(()=>{
+    try {
+      const saved=localStorage.getItem(STORAGE_META_KEY)
+      if(saved) {
+        const parsed=JSON.parse(saved)
+        return {
+          ...initial,
+          ...parsed,
+          base:{...initial.base,...(parsed.base||{})},
+          body:{...initial.body,...(parsed.body||{})},
+          pin:{...initial.pin,...(parsed.pin||{})},
+          grip:{...initial.grip,...(parsed.grip||{})},
+          left:{...initial.left,...(parsed.left||{})},
+          middle:{...initial.middle,...(parsed.middle||{})},
+          right:{...initial.right,...(parsed.right||{})},
+        }
+      }
+    } catch {}
+    return initial
+  })
   const [images,update]=useState({})
   const [selected,selectRaw]=useState('body')
   const [selectedKeys,setSelectedKeys]=useState(['body'])
@@ -62,15 +92,37 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
     })
   }
   const patch=p=>set(old=>({...old,...p}))
-  const change=p=>set(old=>({...old,[selected]:{...old[selected],...p}}))
+  const change=p=>set(old=>{
+    if(old.linkCardSize && slots.includes(selected) && p.w!==undefined) {
+      const next={...old,[selected]:{...old[selected],...p}}
+      for(const k of slots) next[k]={...next[k],w:p.w}
+      return next
+    }
+    return {...old,[selected]:{...old[selected],...p}}
+  })
   useEffect(()=>{
     if(live) setPreviewing(false)
     if(live||previewing) setArrangingAll(false)
   },[live,previewing])
   useEffect(()=>{
+    try { localStorage.setItem(STORAGE_META_KEY,JSON.stringify(s)) } catch {}
+  },[s])
+  useEffect(()=>{
     let active=true
-    sample().then(data=>{if(active) update(old=>({...data,...old}))})
-      .catch(()=>{if(active) tell('Không tải được ảnh mẫu. Hãy chọn ảnh của bạn.')})
+    Promise.all([
+      sample().catch(()=>({})),
+      Promise.all(IMAGE_KEYS.map(async key=>{
+        const url=await loadLocalImage('paper_pivot_img_'+key)
+        if(!url) return [key,null]
+        try { return [key,await imageToCanvas(url)] } catch { return [key,null] }
+      }))
+    ]).then(([sampleData,savedEntries])=>{
+      if(!active) return
+      const savedMap=Object.fromEntries(savedEntries.filter(([,val])=>val))
+      update(old=>({...sampleData,...savedMap,...old}))
+    }).catch(()=>{
+      if(active) tell('Không tải được ảnh mẫu. Hãy chọn ảnh của bạn.')
+    })
     return ()=>{active=false}
   },[])
   const previewAngle=!playing&&isAngleTab?(selected==='start'?(s.startAngle??0):(layer.bodyAngle??(slots.indexOf(selected)-1)*s.swing)):0
@@ -124,6 +176,7 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
         if(!file) return
         try {
           const img=await loadArt(file)
+          await saveLocalImage('paper_pivot_img_'+key,file)
           update(old=>({...old,[key]:img}))
           if(key==='desk') patch({desk:true})
           else if(key==='custom') patch({hand:'custom'})
@@ -185,11 +238,11 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
       items,
       startX:p.x,
       startY:p.y,
-      startW:cur?.w,
+      startW:key.startsWith('mark_')?(s[key.slice(5)]?.markScale??100):cur?.w,
       centerX:baseCenter.x,
       centerY:baseCenter.y,
       startPointerAngle:Math.atan2(p.y-baseCenter.y,p.x-baseCenter.x)*180/Math.PI,
-      startCardAngle:cur?.angle??0
+      startCardAngle:key.startsWith('mark_')?(s[key.slice(5)]?.markAngle??0):(cur?.angle??0)
     }
   }
   function moveCardDrag(e) {
@@ -201,13 +254,38 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
     }
     if(mode==='resize') {
       const delta=Math.max(p.x-drag.current.startX,p.y-drag.current.startY)
+      if(key.startsWith('mark_')) {
+        const slotKey=key.slice(5)
+        const markScale=Math.round(Math.max(30,Math.min(250,drag.current.startW+delta*0.8)))
+        set(old=>{
+          if(old.linkCardSize) {
+            const next={...old}
+            for(const k of slots) next[k]={...old[k],markScale}
+            return next
+          }
+          return {...old,[slotKey]:{...old[slotKey],markScale}}
+        })
+        return
+      }
       const w=Math.round(Math.max(40,Math.min(1800,drag.current.startW+delta*2)))
-      set(old=>({...old,[key]:{...old[key],w}}))
+      set(old=>{
+        if(old.linkCardSize && slots.includes(key)) {
+          const next={...old}
+          for(const k of slots) next[k]={...old[k],w}
+          return next
+        }
+        return {...old,[key]:{...old[key],w}}
+      })
     } else if(mode==='rotate') {
       const a=Math.atan2(p.y-drag.current.centerY,p.x-drag.current.centerX)*180/Math.PI
       const delta=((a-drag.current.startPointerAngle+540)%360)-180
       const angle=Math.round(((drag.current.startCardAngle+delta+540)%360)-180)
-      set(old=>({...old,[key]:{...old[key],angle}}))
+      if(key.startsWith('mark_')) {
+        const slotKey=key.slice(5)
+        set(old=>({...old,[slotKey]:{...old[slotKey],markAngle:angle}}))
+      } else {
+        set(old=>({...old,[key]:{...old[key],angle}}))
+      }
     } else {
       const dx=p.x-drag.current.startX
       const dy=p.y-drag.current.startY
@@ -244,6 +322,29 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
       if(toggleOffOnUp) select(key,true)
       else if(collapseOnUp) select(key,false)
     }
+  }
+  function startBodyAngleDrag(e) {
+    if(playing || e.button!==0) return
+    if(document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const p=point(canvas.current,e,false)
+    const startPointerAngle=Math.atan2(p.x-s.pin.x,s.pin.y-p.y)*180/Math.PI
+    drag.current={
+      id:e.pointerId,
+      mode:'bodyAngle',
+      startPointerAngle,
+      startBodyAngle:previewAngle
+    }
+  }
+  function moveBodyAngleDrag(e) {
+    if(playing || drag.current?.id!==e.pointerId || drag.current.mode!=='bodyAngle') return
+    const p=point(canvas.current,e,false)
+    const a=Math.atan2(p.x-s.pin.x,s.pin.y-p.y)*180/Math.PI
+    const delta=((a-drag.current.startPointerAngle+540)%360)-180
+    const bodyAngle=Math.round(Math.max(-180,Math.min(180,drag.current.startBodyAngle+delta)))
+    if(selected==='start') patch({startAngle:bodyAngle})
+    else change({bodyAngle})
   }
   function press(e) {
     if(playing || e.button!==0) return
@@ -303,6 +404,7 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
           {arrangingAll?'✓ Xong kéo thả tất cả':'✋ Kéo thả tất cả thành phần'}
         </button>
         {check('cards','Hiện ba thẻ phía sau nhân vật')}
+        {check('linkCardSize','🔗 Liên kết kích thước 3 đáp án')}
         {selected==='start' && (
           <div className="flex flex-col gap-2">
             <p className="text-xs text-slate-300">Góc xoay ban đầu của ảnh xoay khi bắt đầu Chạy thử hoặc Khởi chạy. Kéo nút ↻ trên sân khấu hoặc chỉnh thanh dưới đây.</p>
@@ -321,14 +423,14 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
             Chọn {names[selected].toLowerCase()} làm đáp án đúng (1/3)
           </label>
           {upload(selected,'Tải ảnh thay thẻ '+names[selected].toLowerCase())}
-          {images[selected]?<button onClick={()=>update({...images,[selected]:null})}>Dùng lại thẻ chữ</button>:
+          {images[selected]?<button onClick={()=>{removeLocalImage('paper_pivot_img_'+selected);update({...images,[selected]:null})}}>Dùng lại thẻ chữ</button>:
           <label className="sk-row">Chữ trên thẻ<input className="bg-slate-800 rounded-lg text-center py-2 w-16" maxLength={5} value={layer.text} onChange={e=>change({text:e.target.value})}/></label>}
           {control('Góc thẻ (°)','angle',-180,180)}
           {control('Góc ảnh xoay (°)','bodyAngle',-180,180)}
           {control('Tọa độ X','x',0,1080)}
           {control('Tọa độ Y','y',0,1920)}
           {control('Kích thước','w',40,1800)}
-          <button type="button" onClick={()=>change({x:initial[selected].x,y:initial[selected].y,w:initial[selected].w,angle:initial[selected].angle,bodyAngle:initial[selected].bodyAngle,markX:undefined,markY:undefined})}>
+          <button type="button" onClick={()=>change({x:initial[selected].x,y:initial[selected].y,w:initial[selected].w,angle:initial[selected].angle,bodyAngle:initial[selected].bodyAngle,markX:undefined,markY:undefined,markAngle:undefined,markScale:undefined})}>
             Đặt lại vị trí {names[selected].toLowerCase()}
           </button>
         </>}
@@ -389,13 +491,8 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
                   top:py/19.2+'%',
                   transform:'translate(-50%,-50%)'
                 }}
-              >
-                <span className={`absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shadow ${
-                  isSel?'bg-amber-400 text-slate-950':'bg-slate-900/90 text-emerald-200 border border-emerald-400/50'
-                }`}>
-                  {names[key]}
-                </span>
-              </div>
+                title={names[key]}
+              />
             )
           }
           const img=images[key]
@@ -438,12 +535,8 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
                 height:boxH/19.2+'%',
                 transform:`translate(-50%,-50%) rotate(${boxRot}deg)`
               }}
+              title={`${bodyLocked?'🔒 ':''}${names[key]}${isSlot&&s.correct===slotIdx?' ✓':''}`}
             >
-              <span className={`absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shadow ${
-                isSel&&!bodyLocked?'bg-amber-400 text-slate-950':'bg-slate-900/90 text-sky-200 border border-sky-400/50'
-              }`}>
-                {bodyLocked?'🔒 ':''}{names[key]}{isSlot&&s.correct===slotIdx?' ✓':''}
-              </span>
               {isPrimary && selectedKeys.length===1 && !bodyLocked && (
                 <>
                   <span
@@ -473,11 +566,33 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
         })}
         {!playing && !arrangingAll && !isAngleTab && <div className="absolute z-30 pointer-events-none rounded-full border-2 border-dashed border-sky-500 shadow-sm"
           style={{left:layer.x/10.8+'%',top:layer.y/19.2+'%',width:22,height:22,transform:'translate(-50%,-50%)'}}/>}
+        {!playing && isAngleTab && (() => {
+          const rad=previewAngle*Math.PI/180
+          const dx=s.body.x-s.pin.x
+          const dy=(s.body.y-190)-s.pin.y
+          const hx=Math.max(40,Math.min(1040,s.pin.x+dx*Math.cos(rad)-dy*Math.sin(rad)))
+          const hy=Math.max(40,Math.min(1880,s.pin.y+dx*Math.sin(rad)+dy*Math.cos(rad)))
+          return (
+            <button
+              type="button"
+              onPointerDown={startBodyAngleDrag}
+              onPointerMove={moveBodyAngleDrag}
+              onPointerUp={()=>{drag.current=null}}
+              onLostPointerCapture={()=>{drag.current=null}}
+              title={selected==='start'?'Kéo để xoay góc khởi đầu':'Kéo để xoay góc ảnh cho lựa chọn này'}
+              className="absolute z-40 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 border-2 border-white text-sm font-bold shadow-lg cursor-grab active:cursor-grabbing touch-none select-none grid place-items-center"
+              style={{left:hx/10.8+'%',top:hy/19.2+'%'}}
+            >
+              ↻
+            </button>
+          )
+        })()}
         {!playing && arrangingAll && s.marker && slots.map((slotKey,idx)=>{
           const mPos=markPos(s[slotKey])
           const markKey='mark_'+slotKey
           const isSel=selectedKeys.includes(markKey)
           const isOk=s.correct===idx
+          const mSize=Math.round(136*((s[slotKey]?.markScale??100)/100))
           return (
             <div
               key={markKey}
@@ -486,7 +601,7 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
               onPointerUp={endCardDrag}
               onLostPointerCapture={()=>{drag.current=null}}
               title={`Kéo để chỉnh vị trí dấu ${isOk?'✓':'✕'} của đáp án ${names[slotKey].toLowerCase()}`}
-              className={`absolute z-40 w-12 h-12 rounded-full border-2 border-dashed cursor-move touch-none select-none flex items-center justify-center transition-colors ${
+              className={`absolute z-40 rounded-full border-2 border-dashed cursor-move touch-none select-none flex items-center justify-center transition-colors ${
                 isSel
                   ? 'border-amber-400 bg-amber-400/25'
                   : isOk
@@ -496,14 +611,35 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
               style={{
                 left:mPos.x/10.8+'%',
                 top:mPos.y/19.2+'%',
-                transform:'translate(-50%,-50%)'
+                width:mSize/10.8+'%',
+                height:mSize/19.2+'%',
+                transform:`translate(-50%,-50%) rotate(${s[slotKey]?.markAngle||0}deg)`
               }}
             >
-              <span className={`absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shadow ${
-                isSel?'bg-amber-400 text-slate-950':isOk?'bg-emerald-600 text-white':'bg-rose-600 text-white'
-              }`}>
-                {isOk?'✓':'✕'} {names[slotKey]}
-              </span>
+              {isSel && selectedKeys.length===1 && (
+                <>
+                  <span
+                    onPointerDown={e=>startCardDrag(e,markKey,'rotate')}
+                    onPointerMove={moveCardDrag}
+                    onPointerUp={endCardDrag}
+                    onLostPointerCapture={()=>{drag.current=null}}
+                    title="Kéo để xoay góc dấu"
+                    className="absolute left-0 bottom-0 -translate-x-1/2 translate-y-1/2 w-5 h-5 rounded-full bg-sky-400 text-slate-950 border border-white text-[11px] font-bold grid place-items-center cursor-grab active:cursor-grabbing"
+                  >
+                    ↻
+                  </span>
+                  <span
+                    onPointerDown={e=>startCardDrag(e,markKey,'resize')}
+                    onPointerMove={moveCardDrag}
+                    onPointerUp={endCardDrag}
+                    onLostPointerCapture={()=>{drag.current=null}}
+                    title="Kéo để đổi kích thước dấu"
+                    className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-5 h-5 rounded bg-amber-400 text-slate-950 border border-white text-[10px] font-bold grid place-items-center cursor-nwse-resize"
+                  >
+                    ↘
+                  </span>
+                </>
+              )}
             </div>
           )
         })}
