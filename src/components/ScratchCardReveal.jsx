@@ -316,6 +316,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
 
   const [imageBox, setImageBox] = useState(initialMeta?.imageBox ?? { width: 442, height: 590, x: 0, y: 120 });
   const [bluePanel, setBluePanel] = useState(initialMeta?.bluePanel ?? { width: 442, height: 590, x: 0, y: 120, color: DEFAULT_BLUE });
+  const [enableBluePanel, setEnableBluePanel] = useState(initialMeta?.enableBluePanel ?? true);
   const [cornerText, setCornerText] = useState(() => initialMeta?.cornerText ?? DEFAULT_CORNER_TEXT);
 
   // Frosted / wipe settings
@@ -388,6 +389,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
           topItems,
           imageBox,
           bluePanel,
+          enableBluePanel,
           cornerText,
           glassStyleId,
           glassLabel,
@@ -409,7 +411,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     } catch {
       // Ignore quota errors
     }
-  }, [pcStageRotation, darkStage, coverMode, coverTintColor, showChoices, topItems, imageBox, bluePanel, cornerText, glassStyleId, glassLabel, glassOpacity, brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushSoftness, brushFeatherRange, brushOffsetX, brushOffsetY, fadeDurationMs, wipeTool, toolSize]);
+  }, [pcStageRotation, darkStage, coverMode, coverTintColor, showChoices, topItems, imageBox, bluePanel, enableBluePanel, cornerText, glassStyleId, glassLabel, glassOpacity, brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushSoftness, brushFeatherRange, brushOffsetX, brushOffsetY, fadeDurationMs, wipeTool, toolSize]);
 
   React.useLayoutEffect(() => {
     const updateScale = () => {
@@ -1367,6 +1369,16 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                   ))}
                 </div>
 
+                <label className="flex items-center gap-2 pt-1 text-[11px] font-semibold text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={enableBluePanel}
+                    onChange={(e) => setEnableBluePanel(e.target.checked)}
+                    className="accent-sky-400 cursor-pointer"
+                  />
+                  <span>Hiện nền xanh phía sau</span>
+                </label>
+
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] text-slate-300">Màu nền sau</span>
                   <div className="flex items-center gap-1">
@@ -1725,7 +1737,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
             }}
           >
             {/* Blue Panel (clips reveal & cover images inside its bounds) */}
-            <div className="absolute overflow-hidden" style={{ ...boxToStyle(bluePanel), backgroundColor: bluePanel.color }}>
+            <div className="absolute overflow-hidden" style={{ ...boxToStyle(bluePanel), backgroundColor: enableBluePanel ? bluePanel.color : 'transparent' }}>
               {(() => {
                 const relStyle = {
                   width: imageBox.width,

@@ -7,7 +7,6 @@ import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.png';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
-import handKatanaRightImg from '../assets/dual-bar/hand-katana-right.png';
 import realHandImg from '../assets/dual-bar/tay-that-cam-gay.png';
 import rollerBarHandImg from '../assets/dual-bar/roller-bar-hand.png';
 import rollerPaintImg from '../assets/dual-bar/roller-paint.png';
@@ -274,8 +273,20 @@ const dualBarRodModules = import.meta.glob('../assets/dual-bar/rod-*.webp', {
 });
 const rodAsset = (id) => dualBarRodModules[`../assets/dual-bar/rod-${id}.webp`];
 
+const dualBarRollerModules = import.meta.glob('../assets/dual-bar/roller-*.webp', {
+  eager: true,
+  import: 'default',
+});
+const rollerAsset = (id) => dualBarRollerModules[`../assets/dual-bar/roller-${id}.webp`];
+
 const ROD_PRESETS = [
-  { id: 'hand_katana', group: '2d', label: 'Tay cầm kiếm', src: handKatanaRightImg, width: 342, height: 1024, edge: 29 },
+  { id: 'katana-jade', group: '2d', label: 'Katana rồng ngọc bích', src: rodAsset('katana-jade'), width: 724, height: 2172, edge: 99 },
+  { id: 'katana-lava', group: '2d', label: 'Kiếm dung nham', src: rodAsset('katana-lava'), width: 724, height: 2172, edge: 82 },
+  { id: 'katana-mint', group: '2d', label: 'Katana kẹo bạc hà', src: rodAsset('katana-mint'), width: 724, height: 2172, edge: 101 },
+  { id: 'katana-galaxy', group: '2d', label: 'Kiếm thiên hà', src: rodAsset('katana-galaxy'), width: 724, height: 2172, edge: 91 },
+  { id: 'katana-vertical', group: '2d', label: 'Katana thẳng đứng', src: rodAsset('katana-vertical'), width: 724, height: 2172, edge: 110 },
+  { id: 'katana-thunder', group: '2d', label: 'Katana sấm sét', src: rodAsset('katana-thunder'), width: 724, height: 2172, edge: 111 },
+  { id: 'katana-ice', group: '2d', label: 'Katana băng giá', src: rodAsset('katana-ice'), width: 724, height: 2172, edge: 107 },
   { id: 'baguette-2d', group: '2d', label: 'Baguette vàng', src: rodAsset('baguette-2d'), width: 724, height: 2172, edge: 36 },
   { id: 'toothbrush-2d', group: '2d', label: 'Bàn chải', src: rodAsset('toothbrush-2d'), width: 724, height: 2172, edge: 42 },
   { id: 'pencil-2d', group: '2d', label: 'Bút chì vàng', src: rodAsset('pencil-2d'), width: 724, height: 2172, edge: 114 },
@@ -417,11 +428,19 @@ const ROLLER_PRESETS = [
   { id: 'bar_hand', label: 'Con lăn thanh ngang', src: rollerBarHandImg, anchorPct: 5.55 },
   { id: 'paint_roller', label: 'Con lăn sơn 1 tay', src: rollerPaintImg, anchorPct: 7.85 },
   { id: 'bar_real', label: 'Thanh ngang (Tay thật)', src: rollerBarRealImg, anchorPct: 5.48 },
-  { id: 'paint_real', label: 'Con lăn sơn (Tay thật)', src: rollerPaintRealImg, anchorPct: 7.8 }
+  { id: 'paint_real', label: 'Con lăn sơn (Tay thật)', src: rollerPaintRealImg, anchorPct: 7.8 },
+  { id: 'roller-lava', label: 'Con lăn dung nham đen', src: rollerAsset('lava'), anchorPct: 4.42 },
+  { id: 'roller-ice', label: 'Thanh băng tuyết', src: rollerAsset('ice'), anchorPct: 4.37 },
+  { id: 'roller-mint', label: 'Thanh lăn kẹo bạc hà', src: rollerAsset('mint'), anchorPct: 4.47 },
+  { id: 'roller-lightning', label: 'Con lăn sét vàng', src: rollerAsset('lightning'), anchorPct: 4.37 },
+  { id: 'roller-jade', label: 'Con lăn rồng ngọc bích', src: rollerAsset('jade'), anchorPct: 4.56 },
+  { id: 'roller-galaxy', label: 'Con lăn thiên hà tím', src: rollerAsset('galaxy'), anchorPct: 4.38 },
+  { id: 'roller-xmas', label: 'Con lăn Giáng sinh', src: rollerAsset('xmas'), anchorPct: 4.01 },
 ];
 
 function RollerFrameGraphic({
   rollerLocalY,
+  rollerLineOffsetYPx = 0,
   rollerScalePct,
   rollerOffsetXPx,
   rollerOffsetYPx,
@@ -466,13 +485,13 @@ function RollerFrameGraphic({
         </div>
       )}
 
-      {/* Entire roller image moves as one unit along the rotated axis */}
+      {/* Entire roller image moves as one unit along the rotated axis (independent of cut-line offset) */}
       <div
         onPointerDown={onDragStart}
         className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing"
         style={{
           left: `calc(50% + ${rollerOffsetXPx}px)`,
-          top: `${rollerLocalY}px`,
+          top: `${rollerLocalY - rollerLineOffsetYPx}px`,
           width: `${rollerScalePct}%`,
           transform: `translate(-50%, calc(-${activePreset.anchorPct}% + ${rollerOffsetYPx}px))`,
         }}
@@ -512,6 +531,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
 
   const [choices, setChoices] = useState([null, null]);
   const [showChoices, setShowChoices] = useState(initialMeta?.showChoices ?? true);
+  const [enableBluePanel, setEnableBluePanel] = useState(initialMeta?.enableBluePanel ?? true);
   const [cornerText, setCornerText] = useState(() => initialMeta?.cornerText ?? DEFAULT_CORNER_TEXT);
   const [topItems, setTopItems] = useState(() => initialMeta?.topItems ?? TOP_ITEMS.map(defaultItem));
   const [selected, setSelected] = useState(0);
@@ -588,9 +608,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     else setImageOffset(offset);
   };
   const [rodPreset, setRodPreset] = useState(
-    initialMeta?.rodPreset && initialMeta.rodPreset !== 'neon' && initialMeta.rodPreset !== 'wood'
+    initialMeta?.rodPreset && initialMeta.rodPreset !== 'neon' && initialMeta.rodPreset !== 'wood' && initialMeta.rodPreset !== 'hand_katana'
       ? initialMeta.rodPreset
-      : 'hand_katana'
+      : 'katana-jade'
   );
   const [rodPresetsExpanded, setRodPresetsExpanded] = useState(false);
   const [revealMode, setRevealMode] = useState(initialMeta?.revealMode ?? 'rods'); // 'rods' | 'roller'
@@ -691,7 +711,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           coverTintColor,
           imageWidthPct,
           imageAspect,
-          rodFrame, imageOffset, blue, darkStage, rodBase,
+          rodFrame, imageOffset, blue, enableBluePanel, darkStage, rodBase,
           cornerText,
           pcStageRotation,
           rodPreset,
@@ -725,7 +745,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     coverTintColor,
     imageWidthPct,
     imageAspect,
-    rodFrame, imageOffset, blue, darkStage, rodBase,
+    rodFrame, imageOffset, blue, enableBluePanel, darkStage, rodBase,
     cornerText,
     pcStageRotation,
     rodPreset,
@@ -843,9 +863,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       [1720, 0.15],
       [2050, 0.6],
       [2350, 0],
-      [2850, 0],
     ];
-    const TEASE_CYCLE = 2850;
+    const TEASE_CYCLE = 2350;
     const downMs = Math.max(50, openDurationMs);
     const upMs = Math.max(50, closeDurationMs);
     let phase = tease ? 'tease' : 'down';
@@ -1066,12 +1085,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     if (!groupAll && index !== undefined) setSelected(index);
     dragInfoRef.current = {
       mode: 'layout', resize: e.target.dataset.resize === 'true',
+      rollerLine: e.target.closest('[data-roller-line="true"]') !== null,
       groupAll,
       groupBounds: groupAll ? getTopGroupBounds(topItems) : null,
       itemsSnapshot: groupAll ? topItems.map(it => ({...it})) : null,
       index, item: !groupAll ? topItems[index] : null,
       x: e.clientX, y: e.clientY, position, size: imageWidthPct,
       rollerScale: rollerScalePct, rollerX: rollerOffsetXPx, rollerY: rollerOffsetYPx,
+      rollerLineY: rollerLineOffsetYPx,
       rodSize: rodSizePct, rodOffsetY: rodOffsetYPx, rodSlitOffset: rodSlitOffsetPx
     };
   };
@@ -1132,7 +1153,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
         const rad = (rollerAngleDeg * Math.PI) / 180;
         const localX = x * Math.cos(rad) + y * Math.sin(rad);
         const localY = -x * Math.sin(rad) + y * Math.cos(rad);
-        if (info.resize) {
+        if (info.rollerLine) {
+          setRollerLineOffsetYPx(clamp(Math.round(info.rollerLineY + localY), -200, 200));
+        } else if (info.resize) {
           const deltaScale = (200 * localX) / Math.max(80, imageWidth);
           setRollerScalePct(clamp(info.rollerScale + deltaScale, 50, 200));
         } else {
@@ -1296,8 +1319,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       {!is916Mode && (
         <aside
           className={`${
-            mobileTab === 'stage' ? 'hidden md:flex' : 'flex'
-          } w-full md:w-[375px] flex-1 md:flex-none min-h-0 bg-slate-900/95 border-r border-slate-800 flex-col overflow-y-auto p-3.5 gap-3 shrink-0 custom-scrollbar`}
+            mobileTab === 'images' ? 'flex' : 'hidden md:flex'
+          } w-full md:w-[355px] flex-1 md:flex-none min-h-0 bg-slate-900/95 border-r border-slate-800 flex-col overflow-y-auto p-3.5 gap-3 shrink-0 custom-scrollbar`}
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
@@ -1495,6 +1518,15 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   </div>
                   {editBlue ? (
                     <>
+                      <label className="flex items-center gap-2 text-xs text-slate-200 font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="accent-sky-500 cursor-pointer"
+                          checked={enableBluePanel}
+                          onChange={(e) => setEnableBluePanel(e.target.checked)}
+                        />
+                        Hiện nền xanh phía sau
+                      </label>
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <label className="flex items-center gap-2 flex-1">
@@ -1700,11 +1732,412 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
             )}
           </div>
 
+        </aside>
+      )}
+
+      {/* RIGHT STAGE PREVIEW / 9:16 FULLSCREEN */}
+      <div
+        ref={stageWrapperRef}
+        className={`${
+          !is916Mode && mobileTab !== 'stage' ? 'hidden md:flex' : 'flex'
+        } items-center justify-center overflow-hidden ${
+          is916Mode
+            ? 'fixed inset-0 w-full h-[100dvh] z-50 bg-slate-950'
+            : 'flex-1 min-h-0 w-full relative bg-slate-950 p-2 sm:p-4'
+        }`}
+      >
+        <div
+          ref={stageBoxRef}
+          onDoubleClick={is916Mode ? exitStage : undefined}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+          onWheel={handleWheel}
+          className={`relative overflow-hidden flex items-center justify-center touch-none ${
+            is916Mode
+              ? 'w-full h-full'
+              : 'transition-all duration-300 rounded-2xl border border-slate-700/90 shadow-2xl'
+          }`}
+          style={{
+            backgroundColor: is916Mode ? '#000' : '#0f172a',
+            touchAction: 'none',
+            ...(is916Mode
+              ? {}
+              : {
+                  width: `${Math.round((isPortraitStage ? 540 : 960) * stageScale)}px`,
+                  height: `${Math.round((isPortraitStage ? 960 : 540) * stageScale)}px`
+                })
+          }}
+        >
+          {!darkStage && <StageBackgroundOverlay />}
+
+          {/* 540x960 CANVAS */}
+          <div
+            className="relative z-10 shrink-0 flex items-center justify-center overflow-hidden"
+            style={{
+              backgroundImage: darkStage ? 'url(' + darkTexture + ')' : undefined,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              width: '540px',
+              height: '960px',
+              transform: `rotate(${isPortraitStage ? 0 : -90}deg) scale(${stageScale})`,
+              transformOrigin: 'center center'
+            }}
+          >
+            <div className={`absolute overflow-hidden ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`}
+              onPointerDown={e => startDrag(e, 'symmetric')}
+              style={{...blueStyle, backgroundColor: enableBluePanel ? panelColor : 'transparent'}}>
+              <BluePanelCornerTextOverlay
+                config={cornerText}
+                zIndexClass="z-[25]"
+                is916Mode={is916Mode}
+                onStartEdit={() => {
+                  setActiveSection('images');
+                  setEditBlue(true);
+                  setTimeout(() => {
+                    document.getElementById('corner-text-settings')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }, 50);
+                }}
+                onChangeText={(text) => setCornerText((prev) => ({ ...prev, text }))}
+              />
+            </div>
+            <div className={`absolute ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`} style={imageStyle}
+              onPointerDown={e => startDrag(e, 'symmetric')}>
+              {/* COVER LAYER (outside the 2 rods) */}
+              <div className="absolute inset-0 overflow-hidden isolate" style={{clipPath: arranging && !arrangingRoller && !arrangingRods ? 'inset(100%)' : coverClipPath}}>
+                <img
+                  src={coverMode === 'custom' ? coverImage : revealImage}
+                  alt="Lớp phủ ngoài"
+                  className="w-full h-full object-contain pointer-events-none select-none"
+                  style={
+                    coverMode === 'auto_dark'
+                      ? { filter: 'brightness(0.28) contrast(1.15)' }
+                      : coverMode === 'auto_bw'
+                        ? { filter: 'grayscale(1) brightness(0.55) contrast(1.2)' }
+                        : undefined
+                  }
+                />
+                {coverMode === 'auto_tint' && (
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      backgroundColor: coverTintColor,
+                      opacity: 0.72,
+                      mixBlendMode: 'multiply',
+                      maskImage: `url("${revealImage}")`,
+                      maskSize: 'contain',
+                      maskPosition: 'center',
+                      maskRepeat: 'no-repeat'
+                    }}
+                  />
+                )}
+              </div>
+
+              {/* Both PNGs share the same geometry and expose the independent background. */}
+              <div
+                className="absolute inset-0 overflow-hidden pointer-events-none"
+                style={{
+                  clipPath: arranging && !arrangingRoller && !arrangingRods ? 'none' : revealClipPath
+                }}
+              >
+                <img
+                  src={revealImage}
+                  alt="Ảnh màu bên dưới"
+                  className="w-full h-full object-contain pointer-events-none select-none"
+                />
+              </div>
+
+            </div>
+            {showChoices && topItems.map((item, i) => item.visible && (
+              <div key={i} className="absolute z-[5] pointer-events-none grid place-items-center"
+                style={itemStyle(i, item)}>
+                {i < 2 ? <img className="absolute inset-0 w-full h-full object-contain"
+                  src={choices[i] || revealImage} alt={TOP_ITEMS[i].name} /> :
+                  <span
+                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center"
+                    style={{fontSize: 37 * item.size / 100, lineHeight: 1}}
+                  >
+                    {item.icon || TOP_ITEMS[i].icon}
+                  </span>}
+              </div>
+            ))}
+            <div
+              ref={imageAreaRef}
+              hidden={arranging && !arrangingRoller && !arrangingRods}
+              className={revealMode === 'roller' ? 'absolute z-20 pointer-events-none' : 'relative z-20 shrink-0 pointer-events-none'}
+              style={
+                revealMode === 'roller'
+                  ? imageStyle
+                  : { width: travelWidth, height: rodFrame.height, left: rodCenter - 270 }
+              }
+            >
+              {revealMode === 'roller' ? (
+                <RollerFrameGraphic
+                  rollerLocalY={rollerLocalY}
+                  rollerLineOffsetYPx={rollerLineOffsetYPx}
+                  rollerScalePct={rollerScalePct}
+                  rollerOffsetXPx={rollerOffsetXPx}
+                  rollerOffsetYPx={rollerOffsetYPx}
+                  rollerAngleDeg={rollerAngleDeg}
+                  rollerPreset={rollerPreset}
+                  glowEnabled={glowEnabled}
+                  glowColor={glowColor}
+                  showLineGuide={false}
+                  onDragStart={(e) => startDrag(e, 'roller')}
+                />
+              ) : (
+                <>
+              {/* Subtle inner glow edges along the reveal slit */}
+              {glowEnabled && (
+                <>
+                  <div
+                    className="pointer-events-none absolute top-0 bottom-0 w-[3px] -translate-x-1/2 z-20"
+                    style={{
+                      left: `${effectiveLeftPct}%`,
+                      backgroundColor: glowColor,
+                      boxShadow: `0 0 14px 2px ${glowColor}`
+                    }}
+                  />
+                  <div
+                    className="pointer-events-none absolute top-0 bottom-0 w-[3px] -translate-x-1/2 z-20"
+                    style={{
+                      left: `${effectiveRightPct}%`,
+                      backgroundColor: glowColor,
+                      boxShadow: `0 0 14px 2px ${glowColor}`
+                    }}
+                  />
+                </>
+              )}
+
+              {/* LEFT ROD */}
+              <div
+                onPointerDown={(e) => startDrag(e, 'left')}
+                className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing"
+                style={{
+                  left: `${effectiveLeftPct}%`,
+                  top: rodOffsetYPx + (motion?.left ?? 0),
+                  width: rodBase.width,
+                  height: rodHeight,
+                  transformOrigin: `${rodBase.width - inset}px 0`,
+                  transform: `translateX(${inset - rodBase.width}px) scale(${stretchX}, ${stretchY})`
+                }}
+              >
+                <RodGraphic
+                  preset={rodPreset}
+                  hand={hand}
+                  side="left"
+                  glowColor={glowColor}
+                  glowEnabled={glowEnabled}
+                  customRodImg={customRodImage}
+                />
+              </div>
+
+              {/* RIGHT ROD */}
+              <div
+                onPointerDown={(e) => startDrag(e, 'right')}
+                className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing"
+                style={{
+                  left: `${effectiveRightPct}%`,
+                  top: rodOffsetYPx + (motion?.right ?? 0),
+                  width: rodBase.width,
+                  height: rodHeight,
+                  transformOrigin: `${inset}px 0`,
+                  transform: `translateX(${-inset}px) scale(${stretchX}, ${stretchY})`
+                }}
+              >
+                <RodGraphic
+                  preset={rodPreset}
+                  hand={hand}
+                  side="right"
+                  glowColor={glowColor}
+                  glowEnabled={glowEnabled}
+                  customRodImg={customRodImage}
+                />
+              </div>
+                </>
+              )}
+            </div>
+            {arrangingTopAll && (() => {
+              const gb = getTopGroupBounds(topItems);
+              return (
+                <div className="absolute inset-0 z-40 cursor-move touch-none" onPointerDown={e => beginLayoutDrag(e, undefined, true)}>
+                  {topItems.map((item, i) => item.visible && (
+                    <div key={i} className="absolute pointer-events-none"
+                      style={{...itemStyle(i, item), outline: '1px dashed #34d39980'}} />
+                  ))}
+                  {gb && (
+                    <div
+                      className="absolute border-2 border-dashed border-emerald-400 outline outline-slate-900/50"
+                      style={{ left: gb.left, top: gb.top, width: gb.width, height: gb.height }}
+                    >
+                      <span
+                        data-resize="true"
+                        className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-emerald-500 text-slate-950 font-bold border-2 border-white grid place-items-center cursor-nwse-resize"
+                      >
+                        ↘
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+            {arrangingTop && !arrangingTopAll && topItems.map((item, i) => item.visible && (
+              <div key={i} className="absolute z-40 cursor-move touch-none"
+                style={{...itemStyle(i, item), outline: selected === i ? '2px dashed #38bdf8' : '1px dashed #ffffff80'}}
+                onPointerDown={e => beginLayoutDrag(e, i)}>
+                {selected === i && <span data-resize="true"
+                  className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize">↘</span>}
+              </div>
+            ))}
+            {arranging && !arrangingTop && (
+              <div className="absolute inset-0 z-40 cursor-move touch-none" onPointerDown={beginLayoutDrag}>
+                {arrangingRods ? (() => {
+                  const stageOffsetX = rodCenter - travelWidth / 2;
+                  const stageOffsetY = (960 - rodFrame.height) / 2;
+                  const slitLeftX = stageOffsetX + (effectiveLeftPct / 100) * travelWidth;
+                  const slitRightX = stageOffsetX + (effectiveRightPct / 100) * travelWidth;
+                  const boxW = rodBase.width * stretchX;
+                  const boxH = rodHeight * stretchY;
+                  const boxLeft = slitRightX - inset * stretchX;
+                  const boxTop = stageOffsetY + rodOffsetYPx;
+                  return (
+                    <>
+                      <div
+                        className="pointer-events-none absolute top-0 bottom-0 w-0.5 border-l-2 border-dashed border-rose-400/90"
+                        style={{ left: slitLeftX }}
+                      />
+                      <div
+                        className="pointer-events-none absolute top-0 bottom-0 w-0.5 border-l-2 border-dashed border-rose-400/90"
+                        style={{ left: slitRightX }}
+                      />
+                      <div
+                        className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
+                        style={{ left: boxLeft, top: boxTop, width: boxW, height: boxH }}
+                      >
+                        <span
+                          data-resize="true"
+                          className="pointer-events-auto absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize"
+                        >
+                          ↘
+                        </span>
+                      </div>
+                    </>
+                  );
+                })() : arrangingRoller ? (() => {
+                  const activePreset = ROLLER_PRESETS.find((p) => p.id === rollerPreset) || ROLLER_PRESETS[0];
+                  const boxW = (imageWidth * rollerScalePct) / 100;
+                  const boxH = Math.round(boxW * (2000 / 666));
+                  const boxLeft = imageStyle.left + imageWidth / 2 + rollerOffsetXPx - boxW / 2;
+                  const boxTop = imageStyle.top + (rollerLocalY - rollerLineOffsetYPx) - (activePreset.anchorPct / 100) * boxH + rollerOffsetYPx;
+                  return (
+                    <div
+                      className="absolute inset-0 pointer-events-none"
+                      style={{
+                        transform: `rotate(${rollerAngleDeg}deg)`,
+                        transformOrigin: `${imageStyle.left + imageWidth / 2}px ${imageStyle.top + imageHeight / 2}px`,
+                      }}
+                    >
+                      <div
+                        className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
+                        style={{ left: boxLeft, top: boxTop, width: boxW, height: boxH }}
+                      >
+                        <span
+                          data-resize="true"
+                          className="pointer-events-auto absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize"
+                        >
+                          ↘
+                        </span>
+                      </div>
+                      <div
+                        data-roller-line="true"
+                        title="Kéo lên / xuống để chỉnh riêng vị trí đường lộ ảnh"
+                        className="pointer-events-auto absolute z-40 py-2 -translate-y-1/2 cursor-ns-resize"
+                        style={{
+                          left: imageStyle.left - 36,
+                          width: imageWidth + 72,
+                          top: imageStyle.top + rollerLocalY,
+                        }}
+                      >
+                        <div className="border-t-2 border-dashed border-amber-400 relative">
+                          <span className="absolute right-0 -top-6 px-2 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-bold whitespace-nowrap shadow">
+                            ↕ Đường lộ ảnh
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })() : (
+                  <div className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
+                    style={editBlue ? blueStyle : imageStyle}>
+                    <span data-resize="true" className="absolute right-0 bottom-0 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize">↘</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {arranging && (
+            <div className="absolute bottom-3 z-50 flex items-center gap-3 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs">
+              <span>Kéo {arrangingTop ? 'ảnh hoặc emoji' : arrangingRoller ? 'con lăn' : arrangingRods ? 'hai que' : editBlue ? 'nền' : 'ảnh'} để di chuyển · Kéo góc để đổi cỡ</span>
+              <button type="button" onClick={() => setEditing(false)} className="px-3 py-2 rounded-lg bg-sky-600 font-bold cursor-pointer">Xong</button>
+            </div>
+          )}
+          {/* Floating Stage Controls */}
+          {!arranging && !is916Mode && (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 whitespace-nowrap bg-slate-900/85 backdrop-blur-md px-2 py-1.5 rounded-full border border-white/15 shadow-xl"
+            >
+              <button
+                type="button"
+                onClick={toggleTake}
+                title="Nhứ liên tục hoặc dừng (P)"
+                className="px-2 py-1 rounded-full bg-sky-600 text-white text-[11px] font-bold cursor-pointer"
+              >
+                {motion ? 'Dừng' : 'Nhứ (P)'}
+              </button>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                title="Khép 2 que về giữa (R)"
+              >
+                <RotateCcw size={12} /> {revealMode === 'roller' ? 'Lăn lên' : 'Khép lại'}
+              </button>
+              <span className="text-[11px] font-bold text-sky-300 tabular-nums w-10 text-center">
+                {currentOpenPct}%
+              </span>
+              <button
+                type="button"
+                onClick={openAndReturn}
+                title="Tách hết rồi khép lại (Phím cách hoặc T)"
+                className="px-3 py-1 rounded-full bg-gradient-to-r from-sky-500 to-cyan-500 text-white text-[11px] font-bold cursor-pointer shadow"
+              >
+                Tách hết (Phím cách)
+              </button>
+              <button
+                type="button"
+                onClick={() => setIs916Mode(true)}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                title="Khởi chạy để quay video"
+              >
+                <Maximize2 size={13} />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* RIGHT SIDEBAR (SECTION 2) */}
+      {!is916Mode && (
+        <aside
+          className={`${
+            mobileTab === 'settings' ? 'flex' : 'hidden md:flex'
+          } w-full md:w-[355px] flex-1 md:flex-none min-h-0 bg-slate-900/95 border-l border-slate-800 flex-col overflow-y-auto p-3.5 gap-3 shrink-0 custom-scrollbar`}
+        >
           {/* SECTION 2: RODS & BEHAVIOR */}
           <div
-            className={`${
-              mobileTab === 'images' ? 'hidden md:block' : 'block'
-            } bg-slate-900/60 border border-slate-700/80 rounded-2xl overflow-hidden shrink-0`}
+            className={`block bg-slate-900/60 border border-slate-700/80 rounded-2xl overflow-hidden shrink-0`}
           >
             <button
               type="button"
@@ -1717,7 +2150,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               <span className="text-xs text-slate-400">{activeSection === 'rods' ? '▲' : '▼'}</span>
             </button>
 
-            {(activeSection === 'rods' || mobileTab === 'settings') && (
+            {true && (
               <div className="p-3.5 pt-2 md:pt-0 flex flex-col gap-3 text-xs">
                 {/* Chọn kiểu tách: 2 Que Tách Ngang | Con Lăn Dọc */}
                 <div className="flex flex-col gap-1.5">
@@ -2079,382 +2512,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           </div>
         </aside>
       )}
-
-      {/* RIGHT STAGE PREVIEW / 9:16 FULLSCREEN */}
-      <div
-        ref={stageWrapperRef}
-        className={`${
-          !is916Mode && mobileTab !== 'stage' ? 'hidden md:flex' : 'flex'
-        } items-center justify-center overflow-hidden ${
-          is916Mode
-            ? 'fixed inset-0 w-full h-[100dvh] z-50 bg-slate-950'
-            : 'flex-1 min-h-0 w-full relative bg-slate-950 p-2 sm:p-4'
-        }`}
-      >
-        <div
-          ref={stageBoxRef}
-          onDoubleClick={is916Mode ? exitStage : undefined}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerEnd}
-          onPointerCancel={handlePointerEnd}
-          onWheel={handleWheel}
-          className={`relative overflow-hidden flex items-center justify-center touch-none ${
-            is916Mode
-              ? 'w-full h-full'
-              : 'transition-all duration-300 rounded-2xl border border-slate-700/90 shadow-2xl'
-          }`}
-          style={{
-            backgroundColor: is916Mode ? '#000' : '#0f172a',
-            touchAction: 'none',
-            ...(is916Mode
-              ? {}
-              : {
-                  width: `${Math.round((isPortraitStage ? 540 : 960) * stageScale)}px`,
-                  height: `${Math.round((isPortraitStage ? 960 : 540) * stageScale)}px`
-                })
-          }}
-        >
-          {!darkStage && <StageBackgroundOverlay />}
-
-          {/* 540x960 CANVAS */}
-          <div
-            className="relative z-10 shrink-0 flex items-center justify-center overflow-hidden"
-            style={{
-              backgroundImage: darkStage ? 'url(' + darkTexture + ')' : undefined,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-              width: '540px',
-              height: '960px',
-              transform: `rotate(${isPortraitStage ? 0 : -90}deg) scale(${stageScale})`,
-              transformOrigin: 'center center'
-            }}
-          >
-            <div className={`absolute overflow-hidden ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`}
-              onPointerDown={e => startDrag(e, 'symmetric')}
-              style={{...blueStyle, backgroundColor: panelColor}}>
-              <BluePanelCornerTextOverlay
-                config={cornerText}
-                zIndexClass="z-[25]"
-                is916Mode={is916Mode}
-                onStartEdit={() => {
-                  setActiveSection('images');
-                  setEditBlue(true);
-                  setTimeout(() => {
-                    document.getElementById('corner-text-settings')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  }, 50);
-                }}
-                onChangeText={(text) => setCornerText((prev) => ({ ...prev, text }))}
-              />
-            </div>
-            <div className={`absolute ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`} style={imageStyle}
-              onPointerDown={e => startDrag(e, 'symmetric')}>
-              {/* COVER LAYER (outside the 2 rods) */}
-              <div className="absolute inset-0 overflow-hidden isolate" style={{clipPath: arranging && !arrangingRoller && !arrangingRods ? 'inset(100%)' : coverClipPath}}>
-                <img
-                  src={coverMode === 'custom' ? coverImage : revealImage}
-                  alt="Lớp phủ ngoài"
-                  className="w-full h-full object-contain pointer-events-none select-none"
-                  style={
-                    coverMode === 'auto_dark'
-                      ? { filter: 'brightness(0.28) contrast(1.15)' }
-                      : coverMode === 'auto_bw'
-                        ? { filter: 'grayscale(1) brightness(0.55) contrast(1.2)' }
-                        : undefined
-                  }
-                />
-                {coverMode === 'auto_tint' && (
-                  <div
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                      backgroundColor: coverTintColor,
-                      opacity: 0.72,
-                      mixBlendMode: 'multiply',
-                      maskImage: `url("${revealImage}")`,
-                      maskSize: 'contain',
-                      maskPosition: 'center',
-                      maskRepeat: 'no-repeat'
-                    }}
-                  />
-                )}
-              </div>
-
-              {/* Both PNGs share the same geometry and expose the independent background. */}
-              <div
-                className="absolute inset-0 overflow-hidden pointer-events-none"
-                style={{
-                  clipPath: arranging && !arrangingRoller && !arrangingRods ? 'none' : revealClipPath
-                }}
-              >
-                <img
-                  src={revealImage}
-                  alt="Ảnh màu bên dưới"
-                  className="w-full h-full object-contain pointer-events-none select-none"
-                />
-              </div>
-
-            </div>
-            {showChoices && topItems.map((item, i) => item.visible && (
-              <div key={i} className="absolute z-[5] pointer-events-none grid place-items-center"
-                style={itemStyle(i, item)}>
-                {i < 2 ? <img className="absolute inset-0 w-full h-full object-contain"
-                  src={choices[i] || revealImage} alt={TOP_ITEMS[i].name} /> :
-                  <span
-                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center"
-                    style={{fontSize: 37 * item.size / 100, lineHeight: 1}}
-                  >
-                    {item.icon || TOP_ITEMS[i].icon}
-                  </span>}
-              </div>
-            ))}
-            <div
-              ref={imageAreaRef}
-              hidden={arranging && !arrangingRoller && !arrangingRods}
-              className={revealMode === 'roller' ? 'absolute z-20 pointer-events-none' : 'relative z-20 shrink-0 pointer-events-none'}
-              style={
-                revealMode === 'roller'
-                  ? imageStyle
-                  : { width: travelWidth, height: rodFrame.height, left: rodCenter - 270 }
-              }
-            >
-              {revealMode === 'roller' ? (
-                <RollerFrameGraphic
-                  rollerLocalY={rollerLocalY}
-                  rollerScalePct={rollerScalePct}
-                  rollerOffsetXPx={rollerOffsetXPx}
-                  rollerOffsetYPx={rollerOffsetYPx}
-                  rollerAngleDeg={rollerAngleDeg}
-                  rollerPreset={rollerPreset}
-                  glowEnabled={glowEnabled}
-                  glowColor={glowColor}
-                  showLineGuide={arrangingRoller}
-                  onDragStart={(e) => startDrag(e, 'roller')}
-                />
-              ) : (
-                <>
-              {/* Subtle inner glow edges along the reveal slit */}
-              {glowEnabled && (
-                <>
-                  <div
-                    className="pointer-events-none absolute top-0 bottom-0 w-[3px] -translate-x-1/2 z-20"
-                    style={{
-                      left: `${effectiveLeftPct}%`,
-                      backgroundColor: glowColor,
-                      boxShadow: `0 0 14px 2px ${glowColor}`
-                    }}
-                  />
-                  <div
-                    className="pointer-events-none absolute top-0 bottom-0 w-[3px] -translate-x-1/2 z-20"
-                    style={{
-                      left: `${effectiveRightPct}%`,
-                      backgroundColor: glowColor,
-                      boxShadow: `0 0 14px 2px ${glowColor}`
-                    }}
-                  />
-                </>
-              )}
-
-              {/* LEFT ROD */}
-              <div
-                onPointerDown={(e) => startDrag(e, 'left')}
-                className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing"
-                style={{
-                  left: `${effectiveLeftPct}%`,
-                  top: rodOffsetYPx + (motion?.left ?? 0),
-                  width: rodBase.width,
-                  height: rodHeight,
-                  transformOrigin: `${rodBase.width - inset}px 0`,
-                  transform: `translateX(${inset - rodBase.width}px) scale(${stretchX}, ${stretchY})`
-                }}
-              >
-                <RodGraphic
-                  preset={rodPreset}
-                  hand={hand}
-                  side="left"
-                  glowColor={glowColor}
-                  glowEnabled={glowEnabled}
-                  customRodImg={customRodImage}
-                />
-              </div>
-
-              {/* RIGHT ROD */}
-              <div
-                onPointerDown={(e) => startDrag(e, 'right')}
-                className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing"
-                style={{
-                  left: `${effectiveRightPct}%`,
-                  top: rodOffsetYPx + (motion?.right ?? 0),
-                  width: rodBase.width,
-                  height: rodHeight,
-                  transformOrigin: `${inset}px 0`,
-                  transform: `translateX(${-inset}px) scale(${stretchX}, ${stretchY})`
-                }}
-              >
-                <RodGraphic
-                  preset={rodPreset}
-                  hand={hand}
-                  side="right"
-                  glowColor={glowColor}
-                  glowEnabled={glowEnabled}
-                  customRodImg={customRodImage}
-                />
-              </div>
-                </>
-              )}
-            </div>
-            {arrangingTopAll && (() => {
-              const gb = getTopGroupBounds(topItems);
-              return (
-                <div className="absolute inset-0 z-40 cursor-move touch-none" onPointerDown={e => beginLayoutDrag(e, undefined, true)}>
-                  {topItems.map((item, i) => item.visible && (
-                    <div key={i} className="absolute pointer-events-none"
-                      style={{...itemStyle(i, item), outline: '1px dashed #34d39980'}} />
-                  ))}
-                  {gb && (
-                    <div
-                      className="absolute border-2 border-dashed border-emerald-400 outline outline-slate-900/50"
-                      style={{ left: gb.left, top: gb.top, width: gb.width, height: gb.height }}
-                    >
-                      <span
-                        data-resize="true"
-                        className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-emerald-500 text-slate-950 font-bold border-2 border-white grid place-items-center cursor-nwse-resize"
-                      >
-                        ↘
-                      </span>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-            {arrangingTop && !arrangingTopAll && topItems.map((item, i) => item.visible && (
-              <div key={i} className="absolute z-40 cursor-move touch-none"
-                style={{...itemStyle(i, item), outline: selected === i ? '2px dashed #38bdf8' : '1px dashed #ffffff80'}}
-                onPointerDown={e => beginLayoutDrag(e, i)}>
-                {selected === i && <span data-resize="true"
-                  className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize">↘</span>}
-              </div>
-            ))}
-            {arranging && !arrangingTop && (
-              <div className="absolute inset-0 z-40 cursor-move touch-none" onPointerDown={beginLayoutDrag}>
-                {arrangingRods ? (() => {
-                  const stageOffsetX = rodCenter - travelWidth / 2;
-                  const stageOffsetY = (960 - rodFrame.height) / 2;
-                  const slitLeftX = stageOffsetX + (effectiveLeftPct / 100) * travelWidth;
-                  const slitRightX = stageOffsetX + (effectiveRightPct / 100) * travelWidth;
-                  const boxW = rodBase.width * stretchX;
-                  const boxH = rodHeight * stretchY;
-                  const boxLeft = slitRightX - inset * stretchX;
-                  const boxTop = stageOffsetY + rodOffsetYPx;
-                  return (
-                    <>
-                      <div
-                        className="pointer-events-none absolute top-0 bottom-0 w-0.5 border-l-2 border-dashed border-rose-400/90"
-                        style={{ left: slitLeftX }}
-                      />
-                      <div
-                        className="pointer-events-none absolute top-0 bottom-0 w-0.5 border-l-2 border-dashed border-rose-400/90"
-                        style={{ left: slitRightX }}
-                      />
-                      <div
-                        className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
-                        style={{ left: boxLeft, top: boxTop, width: boxW, height: boxH }}
-                      >
-                        <span
-                          data-resize="true"
-                          className="pointer-events-auto absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize"
-                        >
-                          ↘
-                        </span>
-                      </div>
-                    </>
-                  );
-                })() : arrangingRoller ? (() => {
-                  const activePreset = ROLLER_PRESETS.find((p) => p.id === rollerPreset) || ROLLER_PRESETS[0];
-                  const boxW = (imageWidth * rollerScalePct) / 100;
-                  const boxH = Math.round(boxW * (2000 / 666));
-                  const boxLeft = imageStyle.left + imageWidth / 2 + rollerOffsetXPx - boxW / 2;
-                  const boxTop = imageStyle.top + rollerLocalY - (activePreset.anchorPct / 100) * boxH + rollerOffsetYPx;
-                  return (
-                    <div
-                      className="absolute inset-0 pointer-events-none"
-                      style={{
-                        transform: `rotate(${rollerAngleDeg}deg)`,
-                        transformOrigin: `${imageStyle.left + imageWidth / 2}px ${imageStyle.top + imageHeight / 2}px`,
-                      }}
-                    >
-                      <div
-                        className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
-                        style={{ left: boxLeft, top: boxTop, width: boxW, height: boxH }}
-                      >
-                        <span
-                          data-resize="true"
-                          className="pointer-events-auto absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize"
-                        >
-                          ↘
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })() : (
-                  <div className="absolute border-2 border-dashed border-sky-300 outline outline-slate-900/50"
-                    style={editBlue ? blueStyle : imageStyle}>
-                    <span data-resize="true" className="absolute right-0 bottom-0 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize">↘</span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {arranging && (
-            <div className="absolute bottom-3 z-50 flex items-center gap-3 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs">
-              <span>Kéo {arrangingTop ? 'ảnh hoặc emoji' : arrangingRoller ? 'con lăn' : arrangingRods ? 'hai que' : editBlue ? 'nền' : 'ảnh'} để di chuyển · Kéo góc để đổi cỡ</span>
-              <button type="button" onClick={() => setEditing(false)} className="px-3 py-2 rounded-lg bg-sky-600 font-bold cursor-pointer">Xong</button>
-            </div>
-          )}
-          {/* Floating Stage Controls */}
-          {!arranging && !is916Mode && (
-            <div
-              onPointerDown={(e) => e.stopPropagation()}
-              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 whitespace-nowrap bg-slate-900/85 backdrop-blur-md px-2 py-1.5 rounded-full border border-white/15 shadow-xl"
-            >
-              <button
-                type="button"
-                onClick={toggleTake}
-                title="Nhứ liên tục hoặc dừng (P)"
-                className="px-2 py-1 rounded-full bg-sky-600 text-white text-[11px] font-bold cursor-pointer"
-              >
-                {motion ? 'Dừng' : 'Nhứ (P)'}
-              </button>
-              <button
-                type="button"
-                onClick={handleReset}
-                className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                title="Khép 2 que về giữa (R)"
-              >
-                <RotateCcw size={12} /> {revealMode === 'roller' ? 'Lăn lên' : 'Khép lại'}
-              </button>
-              <span className="text-[11px] font-bold text-sky-300 tabular-nums w-10 text-center">
-                {currentOpenPct}%
-              </span>
-              <button
-                type="button"
-                onClick={openAndReturn}
-                title="Tách hết rồi khép lại (Phím cách hoặc T)"
-                className="px-3 py-1 rounded-full bg-gradient-to-r from-sky-500 to-cyan-500 text-white text-[11px] font-bold cursor-pointer shadow"
-              >
-                Tách hết (Phím cách)
-              </button>
-              <button
-                type="button"
-                onClick={() => setIs916Mode(true)}
-                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                title="Khởi chạy để quay video"
-              >
-                <Maximize2 size={13} />
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }
