@@ -1,5 +1,8 @@
 import handUrl from '../assets/hand/hand-tweezers.png'
+import cartoonUrl from '../assets/hand/tweezers-2d.png'
 
+const cartoon = new Image()
+cartoon.src = cartoonUrl
 const hand = new Image()
 hand.src = handUrl
 const radians = degrees => degrees*Math.PI/180
@@ -40,14 +43,20 @@ export function background(ctx,bones,settings) {
   ctx.restore()
 }
 
-export function drawGrip(ctx,p,settings,custom) {
+export function drawGrip(ctx,p,settings,custom,closed=false) {
   ctx.save()
   ctx.translate(p.x,p.y)
-  ctx.rotate(radians(settings.tilt))
+  ctx.rotate(radians(settings.tilt+(p.wrist??0)))
   ctx.scale(settings.handSize/100,settings.handSize/100)
   if(custom) {
     const w=680,h=w*custom.height/custom.width
     ctx.drawImage(custom,-w*settings.tipX/100,-h*settings.tipY/100,w,h)
+  } else if(settings.hand==='cartoon' && cartoon.naturalWidth) {
+    // Align the midpoint of the open jaws and the closed tip at the grip.
+    const row=closed?627:0, tipY=closed?348:408
+    ctx.drawImage(cartoon,0,row,1254,627,-46,-tipY,1254,627)
+    // Continue the forearm beyond the frame even when reaching to the left.
+    ctx.drawImage(cartoon,1250,row,4,627,1208,-tipY,3000,627)
   } else if(settings.hand==='real' && hand.naturalWidth) {
     const w=1050,h=w*hand.naturalHeight/hand.naturalWidth
     ctx.drawImage(hand,-w*0.0255,-h*0.97,w,h)
@@ -64,11 +73,11 @@ export function drawGrip(ctx,p,settings,custom) {
   ctx.restore()
 }
 
+export const defaultTray = { show:true, y:168, size:256, gap:44 }
+
 export function getTraySlots(parts, settings, placed = []) {
   if (settings.tray?.show === false) return []
-  const cy = settings.tray?.y ?? 108
-  const size = settings.tray?.size ?? 164
-  const gap = settings.tray?.gap ?? 22
+  const {y:cy,size,gap} = {...defaultTray,...settings.tray}
   const remaining = parts.map((_, j) => j).filter(j => !placed.some(p => p.i === j && p.locked)).slice(0, 3)
   const count = remaining.length
   const step = size + gap
@@ -81,38 +90,19 @@ export function getTraySlots(parts, settings, placed = []) {
   }))
 }
 
+function trayGeometry(slot,part) {
+  const {image,grip}=part
+  const scale=Math.min(slot.w/image.width,slot.h/image.height)
+  const left=slot.cx-image.width*scale/2, top=slot.cy-image.height*scale/2
+  return {left,top,scale,x:left+grip.x*scale,y:top+grip.y*scale}
+}
+
 export function drawTopTray(ctx, parts, settings, placed = [], held = null) {
-  if (settings.auto || settings.tray?.show === false) return
-  const slots = getTraySlots(parts, settings, placed)
-  const allowPick = !placed.some(p => !p.locked)
-  for (const slot of slots) {
-    const isHeld = held?.i === slot.pieceIndex || placed.some(p => p.i === slot.pieceIndex && !p.locked)
-    const readySlot = !isHeld && allowPick
-    const left = slot.cx - slot.w / 2, top = slot.cy - slot.h / 2
-    ctx.save()
-    ctx.shadowColor = '#0f172a45'
-    ctx.shadowBlur = 16
-    ctx.shadowOffsetY = 6
-    ctx.fillStyle = readySlot ? 'rgba(255,255,255,0.95)' : 'rgba(241,245,249,0.55)'
-    ctx.beginPath()
-    ctx.roundRect(left, top, slot.w, slot.h, Math.max(12, Math.round(slot.w * 0.14)))
-    ctx.fill()
-    ctx.shadowColor = 'transparent'
-    ctx.lineWidth = 4
-    ctx.strokeStyle = readySlot ? '#38bdf8' : isHeld ? '#94a3b8' : '#f59e0b'
-    if (!readySlot) ctx.setLineDash([10, 8])
-    ctx.stroke()
-    ctx.setLineDash([])
-    if (!isHeld) {
-      const img = parts[slot.pieceIndex].image
-      const pad = Math.max(10, Math.round(slot.w * 0.12))
-      const r = Math.min((slot.w - pad * 2) / img.width, (slot.h - pad * 2) / img.height)
-      const dw = img.width * r, dh = img.height * r
-      ctx.globalAlpha = readySlot ? 1 : 0.45
-      ctx.drawImage(img, slot.cx - dw / 2, slot.cy - dh / 2, dw, dh)
-      ctx.globalAlpha = 1
-    }
-    ctx.restore()
+  for (const slot of getTraySlots(parts, settings, placed)) {
+    if (held?.i === slot.pieceIndex || placed.some(p => p.i === slot.pieceIndex)) continue
+    const part=parts[slot.pieceIndex]
+    const {left,top,scale}=trayGeometry(slot,part)
+    ctx.drawImage(part.image,left,top,part.image.width*scale,part.image.height*scale)
   }
 }
 
@@ -122,7 +112,7 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
   const targets=parts.map(p=>({x:x+(p.x+p.grip.x)*scale,y:y+(p.y+p.grip.y)*scale}))
   const allDone=()=>placed.length===parts.length && placed.every(p=>p.locked)
   let placed=[], held=null, history=[], visible=settings.hand!=='off'
-  let cursor={x:540,y:960}, down=null, animation=0, retreat=null
+  let cursor={x:540,y:960}, down=null, freeHand=null, reveal=1
   let motion=0, paused=false, resume, offset=null
   function stopMotion() {
     cancelAnimationFrame(motion)
@@ -160,17 +150,108 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
     if(i>=parts.length) return
     const target=targets[i]
     const duration=settings.seconds*1000
-    const wrong=Math.floor((i+1)*settings.mistakes/parts.length)>Math.floor(i*settings.mistakes/parts.length)
-    pick(i,{x:1650,y:target.y-150})
-    const finish=()=>glide(()=>({...target,angle:0}),duration*(wrong ? .48 : 1),()=>{
+    const mistakes=Math.min(parts.length,settings.mistakes)
+    const wrong=Math.floor((i+1)*mistakes/parts.length)>Math.floor(i*mistakes/parts.length)
+    const part=parts[i]
+    const side=target.x<540 ? 1 : -1
+    const reach=Math.hypot(part.image.width,part.image.height)*scale
+    const slot=getTraySlots(parts,settings,placed)[0]
+    const startX=1120+reach
+    function carry() {
+      freeHand=null
+      if(!wrong) return align(duration*.86)
+      const other=targets[i%2===1?i-1:i+1] || {x:target.x+side*180,y:target.y}
+      approach({x:other.x,y:other.y-12,angle:side*6},duration*.48,false)
+    }
+    if(slot) {
+      const from=trayGeometry(slot,part)
+      tween(330,t=>{
+        freeHand={x:1160+(from.x-1160)*t,y:from.y+95*(1-t),wrist:6*(1-t)}
+        render()
+      },()=>{
+        pick(i,{x:from.x,y:from.y,angle:0,zoom:from.scale,lift:0})
+        tween(180,t=>{
+          held.zoom=from.scale+(scale-from.scale)*t
+          held.lift=t
+          held.y=from.y+Math.max(60,part.grip.y*scale-from.y+35)*t
+          held.angle=settings.angle*t
+          render()
+        },carry)
+      })
+    } else {
+      pick(i,{x:startX,y:Math.max(320,target.y-220),lift:1})
+      carry()
+    }
+    function approach(end,ms,land) {
+      const start={...held}
+      tween(ms,t=>{
+        const arc=Math.sin(Math.PI*t)
+        held.wrist=side*5*arc
+        held.x=start.x+(end.x-start.x)*t+side*12*Math.sin(2*Math.PI*t)*arc
+        held.y=start.y+(end.y-start.y)*t-42*arc
+        held.angle=start.angle+(end.angle-start.angle)*t+side*4*arc
+        held.lift=land ? start.lift*(1-t) : 1
+        render()
+      },land ? releasePaper : finishTrial)
+    }
+    function releasePaper() {
       drop(true)
-      tween(450,()=>{},perform)
-    })
-    if(!wrong) return finish()
-    const other=targets[i%2===1?i-1:i+1]||{x:540,y:960}
-    glide(()=>({...other,angle:18}),duration*.52,()=>tween(settings.pause,()=>{},finish))
+      tween(370,t=>{
+        freeHand={x:target.x+(1200-target.x)*t*t,y:target.y-95*t,wrist:-7*t}
+        render()
+      },()=>{
+        freeHand=null
+        if(!allDone() || !settings.loop) return perform()
+        tween(1100,()=>{},()=>tween(380,t=>{
+          reveal=1-t
+          render()
+        },restart))
+      })
+    }
+    function finishTrial() {
+      const {x,angle}=held
+      tween(settings.pause,t=>{
+        const shake=Math.sin(4*Math.PI*t)*Math.sin(Math.PI*t)
+        held.x=x+14*shake
+        held.angle=angle+4*shake
+        held.wrist=3*shake
+        render()
+      },()=>align(duration*.38))
+    }
+    function align(ms) {
+      const near={x:target.x+side*16,y:target.y-22,angle:side*2}
+      const start={...held}
+      tween(ms,t=>{
+        const arc=Math.sin(Math.PI*t)
+        held.x=start.x+(near.x-start.x)*t
+        held.y=start.y+(near.y-start.y)*t-35*arc
+        held.angle=start.angle+(near.angle-start.angle)*t+side*5*arc
+        held.wrist=side*(5+i%3)*arc
+        held.lift=1-.55*t
+        render()
+      },()=>approach({...target,angle:0},duration*.14,true))
+    }
   }
   let audio
+  function paperSound(pickup) {
+    if(!settings.paperSound || !window.AudioContext) return
+    audio ??= new AudioContext()
+    const duration=pickup ? .095 : .145
+    const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate)
+    const samples=buffer.getChannelData(0)
+    for(let i=0;i<samples.length;i++) {
+      const t=i/samples.length
+      const rustle=(Math.random()*2-1)*(.5+.5*Math.cos(17*t))
+      samples[i]=rustle*Math.min(1,t*60)*Math.exp(-4*t)
+    }
+    const noise=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
+    noise.buffer=buffer
+    filter.type='bandpass'
+    filter.frequency.value=pickup?3900:1500
+    gain.gain.value=.38
+    noise.connect(filter).connect(gain).connect(audio.destination)
+    noise.start()
+  }
   function click(win) {
     if(!settings.sound || !window.AudioContext) return
     audio ??= new AudioContext()
@@ -185,31 +266,35 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
   const canPickNext=()=>!placed.some(p=>!p.locked)
   const hitTraySlot=p=>getTraySlots(parts,settings,placed).find(slot=>Math.abs(p.x-slot.cx)<=slot.w/2 && Math.abs(p.y-slot.cy)<=slot.h/2)
 
-  function render(now=performance.now()) {
-    cancelAnimationFrame(animation)
-    background(ctx,bones,{...settings,opacity:allDone()?0:settings.opacity})
+  function render() {
+    background(ctx,bones,{...settings,opacity:allDone()?(1-reveal)*settings.opacity:settings.opacity})
     if(!allDone()) drawTopTray(ctx,parts,settings,placed,held)
-    if(allDone()) ctx.drawImage(art,x,y,art.width*scale,art.height*scale)
+    if(allDone()) {
+      ctx.save()
+      ctx.globalAlpha=reveal
+      ctx.drawImage(art,x,y,art.width*scale,art.height*scale)
+      ctx.restore()
+    }
     else for(const item of held?[...placed,held]:placed) {
       const part=parts[item.i]
       ctx.save()
       ctx.translate(item.x,item.y)
       ctx.rotate(radians(item.angle))
-      ctx.scale(scale,scale)
+      const lift=item.lift??0
+      if(lift>0) {
+        ctx.shadowColor='rgba(26,18,10,0.31)'
+        ctx.shadowBlur=5+20*lift
+        ctx.shadowOffsetX=6*lift
+        ctx.shadowOffsetY=16*lift
+      }
+      const zoom=(item.zoom??scale)*(1+.065*lift)
+      ctx.scale(zoom,zoom)
       ctx.drawImage(part.image,-part.grip.x,-part.grip.y)
       ctx.restore()
     }
     if(!visible) return
-    if(!settings.auto) {
-      drawGrip(ctx,cursor,settings,custom)
-    } else if(held) drawGrip(ctx,held,settings,custom)
-    else if(retreat) {
-      const t=Math.min(1,(now-retreat.start)/300)
-      if(t<1) {
-        drawGrip(ctx,{x:retreat.x+1450*t*t,y:retreat.y-360*t},settings,custom)
-        animation=requestAnimationFrame(render)
-      } else retreat=null
-    }
+    const grip=held || (settings.auto?freeHand:cursor)
+    if(grip) drawGrip(ctx,grip,settings,custom,!!held)
   }
   function pick(i,at) {
     if(i<0 || i>=parts.length || held) return
@@ -220,7 +305,8 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
     offset=null
     placed=old?placed.filter(p=>p.i!==i):placed.map(p=>({...p,sealed:true}))
     held={i,angle:old?.angle??settings.angle,...(old||at||cursor),locked:false,sealed:false}
-    retreat=null
+    if(!settings.auto) held.lift=1
+    paperSound(true)
     render()
   }
   function next() {
@@ -236,9 +322,10 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
     const distance=Math.hypot(held.x-target.x,held.y-target.y)
     const locked=force || (!loose && settings.snap>0 && distance<=settings.snap && Math.abs(held.angle)<=settings.tolerance)
     const item=locked?{i:held.i,...target,angle:0,locked,sealed:false}:{...held,sealed:false}
-    placed=[...placed,item]
-    retreat={...item,start:performance.now()}
+    placed=[...placed,{...item,lift:0}]
+    if(settings.auto) freeHand=item
     held=null
+    paperSound(false)
     render()
     if(locked) click(allDone())
   }
@@ -292,6 +379,16 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
     held.angle=((held.angle+delta+540)%360)-180
     render()
   }
+  function restart() {
+    stopMotion()
+    paused=false
+    placed=[]
+    history=[]
+    held=down=freeHand=null
+    reveal=1
+    if(settings.auto) tween(600,()=>{},perform)
+    render()
+  }
   function key(e) {
     if(e.ctrlKey||e.metaKey||e.altKey) return
     const k=e.key.toLowerCase()
@@ -313,20 +410,14 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
     if(k==='z' && history.length) {
       stopMotion()
       placed=history.pop()
-      held=down=retreat=null
+      held=down=freeHand=null
     }
-    if(k==='r') {
-      stopMotion()
-      paused=false
-      placed=[]
-      history=[]
-      held=down=retreat=null
-      if(settings.auto) tween(600,()=>{},perform)
-    }
+    if(k==='r') return restart()
     render()
   }
   const controller=new AbortController()
   const listen=(el,name,fn)=>el.addEventListener(name,fn,{signal:controller.signal,passive:false})
+  if(settings.hand==='cartoon' && !cartoon.complete) listen(cartoon,'load',render)
   listen(window,'keydown',key)
   if(!settings.auto) {
     listen(canvas,'pointermove',move)
@@ -344,7 +435,6 @@ export function play(canvas,art,bones,parts,settings,custom,exit) {
   return ()=>{
     stopMotion()
     controller.abort()
-    cancelAnimationFrame(animation)
     audio?.close()
   }
 }

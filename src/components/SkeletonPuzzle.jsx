@@ -3,7 +3,7 @@ import { Images, Trash2, Play, Upload, Download, ChevronUp, ChevronDown, GripVer
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext'
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.png'
 import { demo, demoCuts, initialParts, loadArt, surface } from './skeletonArt'
-import { background, drawGrip, drawTopTray, getTraySlots, layout, play, point } from './skeletonPlay'
+import { background, defaultTray, drawGrip, drawTopTray, getTraySlots, layout, play, point } from './skeletonPlay'
 import './SkeletonPuzzle.css'
 
 const DEFAULT_BLUE = '#0585ce'
@@ -18,20 +18,19 @@ const PANEL_COLORS = [
   ['Tím nhạt', '#bc9cff'],
 ]
 const defaultBluePanel = { color: DEFAULT_BLUE, width: 410, height: 575, x: 0, y: 120 }
-const defaultTray = { show: true, y: 108, size: 164, gap: 22 }
 const origin={x:0,y:0,size:100}
 const defaults={
-  frame:origin,art:origin,opacity:100,hand:'real',handSize:100,tilt:0,
+  frame:origin,art:origin,opacity:100,hand:'cartoon',handSize:76,tilt:18,
   tipX:0,tipY:50,angle:0,snap:100,tolerance:30,edge:true,paper:false,darkStage:true,
-  enableBluePanel:true,bluePanel:defaultBluePanel,tray:defaultTray,sound:false,
-  auto:false,seconds:3,mistakes:2,pause:450
+  enableBluePanel:true,bluePanel:defaultBluePanel,tray:defaultTray,sound:false,paperSound:false,
+  auto:false,seconds:2,mistakes:2,pause:650,loop:false
 }
 import {groupFiles,loadPiece,checkSize,checkCoverage,playOrder} from './skeletonUploads'
 const blank=surface(1,1)
 function example() {
   const art=demo(false)
   const prepared=initialParts(art,demoCuts).map((p,i)=>({...p,w:art.width,h:art.height,name:'Robot '+(i<3?1:2)+' · '+['Chân','Thân','Đầu'][i%3]}))
-  return {sample:true,bones:demo(true),art,custom:null,prepared,order:playOrder(prepared),grips:{},settings:defaults}
+  return {sample:true,bones:demo(true),art,custom:null,prepared,order:playOrder(prepared),grips:{},settings:{...defaults,frame:{x:0,y:240,size:84},art:{x:0,y:240,size:84}}}
 }
 function Slider({label,value,min,max,onChange}) {
   return <label className="sk-slider">{label}
@@ -83,7 +82,7 @@ async function readProject(file) {
     }
     checkSize(data.prepared,data.art)
   }
-  return {...data,settings:{...defaults,...data.settings}}
+  return {...data,settings:{...defaults,hand:'real',tilt:29,...data.settings}}
 }
 
 function PiecePreview({image}) {
@@ -189,6 +188,39 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
   },[raw,grips,order])
   const change=patch=>setProject(prev=>({...prev,...patch}))
   const configure=patch=>setProject(prev=>({...prev,settings:{...prev.settings,...patch}}))
+  function fitShorts() {
+    // Measure the combined visible artwork, including props outside the skeleton.
+    const scan=surface(270,480)
+    const ctx=scan.getContext('2d')
+    const rate=220/Math.max(art.width,art.height,bones.width,bones.height)
+    for(const img of [art,bones]) {
+      const w=img.width*rate,h=img.height*rate
+      ctx.drawImage(img,135-w/2,240-h/2,w,h)
+    }
+    const pixels=ctx.getImageData(0,0,270,480).data
+    let l=270,r=0,t=480,b=0
+    for(let i=0;i<pixels.length/4;i++) {
+      if(pixels[i*4+3]<12) continue
+      const x=i%270,y=Math.floor(i/270)
+      l=Math.min(l,x);r=Math.max(r,x+1)
+      t=Math.min(t,y);b=Math.max(b,y+1)
+    }
+    if(r<=l || b<=t) return
+    const tray={...defaultTray,...s.tray}
+    // Reserve the tray area even while hidden so toggling it keeps the layout.
+    const top=Math.max(260,tray.y+tray.size/2+48)
+    const height=1800-top
+    const panelWidth=1000
+    const paddingY=84
+    const unit=img=>layout(img,origin).scale
+    const scale=Math.min((panelWidth-80)*rate/(r-l),(height-2*paddingY)*rate/(b-t),2.2*unit(art),2.2*unit(bones))
+    const x=Math.round((135-(l+r)/2)*scale/rate)
+    const y=Math.round(top+height/2-960+(240-(t+b)/2)*scale/rate)
+    const fit=img=>({x,y,size:Math.round(100*scale/unit(img))})
+    configure({art:fit(art),frame:fit(bones),enableBluePanel:true,
+      bluePanel:{...s.bluePanel,width:panelWidth/2,height:Math.ceil(((b-t)*scale/rate+2*paddingY)/2),
+        x:0,y:Math.round((top+height/2-960)/2)}})
+  }
   const clear=()=>{select('');tell('')}
   async function upload(key,file,targetId=selected) {
     if(importing.current) return
@@ -450,7 +482,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
           )}
         </section>
         <section>
-          <h3>04 / Khay 3 ảnh phía trên
+          <h3>04 / 3 ảnh phía trên
             <button type="button" onClick={()=>configure({tray:defaultTray})}>Đặt lại</button>
           </h3>
           <label className="sk-check">
@@ -459,7 +491,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
               checked={s.tray?.show!==false}
               onChange={()=>configure({tray:{...(s.tray||defaultTray),show:s.tray?.show===false}})}
             />
-            Hiển thị 3 ảnh phía trên
+            Hiển thị mảnh ghép không viền
           </label>
           {s.tray?.show!==false && (
             <div className="sk-blue-box">
@@ -470,9 +502,9 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
               >
                 {editingTarget==='tray'?'✓ Xong chỉnh khay':'✋ Kéo vị trí & cỡ khay'}
               </button>
-              <Slider label="Vị trí dọc (Y)" min={40} max={700} value={s.tray?.y??108} onChange={y=>configure({tray:{...(s.tray||defaultTray),y}})}/>
-              <Slider label="Cỡ ô ảnh (px)" min={80} max={280} value={s.tray?.size??164} onChange={size=>configure({tray:{...(s.tray||defaultTray),size}})}/>
-              <Slider label="Khoảng cách (px)" min={0} max={100} value={s.tray?.gap??22} onChange={gap=>configure({tray:{...(s.tray||defaultTray),gap}})}/>
+              <Slider label="Vị trí dọc (Y)" min={40} max={700} value={s.tray?.y??defaultTray.y} onChange={y=>configure({tray:{...(s.tray||defaultTray),y}})}/>
+              <Slider label="Cỡ ảnh (px)" min={80} max={280} value={s.tray?.size??defaultTray.size} onChange={size=>configure({tray:{...(s.tray||defaultTray),size}})}/>
+              <Slider label="Khoảng cách (px)" min={0} max={100} value={s.tray?.gap??defaultTray.gap} onChange={gap=>configure({tray:{...(s.tray||defaultTray),gap}})}/>
             </div>
           )}
         </section>
@@ -668,6 +700,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
       {tab==='Khi quay' && <>
         <h3>Chế độ chơi</h3>
         <div className="sk-row">
+          <button type="button" onClick={()=>configure({auto:true,hand:'cartoon',handSize:76,tilt:18,angle:0,seconds:2,mistakes:Math.min(2,parts.length),pause:650,enableBluePanel:true})}>Ghép giấy như video</button>
           <button aria-pressed={!s.auto} onClick={()=>configure({auto:false})}>Thủ công</button>
           <button aria-pressed={s.auto} onClick={()=>configure({auto:true})}>Tự diễn</button>
         </div>
@@ -675,10 +708,14 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
           {slider('Giây / mảnh','seconds',1,8)}
           {slider('Lần thử sai','mistakes',0,parts.length)}
           {slider('Dừng (ms)','pause',0,2000)}
+          {check('loop','Tự lặp lại sau khi ghép xong')}
+          <p>{s.tray?.show===false?'Tay đưa mảnh ghép từ mép phải vào.':'Nhíp gắp trực tiếp từ 3 ảnh phía trên.'}</p>
           <p>Nhấn Space để tạm dừng hoặc tiếp tục. R để chạy lại.</p>
         </>}
+        <button type="button" disabled={!ready} onClick={fitShorts}>Căn vừa khung Shorts</button>
         <h3>Tay và nhíp</h3>
         <select value={s.hand} onChange={e=>configure({hand:e.target.value})}>
+          <option value="cartoon">Tay 2D và nhíp mở / kẹp</option>
           <option value="real">Bàn tay thật và nhíp</option><option value="tool">Chỉ nhíp</option>
           {custom && <option value="custom">Ảnh tay riêng</option>}<option value="off">Ẩn tay</option>
         </select>
@@ -696,6 +733,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
         {slider('Hiện khung (%)','opacity',0,100)}
         {check('darkStage','Nền đen vân dọc (tắt để dùng Ảnh nền)')}
         {check('paper','Tờ giấy trắng trên nền sân khấu')}
+        {check('paperSound','Tiếng gắp và đặt giấy')}
         {check('sound','Âm báo khi ghép đúng')}
       </>}
       {busy && <p role='status'>Đang đọc ảnh…</p>}
