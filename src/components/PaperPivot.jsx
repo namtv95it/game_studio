@@ -55,6 +55,32 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
   },[])
   const previewAngle=!playing&&!arrangingCards&&slots.includes(selected)?(layer.bodyAngle??(slots.indexOf(selected)-1)*s.swing):0
   useEffect(()=>mountPivot(canvas.current,s,images,playing,()=>{setPreviewing(false);if(live) setIs916Mode(false)},live,previewAngle),[s,images,playing,live,setIs916Mode,previewAngle])
+  useEffect(()=>{
+    if(playing) return
+    const onKeyDown=(e)=>{
+      if(e.ctrlKey||e.metaKey||e.altKey||e.target?.isContentEditable) return
+      if(['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)) return
+      const dirs={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}
+      const d=dirs[e.key]
+      if(!d) return
+      e.preventDefault()
+      const step=e.shiftKey?10:2
+      set(old=>{
+        const cur=old[selected]
+        if(!cur) return old
+        return {
+          ...old,
+          [selected]:{
+            ...cur,
+            x:Math.max(0,Math.min(1080,cur.x+d[0]*step)),
+            y:Math.max(0,Math.min(1920,cur.y+d[1]*step))
+          }
+        }
+      })
+    }
+    window.addEventListener('keydown',onKeyDown)
+    return ()=>window.removeEventListener('keydown',onKeyDown)
+  },[playing,selected])
   function upload(key,label) {
     return <label className="sk-upload"><Upload size={14}/>{label}
       <input hidden type="file" accept="image/*" onChange={async e=>{
@@ -74,6 +100,7 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
   }
   function startCardDrag(e,key,mode='move') {
     if(playing || e.button!==0) return
+    if(document.activeElement instanceof HTMLElement) document.activeElement.blur()
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
     select(key)
@@ -112,6 +139,7 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
   }
   function press(e) {
     if(playing || e.button!==0) return
+    if(document.activeElement instanceof HTMLElement) document.activeElement.blur()
     canvas.current.setPointerCapture(e.pointerId)
     const p=point(canvas.current,e,false)
     const direct=selected==='pin'||selected==='grip'
