@@ -15,6 +15,7 @@ import AccordionStoryStudio from './components/AccordionStoryStudio';
 import DualBarReveal from './components/DualBarReveal';
 import ScratchCardReveal from './components/ScratchCardReveal';
 import SkeletonPuzzle from './components/SkeletonPuzzle';
+import PaperPivot from './components/PaperPivot';
 import FeatureModal, { GAME_FEATURES } from './components/FeatureModal';
 import BackgroundSelectorModal from './components/BackgroundSelectorModal';
 import AuthGate from './components/AuthGate';
@@ -166,6 +167,9 @@ export default function App() {
           )}
           {activeTab === 'dual_bar_reveal' && (
             <DualBarReveal is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
+          )}
+          {activeTab === 'paper_pivot' && (
+            <PaperPivot is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
           {activeTab === 'skeleton_puzzle' && (
             <SkeletonPuzzle is916Mode={is916Mode} setIs916Mode={setIs916Mode} />

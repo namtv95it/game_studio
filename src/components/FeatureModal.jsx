@@ -81,6 +81,16 @@ export const GAME_FEATURES = [
     color: 'from-teal-500 to-cyan-600',
     badge: 'Chức năng 8 (Shorts)',
     active: true
+  },
+  {
+    id: 'paper_pivot',
+    title: 'Xoay Giấy Chọn Đáp Án',
+    subtitle: 'Paper Pivot',
+    description: 'Dùng nhíp xoay nhân vật quanh chốt để chọn một trong ba đáp án.',
+    icon: Sparkles,
+    color: 'from-orange-500 to-rose-600',
+    badge: 'Chức năng 9 (Shorts)',
+    active: true
   }
 ];
 
