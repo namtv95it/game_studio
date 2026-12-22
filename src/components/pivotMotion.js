@@ -1,5 +1,82 @@
 import {drawGrip,point} from './skeletonPlay'
 import {surface} from './skeletonArt'
+import correctSoundUrl from '../assets/sound/pivot-correct.mp3'
+import incorrectSoundUrl from '../assets/sound/pivot-incorrect.mp3'
+
+const audioCache={}
+let audioCtx=null
+const decodedBuffers={}
+
+function getAudioCtx() {
+  if(!audioCtx && typeof window!=='undefined') {
+    const Ctx=window.AudioContext||window.webkitAudioContext
+    if(Ctx) audioCtx=new Ctx()
+  }
+  return audioCtx
+}
+
+async function loadDecodedBuffer(url) {
+  if(decodedBuffers[url]) return decodedBuffers[url]
+  const ctx=getAudioCtx()
+  if(!ctx) return null
+  const promise=(async()=>{
+    const res=await fetch(url)
+    const ab=await res.arrayBuffer()
+    const buf=await ctx.decodeAudioData(ab)
+    // Trim leading silence so the sound hits with zero delay
+    const ch=buf.getChannelData(0)
+    let firstIdx=0
+    for(let i=0;i<ch.length;i++) {
+      if(Math.abs(ch[i])>0.015){firstIdx=Math.max(0,i-Math.floor(buf.sampleRate*0.008));break}
+    }
+    return {buf,offset:firstIdx/buf.sampleRate}
+  })().catch(()=>{delete decodedBuffers[url];return null})
+  decodedBuffers[url]=promise
+  return promise
+}
+
+// Preload & decode on module load
+if(typeof window!=='undefined') {
+  loadDecodedBuffer(correctSoundUrl)
+  loadDecodedBuffer(incorrectSoundUrl)
+}
+
+const activeSources=new Set()
+function playPivotSound(ok) {
+  const url=ok?correctSoundUrl:incorrectSoundUrl
+  const ctx=getAudioCtx()
+  if(ctx) {
+    if(ctx.state==='suspended') ctx.resume().catch(()=>{})
+    const entry=decodedBuffers[url]
+    if(entry && typeof entry.then==='function') {
+      entry.then(decoded=>{
+        if(!decoded) return
+        const src=ctx.createBufferSource()
+        const gain=ctx.createGain()
+        gain.gain.value=0.85
+        src.buffer=decoded.buf
+        src.connect(gain).connect(ctx.destination)
+        src.onended=()=>activeSources.delete(src)
+        activeSources.add(src)
+        src.start(0,decoded.offset)
+      })
+      return
+    }
+  }
+  try {
+    if(!audioCache[url]) audioCache[url]=new Audio(url)
+    const a=audioCache[url]
+    a.pause()
+    a.currentTime=0
+    a.volume=0.85
+    a.play().catch(()=>{})
+  } catch {}
+}
+function stopPivotSounds() {
+  activeSources.forEach(src=>{try{src.stop()}catch{}})
+  activeSources.clear()
+  Object.values(audioCache).forEach(a=>{try{a.pause();a.currentTime=0}catch{}})
+}
 
 const rad=a=>a*Math.PI/180
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
@@ -8,12 +85,13 @@ export const slots=['left','middle','right']
 export const initial={
   base:{x:540,y:1550,w:1000}, body:{x:540,y:1142,w:520},
   pin:{x:540,y:1360}, grip:{x:687,y:1222},
-  left:{x:215,y:932,w:218,text:'F',angle:-17},
-  middle:{x:540,y:720,w:218,text:'B',angle:7},
-  right:{x:865,y:932,w:218,text:'A',angle:17},
-  correct:0, auto:true, loop:false, speed:100, swing:51, hand:'real',
-  handSize:68,tilt:25, marker:true, cards:true,showPin:true, desk:true
+  left:{x:215,y:932,w:218,text:'F',angle:-17,bodyAngle:-51},
+  middle:{x:540,y:720,w:218,text:'B',angle:7,bodyAngle:0},
+  right:{x:865,y:932,w:218,text:'A',angle:17,bodyAngle:51},
+  correct:0, auto:true, autoOrderMode:'wrong-first', customOrder:[2,1,0], loop:false, speed:70, swing:51, hand:'real',
+  handSize:68,tilt:25, marker:true, cards:true,showPin:true, desk:true, sound:true
 }
+const targetBodyAngle=(s,i)=>s[slots[i]]?.bodyAngle??(i-1)*s.swing
 
 function card(c,p,img) {
   c.save()
@@ -77,7 +155,7 @@ function mark(c,p,ok) {
   c.restore()
 }
 
-export function mountPivot(canvas,s,images,live,exit) {
+export function mountPivot(canvas,s,images,live,exit,rotated=live,previewAngle=0) {
   const c=canvas.getContext('2d')
   const still=surface(1080,1920)
   const bg=still.getContext('2d')
@@ -88,7 +166,7 @@ export function mountPivot(canvas,s,images,live,exit) {
   paper(bg,s.base,images.base)
   const {x,y}=s.pin
   const dx=s.grip.x-x,dy=s.grip.y-y
-  let angle=0,answer=-1,reach=0
+  let angle=live?0:previewAngle,answer=-1,reach=0
   function draw(){
     c.clearRect(0,0,1080,1920)
     c.drawImage(still,0,0)
@@ -121,7 +199,25 @@ export function mountPivot(canvas,s,images,live,exit) {
   const abort=new AbortController()
   const listen=(el,event,fn)=>el.addEventListener(event,fn,{signal:abort.signal})
   let frame,paused=false,drag=null
-  const order=[2,1,0].filter(i=>i!==s.correct).concat(s.correct)
+  const buildAutoOrder=()=>{
+    const mode=s.autoOrderMode||'wrong-first'
+    if(mode==='direct') return [s.correct,...[2,1,0].filter(i=>i!==s.correct)]
+    if(mode==='random') {
+      const arr=[0,1,2]
+      for(let i=arr.length-1;i>0;i--) {
+        const j=Math.floor(Math.random()*(i+1))
+        ;[arr[i],arr[j]]=[arr[j],arr[i]]
+      }
+      return arr
+    }
+    if(mode==='custom') {
+      const seq=(s.customOrder||[2,1,0]).filter(v=>v>=0&&v<=2)
+      const rest=[2,1,0].filter(i=>!seq.includes(i))
+      return [...seq,...rest]
+    }
+    return [2,1,0].filter(i=>i!==s.correct).concat(s.correct)
+  }
+  let order=buildAutoOrder()
   function tween(ms,update,done) {
     cancelAnimationFrame(frame)
     let elapsed=0,last=performance.now()
@@ -137,17 +233,18 @@ export function mountPivot(canvas,s,images,live,exit) {
   }
   function choose(i,step=-1) {
     answer=-1
-    const start=angle, end=(i-1)*s.swing, back=reach
-    const move=()=>tween(step===0?1740:960,t=>{
+    const start=angle, end=targetBodyAngle(s,i), back=reach
+    const move=()=>tween(step===0?1950:1150,t=>{
       angle=start+(end-start)*t+Math.sin(Math.PI*t)*(
         step===0?-s.swing*.84*Math.sin(2*Math.PI*t):5*Math.sin(3*Math.PI*t))
     },()=>{
-      tween(290,t=>{reach=t},()=>{
+      tween(320,t=>{reach=t},()=>{
         answer=i
         draw()
+        if(s.sound) playPivotSound(i===s.correct)
         if(step<0) return
-        tween(i===s.correct?1350:840,()=>{},()=>{
-          if(step<2) choose(order[step+1],step+1)
+        tween(i===s.correct?1600:1050,()=>{},()=>{
+          if(step<order.length-1) choose(order[step+1],step+1)
           else if(s.loop) {
             answer=-1
             tween(740,t=>{angle=end*(1-t);reach=1-t},restart)
@@ -160,18 +257,23 @@ export function mountPivot(canvas,s,images,live,exit) {
   }
   function restart() {
     cancelAnimationFrame(frame)
+    stopPivotSounds()
+    order=buildAutoOrder()
     paused=false
     drag=null
     angle=reach=0
     answer=-1
     draw()
-    if(s.auto) choose(order[0],0)
+    if(s.auto && order.length) choose(order[0],0)
   }
   function pointerAngle(e) {
-    const p=point(canvas,e,true)
+    const p=point(canvas,e,rotated)
     return Math.atan2(p.x-x,y-p.y)*180/Math.PI
   }
   if(!s.auto) {
+    const slotAngles=slots.map((_,i)=>targetBodyAngle(s,i))
+    const minAngle=Math.min(...slotAngles,-s.swing)
+    const maxAngle=Math.max(...slotAngles,s.swing)
     listen(canvas,'pointerdown',e=>{
       if(e.button!==0 || drag) return
       cancelAnimationFrame(frame)
@@ -184,18 +286,21 @@ export function mountPivot(canvas,s,images,live,exit) {
     listen(canvas,'pointermove',e=>{
       if(e.pointerId!==drag?.id) return
       const delta=(pointerAngle(e)-drag.from+540)%360-180
-      angle=clamp(drag.angle+delta,-s.swing,s.swing)
+      angle=clamp(drag.angle+delta,minAngle,maxAngle)
       draw()
     })
     listen(canvas,'pointerup',e=>{
       if(e.pointerId!==drag?.id) return
       drag=null
-      choose(1+Math.round(angle/s.swing))
+      let best=0,bestDist=Infinity
+      slotAngles.forEach((a,i)=>{const d=Math.abs(a-angle);if(d<bestDist){bestDist=d;best=i}})
+      choose(best)
     })
     listen(canvas,'pointercancel',()=>{drag=null})
   }
   listen(window,'keydown',e=>{
     if(e.repeat || e.ctrlKey || e.altKey || e.metaKey) return
+    if(['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)) return
     const key=e.key.toLowerCase()
     if(key==='escape') exit()
     if(key==='r') restart()
@@ -203,5 +308,5 @@ export function mountPivot(canvas,s,images,live,exit) {
     if(!s.auto && /^[123]$/.test(key)) {drag=null;choose(Number(key)-1)}
   })
   restart()
-  return ()=>{abort.abort();cancelAnimationFrame(frame)}
+  return ()=>{abort.abort();cancelAnimationFrame(frame);stopPivotSounds()}
 }

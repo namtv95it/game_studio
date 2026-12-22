@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef} from 'react'
-import {RotateCw,Play,Upload} from 'lucide-react'
+import {RotateCw,Play,Square,Upload} from 'lucide-react'
 import {StageBackgroundOverlay} from '../context/StageBackgroundContext'
 import {surface,loadArt} from './skeletonArt'
 import {point} from './skeletonPlay'
@@ -34,19 +34,27 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
   const [s,set]=useState(initial)
   const [images,update]=useState({})
   const [selected,select]=useState('body')
+  const [arrangingCards,setArrangingCards]=useState(false)
+  const [previewing,setPreviewing]=useState(false)
   const [error,tell]=useState('')
   const canvas=useRef(null)
   const drag=useRef(null)
+  const playing=live||previewing
   const layer=s[selected]
   const patch=p=>set(old=>({...old,...p}))
   const change=p=>set(old=>({...old,[selected]:{...old[selected],...p}}))
+  useEffect(()=>{
+    if(live) setPreviewing(false)
+    if(live||previewing) setArrangingCards(false)
+  },[live,previewing])
   useEffect(()=>{
     let active=true
     sample().then(data=>{if(active) update(old=>({...data,...old}))})
       .catch(()=>{if(active) tell('Không tải được ảnh mẫu. Hãy chọn ảnh của bạn.')})
     return ()=>{active=false}
   },[])
-  useEffect(()=>mountPivot(canvas.current,s,images,live,()=>setIs916Mode(false)),[s,images,live,setIs916Mode])
+  const previewAngle=!playing&&!arrangingCards&&slots.includes(selected)?(layer.bodyAngle??(slots.indexOf(selected)-1)*s.swing):0
+  useEffect(()=>mountPivot(canvas.current,s,images,playing,()=>{setPreviewing(false);if(live) setIs916Mode(false)},live,previewAngle),[s,images,playing,live,setIs916Mode,previewAngle])
   function upload(key,label) {
     return <label className="sk-upload"><Upload size={14}/>{label}
       <input hidden type="file" accept="image/*" onChange={async e=>{
@@ -63,8 +71,46 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
       }}/>
     </label>
   }
+  function startCardDrag(e,key,mode='move') {
+    if(playing || e.button!==0) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    select(key)
+    const p=point(canvas.current,e,false)
+    const cur=s[key]
+    drag.current={
+      id:e.pointerId,
+      key,
+      mode,
+      x:cur.x-p.x,
+      y:cur.y-p.y,
+      startX:p.x,
+      startY:p.y,
+      startW:cur.w,
+      startPointerAngle:Math.atan2(p.y-cur.y,p.x-cur.x)*180/Math.PI,
+      startCardAngle:cur.angle
+    }
+  }
+  function moveCardDrag(e) {
+    if(playing || drag.current?.id!==e.pointerId) return
+    const p=point(canvas.current,e,false)
+    const {key,mode}=drag.current
+    if(mode==='resize') {
+      const delta=Math.max(p.x-drag.current.startX,p.y-drag.current.startY)
+      const w=Math.round(Math.max(40,Math.min(1800,drag.current.startW+delta*2)))
+      set(old=>({...old,[key]:{...old[key],w}}))
+    } else if(mode==='rotate') {
+      const cur=s[key]
+      const a=Math.atan2(p.y-cur.y,p.x-cur.x)*180/Math.PI
+      const delta=((a-drag.current.startPointerAngle+540)%360)-180
+      const angle=Math.round(((drag.current.startCardAngle+delta+540)%360)-180)
+      set(old=>({...old,[key]:{...old[key],angle}}))
+    } else {
+      set(old=>({...old,[key]:{...old[key],x:Math.round(Math.max(0,Math.min(1080,p.x+drag.current.x))),y:Math.round(Math.max(0,Math.min(1920,p.y+drag.current.y)))}}))
+    }
+  }
   function press(e) {
-    if(live || e.button!==0) return
+    if(playing || e.button!==0) return
     canvas.current.setPointerCapture(e.pointerId)
     const p=point(canvas.current,e,false)
     const direct=selected==='pin'||selected==='grip'
@@ -72,7 +118,7 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
     move(e)
   }
   function move(e) {
-    if(live || drag.current?.id!==e.pointerId) return
+    if(playing || drag.current?.id!==e.pointerId) return
     const p=point(canvas.current,e,false)
     change({x:Math.round(Math.max(0,Math.min(1080,p.x+drag.current.x))),y:Math.round(Math.max(0,Math.min(1920,p.y+drag.current.y)))})
   }
@@ -93,21 +139,53 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
       </section>
       <section>
         <h3>02 / Ba lựa chọn</h3>
-        <nav>{choices(slots)}</nav>
+        <nav>
+          {slots.map((key,i)=>(
+            <button key={key} aria-pressed={selected===key} onClick={()=>select(key)}>
+              {names[key]}{s.correct===i?' ✓':''}
+            </button>
+          ))}
+        </nav>
+        <button
+          type="button"
+          aria-pressed={arrangingCards}
+          onClick={()=>{
+            setArrangingCards(v=>!v)
+            if(!slots.includes(selected)) select('left')
+          }}
+        >
+          {arrangingCards?'✓ Xong sắp xếp 3 đáp án':'✋ Kéo thả sắp xếp 3 đáp án'}
+        </button>
         {check('cards','Hiện ba thẻ phía sau nhân vật')}
         {slots.includes(selected) && <>
+          <label className="sk-check">
+            <input
+              type="radio"
+              name="pivot-correct-choice"
+              checked={s.correct===slots.indexOf(selected)}
+              onChange={()=>patch({correct:slots.indexOf(selected)})}
+            />
+            Chọn {names[selected].toLowerCase()} làm đáp án đúng (1/3)
+          </label>
           {upload(selected,'Tải ảnh thay thẻ '+names[selected].toLowerCase())}
           {images[selected]?<button onClick={()=>update({...images,[selected]:null})}>Dùng lại thẻ chữ</button>:
           <label className="sk-row">Chữ trên thẻ<input className="bg-slate-800 rounded-lg text-center py-2 w-16" maxLength={5} value={layer.text} onChange={e=>change({text:e.target.value})}/></label>}
           {control('Góc thẻ (°)','angle',-180,180)}
+          {control('Góc ảnh xoay (°)','bodyAngle',-180,180)}
+          {control('Tọa độ X','x',0,1080)}
+          {control('Tọa độ Y','y',0,1920)}
+          {control('Kích thước','w',40,1800)}
+          <button type="button" onClick={()=>change({x:initial[selected].x,y:initial[selected].y,w:initial[selected].w,angle:initial[selected].angle,bodyAngle:initial[selected].bodyAngle})}>
+            Đặt lại vị trí {names[selected].toLowerCase()}
+          </button>
         </>}
       </section>
-      <section>
+      {!slots.includes(selected) && <section>
         <h3>03 / {names[selected]}<button onClick={()=>change({x:initial[selected].x,y:initial[selected].y,...(layer.w?{w:initial[selected].w}:{})})}>Đặt lại vị trí</button></h3>
         {control('Tọa độ X','x',0,1080)}
         {control('Tọa độ Y','y',0,1920)}
         {layer.w && control('Kích thước','w',40,1800)}
-      </section>
+      </section>}
       <section>
         <h3>04 / Mặt bàn</h3>
         {upload('desk','Tải ảnh nền')}
@@ -120,23 +198,127 @@ export default function PaperPivot({is916Mode:live,setIs916Mode}) {
         {!s.desk && <StageBackgroundOverlay/>}
         <canvas ref={canvas} width="1080" height="1920" aria-label="Sân khấu xoay giấy"
           onPointerDown={press} onPointerMove={move} onLostPointerCapture={()=>{drag.current=null}}/>
-        {!live && <div className="absolute z-30 pointer-events-none rounded-full border-2 border-dashed border-sky-500 shadow-sm"
+        {!playing && arrangingCards && slots.map((key,i)=>{
+          const cardItem=s[key]
+          const isSel=selected===key
+          const img=images[key]
+          const ratio=img?img.height/img.width:1
+          const boxW=cardItem.w
+          const boxH=img?Math.round(boxW*(ratio>1?1:ratio)):Math.round(boxW*216/220)
+          const drawW=img&&ratio>1?Math.round(boxW/ratio):boxW
+          return (
+            <div
+              key={key}
+              onPointerDown={e=>startCardDrag(e,key,'move')}
+              onPointerMove={moveCardDrag}
+              onLostPointerCapture={()=>{drag.current=null}}
+              className={`absolute z-30 cursor-move touch-none select-none rounded-lg border-2 border-dashed transition-colors ${
+                isSel?'border-amber-400 bg-amber-400/15':'border-sky-400/80 bg-sky-400/10 hover:border-amber-300'
+              }`}
+              style={{
+                left:cardItem.x/10.8+'%',
+                top:cardItem.y/19.2+'%',
+                width:drawW/10.8+'%',
+                height:boxH/19.2+'%',
+                transform:`translate(-50%,-50%) rotate(${cardItem.angle}deg)`
+              }}
+            >
+              <span className={`absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shadow ${
+                isSel?'bg-amber-400 text-slate-950':'bg-slate-900/90 text-sky-200 border border-sky-400/50'
+              }`}>
+                {names[key]}{s.correct===i?' ✓':''}
+              </span>
+              {isSel && (
+                <>
+                  <span
+                    onPointerDown={e=>startCardDrag(e,key,'rotate')}
+                    onPointerMove={moveCardDrag}
+                    onLostPointerCapture={()=>{drag.current=null}}
+                    title="Kéo để xoay góc thẻ"
+                    className="absolute left-0 bottom-0 -translate-x-1/2 translate-y-1/2 w-5 h-5 rounded-full bg-sky-400 text-slate-950 border border-white text-[11px] font-bold grid place-items-center cursor-grab active:cursor-grabbing"
+                  >
+                    ↻
+                  </span>
+                  <span
+                    onPointerDown={e=>startCardDrag(e,key,'resize')}
+                    onPointerMove={moveCardDrag}
+                    onLostPointerCapture={()=>{drag.current=null}}
+                    title="Kéo để đổi kích thước"
+                    className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-5 h-5 rounded bg-amber-400 text-slate-950 border border-white text-[10px] font-bold grid place-items-center cursor-nwse-resize"
+                  >
+                    ↘
+                  </span>
+                </>
+              )}
+            </div>
+          )
+        })}
+        {!playing && !arrangingCards && <div className="absolute z-30 pointer-events-none rounded-full border-2 border-dashed border-sky-500 shadow-sm"
           style={{left:layer.x/10.8+'%',top:layer.y/19.2+'%',width:22,height:22,transform:'translate(-50%,-50%)'}}/>}
       </div>
     </div>
     {!live && <aside className="sk-list">
-      <button className="sk-start" onClick={()=>setIs916Mode(true)}><Play size={16}/>Chạy thử · 9:16</button>
+      <button className="sk-start" onClick={()=>setPreviewing(v=>!v)}>
+        {previewing ? <><Square size={15}/>Dừng chạy thử</> : <><Play size={16}/>Chạy thử</>}
+      </button>
       <section>
-        <h3>Đáp án đúng</h3>
-        <div className="sk-row">{slots.map((key,i)=><button key={key} aria-pressed={s.correct===i} onClick={()=>patch({correct:i})}>{names[key]} {s.cards&&!images[key]?s[key].text:''}</button>)}</div>
+        <h3>Đáp án đúng (chọn 1 trong 3)</h3>
+        <div className="sk-row">
+          {slots.map((key,i)=>(
+            <button key={key} aria-pressed={s.correct===i} onClick={()=>patch({correct:i})} className="flex items-center justify-center gap-1.5">
+              {images[key] && <img src={images[key].toDataURL()} alt={names[key]} className="w-5 h-5 object-contain rounded bg-white/90" />}
+              <span>{names[key]} {s.cards&&!images[key]?s[key].text:''}</span>
+              <span className="text-xs opacity-80">{s.correct===i?'✓':'✕'}</span>
+            </button>
+          ))}
+        </div>
         {check('marker','Hiện dấu ✕ và ✓')}
+        {check('sound','Âm thanh đúng / sai')}
       </section>
       <section>
         <h3>Chuyển động</h3>
         <div className="sk-row">{['Thủ công','Tự diễn'].map((label,i)=><button key={label} aria-pressed={s.auto===!!i} onClick={()=>patch({auto:!!i})}>{label}</button>)}</div>
-        <Range label="Góc xoay (°)" min={10} max={90} value={s.swing} onChange={swing=>patch({swing})}/>
-        <Range label="Tốc độ (%)" min={40} max={220} value={s.speed} onChange={speed=>patch({speed})}/>
-        {s.auto && check('loop','Lặp lại sau khi chọn đúng')}
+        <Range label="Góc xoay (°)" min={10} max={90} value={s.swing} onChange={swing=>patch({swing,left:{...s.left,bodyAngle:-swing},middle:{...s.middle,bodyAngle:0},right:{...s.right,bodyAngle:swing}})}/>
+        <Range label="Tốc độ (%)" min={20} max={220} value={s.speed} onChange={speed=>patch({speed})}/>
+        {s.auto && <>
+          <label className="flex flex-col gap-1 text-xs text-slate-300">
+            <span>Thứ tự tự diễn</span>
+            <select
+              aria-label="Thứ tự tự diễn"
+              value={s.autoOrderMode||'wrong-first'}
+              onChange={e=>patch({autoOrderMode:e.target.value})}
+            >
+              <option value="wrong-first">Sai trước → Đúng cuối</option>
+              <option value="random">Xáo trộn ngẫu nhiên</option>
+              <option value="direct">Đúng trước → Sai sau</option>
+              <option value="custom">Tự đặt thứ tự xoay</option>
+            </select>
+          </label>
+          {s.autoOrderMode==='custom' && (
+            <div className="grid grid-cols-3 gap-1.5">
+              {[0,1,2].map(stepIdx=>{
+                const curOrder=s.customOrder||[2,1,0]
+                const val=curOrder[stepIdx]??-1
+                return (
+                  <label key={stepIdx} className="flex flex-col gap-1 text-[11px] text-slate-300">
+                    <span>Lần {stepIdx+1}</span>
+                    <select
+                      value={val}
+                      onChange={e=>{
+                        const next=[...(s.customOrder||[2,1,0])]
+                        next[stepIdx]=Number(e.target.value)
+                        patch({customOrder:next})
+                      }}
+                    >
+                      {slots.map((k,si)=><option key={k} value={si}>{names[k]}</option>)}
+                    </select>
+                  </label>
+                )
+              })}
+            </div>
+          )}
+          {check('loop','Lặp lại sau khi chọn đúng')}
+        </>}
         <p>{s.auto?'Nhíp thử hai lựa chọn sai trước khi xoay tới đáp án đúng.':'Kéo theo vòng cung quanh chốt và thả để chọn đáp án gần nhất.'}</p>
       </section>
       <section>
