@@ -39,6 +39,17 @@ export function background(ctx,bones,settings) {
     const bx=540-bw/2+(bp.x??0)*2, by=960-bh/2+(bp.y??120)*2
     ctx.fillStyle=bp.color||'#0585ce'
     ctx.fillRect(bx,by,bw,bh)
+    if(settings.bluePanelImg) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(bx,by,bw,bh)
+      ctx.clip()
+      const iw=settings.bluePanelImg.width||settings.bluePanelImg.naturalWidth||bw
+      const ih=settings.bluePanelImg.height||settings.bluePanelImg.naturalHeight||bh
+      const k=Math.max(bw/iw,bh/ih)
+      ctx.drawImage(settings.bluePanelImg,bx+(bw-iw*k)/2,by+(bh-ih*k)/2,iw*k,ih*k)
+      ctx.restore()
+    }
   }
   const {x,y,scale}=layout(bones,settings.frame)
   ctx.globalAlpha=settings.opacity/100

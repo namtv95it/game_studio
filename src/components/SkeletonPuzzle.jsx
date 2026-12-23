@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Images, Trash2, Play, Upload, Download, ChevronUp, ChevronDown, GripVertical, ListOrdered, ArrowUpDown } from 'lucide-react'
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext'
+import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage'
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp'
 import { demo, demoCuts, initialParts, loadArt, surface } from './skeletonArt'
 import { background, defaultTray, drawGrip, drawTopTray, getTraySlots, layout, play, point } from './skeletonPlay'
@@ -176,6 +177,19 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
   const [message,tell]=useState('')
   const [zoom,setZoom]=useState(1)
   const [editingTarget,setEditingTarget]=useState('') // '' | 'bluePanel' | 'frame' | 'art'
+  const [blueBgUrl,setBlueBgUrl]=useState(null)
+  const [blueBgImg,setBlueBgImg]=useState(null)
+  useEffect(()=>{
+    let mounted=true
+    loadLocalImage('skeleton_blue_bg_img').then(url=>{
+      if(!mounted||!url) return
+      setBlueBgUrl(url)
+      const im=new Image()
+      im.onload=()=>{if(mounted) setBlueBgImg(im)}
+      im.src=url
+    })
+    return ()=>{mounted=false}
+  },[])
   const [dropActive,setDropActive]=useState('')
   const [dragPieceIdx,setDragPieceIdx]=useState(null)
   const [dragOverIdx,setDragOverIdx]=useState(null)
@@ -341,14 +355,14 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
       }
       const onFullscreen=()=>{if(!document.fullscreenElement) setIs916Mode(false)}
       document.addEventListener('fullscreenchange',onFullscreen)
-      const stop=play(canvas.current,art,bones,parts,s,s.hand==='custom'?custom:null,leave)
+      const stop=play(canvas.current,art,bones,parts,{...s,bluePanelImg:blueBgImg},s.hand==='custom'?custom:null,leave)
       return ()=>{
         document.removeEventListener('fullscreenchange',onFullscreen)
         stop()
       }
     }
     const ctx=canvas.current.getContext('2d')
-    background(ctx,bones||blank,s)
+    background(ctx,bones||blank,{...s,bluePanelImg:blueBgImg})
     const {x,y,scale}=layout(reference,s.art)
     ctx.save()
     ctx.translate(x,y)
@@ -384,7 +398,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
     ctx.restore()
     if(tab!=='Tải ảnh' && parts.length) drawTopTray(ctx,parts,s)
     if(tab==='Khi quay' && s.hand!=='off') drawGrip(ctx,{x:450,y:1020},s,s.hand==='custom'?custom:null)
-  },[art,bones,parts,custom,s,live,setIs916Mode,tab,mix,selected,ready,reference])
+  },[art,bones,parts,custom,s,blueBgImg,live,setIs916Mode,tab,mix,selected,ready,reference])
 
   function slider(label,key,min,max,group) {
     const obj=group?s[group]:s
@@ -473,6 +487,18 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
                   onChange={e=>configure({bluePanel:{...s.bluePanel,color:e.target.value}})}
                   className="sk-color-input"
                 />
+              </div>
+              <div className="sk-row items-center gap-2">
+                {blueBgUrl && <img src={blueBgUrl} alt="" className="w-8 h-8 object-cover rounded border border-slate-700 shrink-0" />}
+                <UploadButton onFile={async f=>{
+                  const url=await saveLocalImage('skeleton_blue_bg_img',f)
+                  if(!url) return
+                  setBlueBgUrl(url)
+                  const im=new Image()
+                  im.onload=()=>setBlueBgImg(im)
+                  im.src=url
+                }}>Tải ảnh nền khung</UploadButton>
+                {blueBgUrl && <button type="button" onClick={()=>{setBlueBgUrl(null);setBlueBgImg(null);removeLocalImage('skeleton_blue_bg_img')}}>Xóa ảnh</button>}
               </div>
               {slider('Rộng nền','width',20,540,'bluePanel')}
               {slider('Cao nền','height',20,960,'bluePanel')}

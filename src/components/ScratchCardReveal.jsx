@@ -55,6 +55,7 @@ const WIPE_SHAPES = [
 ];
 
 const CHOICE_KEYS = ['scratch_choice_left', 'scratch_choice_right'];
+const STORAGE_BLUE_BG_IMG_KEY = 'scratch_blue_bg_img';
 const HEART_EMOJIS = ['❤️', '🧡', '💛', '💚', '💙', '💜', '🩷', '🤍', '🖤', '🤎', '💖', '💘'];
 const TOP_ITEMS = [
   { name: 'Ảnh trái', x: 170, y: 127, w: 202, h: 211 },
@@ -317,6 +318,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
   const [imageBox, setImageBox] = useState(initialMeta?.imageBox ?? { width: 442, height: 590, x: 0, y: 120 });
   const [bluePanel, setBluePanel] = useState(initialMeta?.bluePanel ?? { width: 442, height: 590, x: 0, y: 120, color: DEFAULT_BLUE });
   const [enableBluePanel, setEnableBluePanel] = useState(initialMeta?.enableBluePanel ?? true);
+  const [blueBgImage, setBlueBgImage] = useState(null);
   const [cornerText, setCornerText] = useState(() => initialMeta?.cornerText ?? DEFAULT_CORNER_TEXT);
 
   // Frosted / wipe settings
@@ -359,10 +361,11 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [rev, cov, toolImg, ...savedChoices] = await Promise.all([
+      const [rev, cov, toolImg, blueBg, ...savedChoices] = await Promise.all([
         loadLocalImage(STORAGE_REVEAL_IMG_KEY),
         loadLocalImage(STORAGE_COVER_IMG_KEY),
         loadLocalImage(STORAGE_TOOL_IMG_KEY),
+        loadLocalImage(STORAGE_BLUE_BG_IMG_KEY),
         ...CHOICE_KEYS.map((key) => loadLocalImage(key)),
       ]);
       if (cancelled) return;
@@ -370,6 +373,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
       if (rev) setRevealImage(rev);
       if (cov) setCoverImage(cov);
       if (toolImg) setCustomToolImg(toolImg);
+      if (blueBg) setBlueBgImage(blueBg);
     })();
     return () => {
       cancelled = true;
@@ -1402,6 +1406,56 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                     />
                   </div>
                 </div>
+                <div
+                  onDragOver={(e) => {
+                    if (e.dataTransfer?.types?.includes('Files')) {
+                      e.preventDefault();
+                      setDragUploadZone('blue_bg');
+                    }
+                  }}
+                  onDragLeave={() => setDragUploadZone((z) => (z === 'blue_bg' ? null : z))}
+                  onDrop={async (e) => {
+                    const file = Array.from(e.dataTransfer?.files || []).find((f) => f.type.startsWith('image/'));
+                    if (!file) return;
+                    e.preventDefault();
+                    setDragUploadZone(null);
+                    const url = await saveLocalImage(STORAGE_BLUE_BG_IMG_KEY, file);
+                    if (url) setBlueBgImage(url);
+                  }}
+                  className={`flex items-center gap-2 p-1.5 rounded-xl border border-dashed transition-colors ${
+                    dragUploadZone === 'blue_bg' ? 'border-sky-400 bg-sky-500/15' : 'border-slate-700 bg-slate-900/50'
+                  }`}
+                >
+                  {blueBgImage && <img src={blueBgImage} alt="" className="w-8 h-8 object-cover rounded shrink-0 border border-slate-700" />}
+                  <label className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-center text-[11px] font-semibold text-slate-200 cursor-pointer">
+                    <Upload size={12} className="inline mr-1" /> Tải ảnh nền khung
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        const url = await saveLocalImage(STORAGE_BLUE_BG_IMG_KEY, file);
+                        if (url) setBlueBgImage(url);
+                      }}
+                    />
+                  </label>
+                  {blueBgImage && (
+                    <button
+                      type="button"
+                      title="Xóa ảnh nền khung"
+                      onClick={() => {
+                        setBlueBgImage(null);
+                        removeLocalImage(STORAGE_BLUE_BG_IMG_KEY);
+                      }}
+                      className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-500/20 border border-slate-700 text-slate-300 hover:text-rose-300 font-bold cursor-pointer shrink-0"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
                 <BluePanelCornerTextSettings value={cornerText} onChange={setCornerText} />
               </div>
             )}
@@ -1738,6 +1792,9 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
           >
             {/* Blue Panel (clips reveal & cover images inside its bounds) */}
             <div className="absolute overflow-hidden" style={{ ...boxToStyle(bluePanel), backgroundColor: enableBluePanel ? bluePanel.color : 'transparent' }}>
+              {enableBluePanel && blueBgImage && (
+                <img src={blueBgImage} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" />
+              )}
               {(() => {
                 const relStyle = {
                   width: imageBox.width,

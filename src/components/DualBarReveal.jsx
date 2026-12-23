@@ -23,6 +23,7 @@ const PANEL_COLORS = [
 // Build the gestures once per take. Time is in ms, travel in % of image width.
 const TEASE_MS = 3360;
 const CHOICE_KEYS = ['dual_bar_choice_left', 'dual_bar_choice_right'];
+const STORAGE_BLUE_BG_IMG_KEY = 'dual_bar_blue_bg_img';
 const HEART_EMOJIS = ['❤️', '🧡', '💛', '💚', '💙', '💜', '🩷', '🤍', '🖤', '🤎', '💖', '💘'];
 
 const TOP_ITEMS = [
@@ -541,6 +542,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [choices, setChoices] = useState([null, null]);
   const [showChoices, setShowChoices] = useState(initialMeta?.showChoices ?? true);
   const [enableBluePanel, setEnableBluePanel] = useState(initialMeta?.enableBluePanel ?? true);
+  const [blueBgImage, setBlueBgImage] = useState(null);
   const [cornerText, setCornerText] = useState(() => initialMeta?.cornerText ?? DEFAULT_CORNER_TEXT);
   const [topItems, setTopItems] = useState(() => initialMeta?.topItems ?? TOP_ITEMS.map(defaultItem));
   const [selected, setSelected] = useState(0);
@@ -699,10 +701,11 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [rev, cov, rod, ...savedChoices] = await Promise.all([
+      const [rev, cov, rod, blueBg, ...savedChoices] = await Promise.all([
         loadLocalImage(STORAGE_REVEAL_IMG_KEY),
         loadLocalImage(STORAGE_COVER_IMG_KEY),
         loadLocalImage(STORAGE_ROD_IMG_KEY),
+        loadLocalImage(STORAGE_BLUE_BG_IMG_KEY),
         ...CHOICE_KEYS.map(key => loadLocalImage(key))
       ]);
       if (cancelled) return;
@@ -710,6 +713,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       if (rev) setRevealImage(rev);
       if (cov) setCoverImage(cov);
       if (rod) setCustomRodImage(rod);
+      if (blueBg) setBlueBgImage(blueBg);
     })();
     return () => {
       cancelled = true;
@@ -1042,11 +1046,13 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       removeLocalImage(STORAGE_REVEAL_IMG_KEY),
       removeLocalImage(STORAGE_COVER_IMG_KEY),
       removeLocalImage(STORAGE_ROD_IMG_KEY),
+      removeLocalImage(STORAGE_BLUE_BG_IMG_KEY),
       ...CHOICE_KEYS.map((key) => removeLocalImage(key)),
     ]);
     setRevealImage(DEMO_REVEAL_SVG);
     setCoverImage(DEMO_COVER_SVG);
     setCustomRodImage(null);
+    setBlueBgImage(null);
     setChoices([null, null]);
     setCoverMode('custom');
     handleReset();
@@ -1573,6 +1579,45 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                             </button>
                           ))}
                         </div>
+                        <div
+                          {...makeImageDropProps('blue_bg', async (file) => {
+                            const url = await saveLocalImage(STORAGE_BLUE_BG_IMG_KEY, file);
+                            if (url) setBlueBgImage(url);
+                          })}
+                          className={`flex items-center gap-2 p-1.5 rounded-xl border border-dashed transition-colors ${
+                            dragUploadZone === 'blue_bg' ? 'border-sky-400 bg-sky-500/15' : 'border-slate-700 bg-slate-900/50'
+                          }`}
+                        >
+                          {blueBgImage && <img src={blueBgImage} alt="" className="w-8 h-8 object-cover rounded shrink-0 border border-slate-700" />}
+                          <label className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-center text-[11px] font-semibold text-slate-200 cursor-pointer">
+                            <Upload size={12} className="inline mr-1" /> Tải ảnh nền khung
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!file) return;
+                                const url = await saveLocalImage(STORAGE_BLUE_BG_IMG_KEY, file);
+                                if (url) setBlueBgImage(url);
+                              }}
+                            />
+                          </label>
+                          {blueBgImage && (
+                            <button
+                              type="button"
+                              title="Xóa ảnh nền khung"
+                              onClick={() => {
+                                setBlueBgImage(null);
+                                removeLocalImage(STORAGE_BLUE_BG_IMG_KEY);
+                              }}
+                              className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-500/20 border border-slate-700 text-slate-300 hover:text-rose-300 font-bold cursor-pointer shrink-0"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <LayoutField label="Rộng" min={20} max={540} value={blue.width} onChange={width => setBlue({ ...blue, width })} />
                       <LayoutField label="Cao" min={20} max={960} value={blue.height} onChange={height => setBlue({ ...blue, height })} />
@@ -1792,6 +1837,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
             <div className={`absolute overflow-hidden ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`}
               onPointerDown={e => startDrag(e, 'symmetric')}
               style={{ ...blueStyle, backgroundColor: enableBluePanel ? panelColor : 'transparent' }}>
+              {enableBluePanel && blueBgImage && (
+                <img src={blueBgImage} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" />
+              )}
               <BluePanelCornerTextOverlay
                 config={cornerText}
                 zIndexClass="z-[25]"

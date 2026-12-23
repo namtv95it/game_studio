@@ -523,6 +523,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [customShadowColor, setCustomShadowColor] = useState(initialSettings.customShadowColor || '#000000');
   const [shadowOpacity, setShadowOpacity] = useState(initialSettings.shadowOpacity ?? 100);
   const [enableBluePanel, setEnableBluePanel] = useState(initialSettings.enableBluePanel ?? false);
+  const [blueBgImage, setBlueBgImage] = useState(null);
   const [bluePanel, setBluePanel] = useState(
     initialSettings.bluePanel || { color: '#0585ce', width: 410, height: 575, x: 0, y: 120 }
   );
@@ -702,8 +703,12 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         setImageSrc(stored);
       }
     });
-    Promise.all(FLASHLIGHT_CHOICE_KEYS.map((key) => loadLocalImage(key))).then((savedChoices) => {
+    Promise.all([
+      loadLocalImage('flashlight_blue_bg_img'),
+      ...FLASHLIGHT_CHOICE_KEYS.map((key) => loadLocalImage(key))
+    ]).then(([blueBg, ...savedChoices]) => {
       if (mounted) {
+        if (blueBg) setBlueBgImage(blueBg);
         setChoices(savedChoices);
       }
     });
@@ -5680,6 +5685,37 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                       />
                     </div>
                   </div>
+                  <div className="flex items-center gap-2 p-1.5 rounded-xl border border-dashed border-slate-700 bg-slate-900/50">
+                    {blueBgImage && <img src={blueBgImage} alt="" className="w-8 h-8 object-cover rounded shrink-0 border border-slate-700" />}
+                    <label className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-center text-[11px] font-semibold text-slate-200 cursor-pointer">
+                      <Upload size={12} className="inline mr-1" /> Tải ảnh nền khung
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          const url = await saveLocalImage('flashlight_blue_bg_img', file);
+                          if (url) setBlueBgImage(url);
+                        }}
+                      />
+                    </label>
+                    {blueBgImage && (
+                      <button
+                        type="button"
+                        title="Xóa ảnh nền khung"
+                        onClick={() => {
+                          setBlueBgImage(null);
+                          removeLocalImage('flashlight_blue_bg_img');
+                        }}
+                        className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-500/20 border border-slate-700 text-slate-300 hover:text-rose-300 font-bold cursor-pointer shrink-0"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="flex flex-col gap-1 text-slate-300">
                       <div className="flex items-center justify-between gap-1">
@@ -6085,7 +6121,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
             {enableBluePanel && (
               <>
                 <div
-                  className="pointer-events-none absolute"
+                  className="pointer-events-none absolute overflow-hidden"
                   style={{
                     left: `${270 + bluePanel.x - bluePanel.width / 2}px`,
                     top: `${480 + bluePanel.y - bluePanel.height / 2}px`,
@@ -6093,7 +6129,9 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                     height: `${bluePanel.height}px`,
                     backgroundColor: bluePanel.color
                   }}
-                />
+                >
+                  {blueBgImage && <img src={blueBgImage} alt="" className="w-full h-full object-cover select-none" />}
+                </div>
                 <div
                   className="pointer-events-none absolute z-20 overflow-hidden"
                   style={{
