@@ -630,7 +630,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     if (ROD_PRESETS.some((p) => p.id === `rod-${savedId}`)) return `rod-${savedId}`;
     return ROD_PRESETS[0]?.id || 'rod-katana-jade';
   });
-  const [rodPresetsExpanded, setRodPresetsExpanded] = useState(false);
   const [revealMode, setRevealMode] = useState(initialMeta?.revealMode ?? 'rods'); // 'rods' | 'roller'
   const [rollerPreset, setRollerPreset] = useState(() => {
     const legacy = { bar_hand: 'roller-bar-hand', paint_roller: 'roller-paint', bar_real: 'roller-bar-real', paint_real: 'roller-paint-real' };
@@ -1523,6 +1522,66 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   </div>
                 )}
 
+                {/* Left & Right Choice Images */}
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { key: CHOICE_KEYS[0], idx: 0, label: 'Ảnh bên trái' },
+                    { key: CHOICE_KEYS[1], idx: 1, label: 'Ảnh bên phải' },
+                  ].map(({ key, idx, label }) => (
+                    <div
+                      key={key}
+                      {...makeImageDropProps(`choice_${idx}`, async (file) => {
+                        const url = await saveLocalImage(key, file);
+                        setChoices(prev => prev.map((v, j) => idx === j ? url : v));
+                      })}
+                      className={`flex flex-col gap-1.5 border rounded-xl p-2 transition-colors min-w-0 ${dragUploadZone === `choice_${idx}`
+                        ? 'bg-sky-500/20 border-sky-400 border-dashed ring-1 ring-sky-400/50'
+                        : 'bg-slate-800/50 border-slate-700/70'
+                        }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img
+                          src={choices[idx] || revealImage}
+                          alt={label}
+                          className="w-10 h-10 object-cover rounded-lg border border-slate-600 shrink-0 bg-slate-900"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-slate-200 text-[11px] truncate">{label}</div>
+                          <div className="text-[9px] text-slate-400 truncate">
+                            {choices[idx] ? 'Ảnh riêng' : 'Theo ảnh màu'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <label className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/40 text-sky-200 text-[10px] font-semibold cursor-pointer truncate">
+                          <Upload size={10} /> Tải ảnh
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              const url = await saveLocalImage(key, file);
+                              setChoices(prev => prev.map((v, j) => idx === j ? url : v));
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        {choices[idx] && (
+                          <button
+                            type="button"
+                            onClick={() => useRevealForChoice(idx)}
+                            title="Dùng lại ảnh màu"
+                            className="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-[10px] cursor-pointer shrink-0"
+                          >
+                            ↺
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
                 <div className="flex flex-col gap-3 min-w-0 border-t border-slate-700 pt-3">
                   <div className="grid grid-cols-2 bg-slate-950/80 rounded-xl p-1 gap-1">
                     {['Ảnh PNG', 'Nền xanh'].map((name, i) => (
@@ -1695,32 +1754,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                           title={selected < CHOICE_KEYS.length ? 'Dùng lại ảnh màu và đặt lại vị trí, kích thước' : 'Đặt lại vị trí và kích thước'}
                           onClick={() => resetTopItem(selected)}>Đặt lại</button>
                       </div>
-                      {CHOICE_KEYS.map((key, i) => i === selected && (
-                        <div
-                          key={key}
-                          {...makeImageDropProps(`choice_${i}`, async (file) => {
-                            const url = await saveLocalImage(key, file);
-                            setChoices(prev => prev.map((v, j) => i === j ? url : v));
-                          })}
-                          className={`flex gap-2 items-center mb-2 p-1.5 rounded-xl border transition-colors ${dragUploadZone === `choice_${i}`
-                            ? 'bg-sky-500/20 border-sky-400 border-dashed'
-                            : 'border-transparent'
-                            }`}
-                        >
-                          <img className="w-10 h-10 object-contain" alt="" src={choices[i] || revealImage} />
-                          <label className="cursor-pointer p-2 bg-slate-800 rounded-lg">
-                            {i ? 'Thay ảnh bên phải' : 'Thay ảnh bên trái'}
-                            <input type="file" className="hidden" accept="image/*" onChange={async e => {
-                              const file = e.target.files?.[0];
-                              e.target.value = '';
-                              if (!file) return;
-                              const url = await saveLocalImage(key, file);
-                              setChoices(prev => prev.map((v, j) => i === j ? url : v));
-                            }} />
-                          </label>
-                          {choices[i] && <button type="button" onClick={() => useRevealForChoice(i)}>Dùng ảnh màu</button>}
-                        </div>
-                      ))}
                       {selected >= 2 && activeItem.visible && (
                         <div className="flex flex-col gap-1.5">
                           <div className="flex items-center justify-between gap-2">
@@ -1855,7 +1888,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               )}
               <BluePanelCornerTextOverlay
                 config={cornerText}
-                zIndexClass="z-[25]"
+                zIndexClass="z-[15]"
                 is916Mode={is916Mode}
                 onStartEdit={() => {
                   setActiveSection('images');
@@ -2353,43 +2386,10 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 ) : (
                   <>
                     <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-slate-400">
-                          Mẫu que ({ROD_PRESETS.length})
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setRodPresetsExpanded((v) => !v)}
-                          className="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold text-sky-300 cursor-pointer"
-                        >
-                          {rodPresetsExpanded ? 'Thu gọn ▲' : 'Mở rộng ▼'}
-                        </button>
-                      </div>
-
-                      {!rodPresetsExpanded ? (
-                        <button
-                          type="button"
-                          onClick={() => setRodPresetsExpanded(true)}
-                          className="w-full py-1.5 px-2 rounded-xl border border-amber-400/60 bg-amber-500/15 text-amber-200 text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer hover:bg-amber-500/20"
-                        >
-                          <span className="flex items-center gap-2">
-                            {(() => {
-                              const current = ROD_PRESETS.find((p) => p.id === rodPreset) || ROD_PRESETS[0];
-                              if (customRodImage) return 'Ảnh que riêng';
-                              return (
-                                <>
-                                  {current?.src && (
-                                    <img src={current.src} alt="" className="w-8 h-8 rounded-lg object-cover object-top bg-slate-900/70 shrink-0" />
-                                  )}
-                                  <span>Đang chọn</span>
-                                </>
-                              );
-                            })()}
-                          </span>
-                          <span className="text-[10px] text-amber-300/80 shrink-0">Đổi mẫu</span>
-                        </button>
-                      ) : (
-                        <div className="grid grid-cols-4 gap-1.5 max-h-64 overflow-y-auto pr-1">
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        Mẫu que ({ROD_PRESETS.length})
+                      </span>
+                      <div className="grid grid-cols-4 gap-1.5 max-h-64 overflow-y-auto pr-1">
                           {ROD_PRESETS.map((p) => (
                             <button
                               key={p.id}
@@ -2409,8 +2409,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                               )}
                             </button>
                           ))}
-                        </div>
-                      )}
+                      </div>
 
                       <label className="mt-0.5 py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-dashed border-slate-600 text-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
                         <Upload size={12} /> Tải ảnh que riêng (tự lật đối xứng 2 bên)
