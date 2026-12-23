@@ -3,7 +3,6 @@ import { Images, Trash2, Play, Upload, Download, ChevronUp, ChevronDown, GripVer
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext'
 import { PanelBgPresetGrid } from './PanelBgPresetGrid'
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage'
-import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp'
 import { demo, demoCuts, initialParts, loadArt, surface } from './skeletonArt'
 import { background, defaultTray, drawGrip, drawTopTray, getTraySlots, layout, play, point } from './skeletonPlay'
 import './SkeletonPuzzle.css'
@@ -23,7 +22,7 @@ const defaultBluePanel = { color: DEFAULT_BLUE, width: 410, height: 575, x: 0, y
 const origin={x:0,y:0,size:100}
 const defaults={
   frame:origin,art:origin,opacity:100,hand:'cartoon',handSize:76,tilt:18,
-  tipX:0,tipY:50,angle:0,snap:100,tolerance:30,edge:true,paper:false,darkStage:true,
+  tipX:0,tipY:50,angle:0,snap:100,tolerance:30,edge:true,paper:false,
   enableBluePanel:true,bluePanel:defaultBluePanel,bluePanelOpacity:100,tray:defaultTray,sound:false,paperSound:false,
   auto:false,seconds:2,mistakes:2,pause:650,loop:false
 }
@@ -770,7 +769,6 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
           {check('edge','Space lấy mảnh từ mép phải')}
         </>}
         {slider('Hiện khung (%)','opacity',0,100)}
-        {check('darkStage','Nền đen vân dọc (tắt để dùng Ảnh nền)')}
         {check('paper','Tờ giấy trắng trên nền sân khấu')}
         {check('paperSound','Tiếng gắp và đặt giấy')}
         {check('sound','Âm báo khi ghép đúng')}
@@ -791,12 +789,9 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
       <div
         ref={boardRef}
         className="sk-board"
-        style={{
-          ...(!live?{height:(tab==='Tải ảnh'?zoom:1)*100+'%'}:{}),
-          ...(s.darkStage?{backgroundImage:`url(${darkTexture})`,backgroundSize:'cover',backgroundPosition:'center'}:{})
-        }}
+        style={!live?{height:(tab==='Tải ảnh'?zoom:1)*100+'%'}:{}}
       >
-        {!s.darkStage && <StageBackgroundOverlay/>}
+        <StageBackgroundOverlay/>
         <canvas ref={canvas} width="1080" height="1920" aria-label="Sân khấu ghép hình"
           onPointerDown={live?undefined:press}/>
         {!live && editingTarget && (() => {

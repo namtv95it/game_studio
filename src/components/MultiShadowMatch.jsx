@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import { Upload, RefreshCw, Play, GripVertical, Move, Sparkles, Plus, Trash2, Eye, EyeOff, Layers, Palette, Wand2, ArrowUp, ArrowDown, X } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
@@ -146,7 +147,7 @@ export default function MultiShadowMatch({ is916Mode: propIs916Mode, setIs916Mod
   // Tự động lưu cài đặt vào localStorage
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      setUserStorageItem(STORAGE_KEY, JSON.stringify({
         images,
         stageImages,
         shadowIndex,

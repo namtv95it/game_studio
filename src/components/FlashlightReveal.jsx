@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import { Upload, Play, ChevronDown, ChevronUp, HelpCircle, Trash2, Plus, RotateCcw, Save, Pencil, Check, X, RefreshCw, Bookmark, Folder, Eye, EyeOff } from 'lucide-react';
 import { StageBackgroundOverlay, useStageBackground, PRESET_BG_IMAGES } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
@@ -853,12 +854,12 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     };
 
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settingsPayload));
+      setUserStorageItem(STORAGE_KEY, JSON.stringify(settingsPayload));
     } catch (e) {
       console.warn('Lỗi bộ nhớ localStorage, đang lưu phiên bản rút gọn:', e);
       try {
         const minimalPayload = { ...settingsPayload, questionMarks: [] };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(minimalPayload));
+        setUserStorageItem(STORAGE_KEY, JSON.stringify(minimalPayload));
       } catch (err2) {
         console.error('Không thể lưu cài đặt vào localStorage:', err2);
       }
@@ -1072,7 +1073,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     const updated = [newPreset, ...beamPresets];
     setBeamPresets(updated);
     try {
-      localStorage.setItem(BEAM_PRESETS_STORAGE_KEY, JSON.stringify(updated));
+      setUserStorageItem(BEAM_PRESETS_STORAGE_KEY, JSON.stringify(updated));
     } catch (err) {
       console.warn('Lỗi lưu mẫu vệt sáng:', err);
     }
@@ -1100,7 +1101,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     });
     setBeamPresets(updated);
     try {
-      localStorage.setItem(BEAM_PRESETS_STORAGE_KEY, JSON.stringify(updated));
+      setUserStorageItem(BEAM_PRESETS_STORAGE_KEY, JSON.stringify(updated));
     } catch (err) {
       console.warn('Lỗi lưu đè mẫu vệt sáng:', err);
     }
@@ -1126,7 +1127,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     });
     setBeamPresets(updated);
     try {
-      localStorage.setItem(BEAM_PRESETS_STORAGE_KEY, JSON.stringify(updated));
+      setUserStorageItem(BEAM_PRESETS_STORAGE_KEY, JSON.stringify(updated));
     } catch (err) {
       console.warn('Lỗi đổi tên mẫu vệt sáng:', err);
     }
@@ -1146,7 +1147,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
     const updated = beamPresets.filter((p) => p.id !== presetId);
     setBeamPresets(updated);
     try {
-      localStorage.setItem(BEAM_PRESETS_STORAGE_KEY, JSON.stringify(updated));
+      setUserStorageItem(BEAM_PRESETS_STORAGE_KEY, JSON.stringify(updated));
     } catch (err) {
       console.warn('Lỗi xóa mẫu vệt sáng:', err);
     }

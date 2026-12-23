@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import { 
   Play, RotateCcw, Upload, Trash2, Plus, Volume2, VolumeX, Sparkles, 
   Flame, Heart, Eye, ArrowDown, Settings, ChevronDown, ChevronUp, Layers, Check
@@ -248,7 +249,7 @@ export default function BombRevealStudio({ is916Mode: propIs916Mode, setIs916Mod
 
   // Save to localStorage
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    setUserStorageItem(STORAGE_KEY, JSON.stringify({
       bombs,
       beforeImage,
       characterScale,

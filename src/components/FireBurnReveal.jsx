@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import { Upload, Play, RotateCcw, Flame, ChevronDown, ChevronUp, Volume2, VolumeX, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import NumberInput from './NumberInput';
@@ -96,7 +97,7 @@ export default function FireBurnReveal({ is916Mode, setIs916Mode }) {
   // Persist settings
   useEffect(() => {
     try {
-      localStorage.setItem('fire_burn_settings_v1', JSON.stringify(settings));
+      setUserStorageItem('fire_burn_settings_v1', JSON.stringify(settings));
     } catch (e) {
       console.warn('Could not save fire burn settings', e);
     }

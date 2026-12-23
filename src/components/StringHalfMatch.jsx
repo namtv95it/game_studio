@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import {
   Upload, RotateCcw, Shuffle, Play, Sliders, Image as ImageIcon,
   Eye, Volume2, VolumeX, Check, X as XIcon, Cable, GripVertical, ChevronUp, ChevronDown
@@ -442,7 +443,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(
+      setUserStorageItem(
         STORAGE_META_KEY,
         JSON.stringify({
           splitXPct,

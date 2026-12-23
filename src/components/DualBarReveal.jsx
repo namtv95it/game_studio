@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import {
   Upload, RotateCcw, Sliders, Maximize2, Check,
   Sparkles, Columns2, Eye, MoveHorizontal, Lock, Unlock, Image as ImageIcon
@@ -6,7 +7,6 @@ import {
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
 import { PanelBgPresetGrid } from './PanelBgPresetGrid';
-import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 
 const DEFAULT_BLUE = '#0585ce';
@@ -604,7 +604,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   });
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? 0); // 0 (Đứng) | -90 (Xoay ngang nét)
 
-  const [darkStage, setDarkStage] = useState(initialMeta?.darkStage ?? true);
   const [editBlue, setEditBlue] = useState(false);
   const panelColor = (blue.color ?? DEFAULT_BLUE).toLowerCase();
   const setPanelColor = (color) => {
@@ -729,7 +728,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   // Persist settings
   useEffect(() => {
     try {
-      localStorage.setItem(
+      setUserStorageItem(
         STORAGE_META_KEY,
         JSON.stringify({
           referenceLayout: 2, showChoices, topItems,
@@ -737,7 +736,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           coverTintColor,
           imageWidthPct,
           imageAspect,
-          rodFrame, imageOffset, blue, enableBluePanel, blueBgOpacity, blueBgPreset: blueBgImage?.startsWith('data:') ? null : blueBgImage, darkStage, rodBase,
+          rodFrame, imageOffset, blue, enableBluePanel, blueBgOpacity, blueBgPreset: blueBgImage?.startsWith('data:') ? null : blueBgImage, rodBase,
           cornerText,
           pcStageRotation,
           rodPreset,
@@ -771,7 +770,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     coverTintColor,
     imageWidthPct,
     imageAspect,
-    rodFrame, imageOffset, blue, enableBluePanel, blueBgOpacity, blueBgImage, darkStage, rodBase,
+    rodFrame, imageOffset, blue, enableBluePanel, blueBgOpacity, blueBgImage, rodBase,
     cornerText,
     pcStageRotation,
     rodPreset,
@@ -1525,11 +1524,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 )}
 
                 <div className="flex flex-col gap-3 min-w-0 border-t border-slate-700 pt-3">
-                  <label className="flex items-center gap-2 cursor-pointer text-slate-200">
-                    <input type="checkbox" className="accent-sky-500" checked={darkStage}
-                      onChange={e => setDarkStage(e.target.checked)} />
-                    Nền đen vân dọc
-                  </label>
                   <div className="grid grid-cols-2 bg-slate-950/80 rounded-xl p-1 gap-1">
                     {['Ảnh PNG', 'Nền xanh'].map((name, i) => (
                       <button type="button" key={name} aria-pressed={editBlue === Boolean(i)}
@@ -1836,15 +1830,12 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               })
           }}
         >
-          {!darkStage && <StageBackgroundOverlay />}
+          <StageBackgroundOverlay />
 
           {/* 540x960 CANVAS */}
           <div
             className="relative z-10 shrink-0 flex items-center justify-center overflow-hidden"
             style={{
-              backgroundImage: darkStage ? 'url(' + darkTexture + ')' : undefined,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
               width: '540px',
               height: '960px',
               transform: `rotate(${isPortraitStage ? 0 : -90}deg) scale(${stageScale})`,

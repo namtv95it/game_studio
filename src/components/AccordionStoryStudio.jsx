@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import { createPortal } from 'react-dom';
 import StoryMovieStudio from './StoryMovieStudio';
 import {
@@ -626,7 +627,7 @@ export default function AccordionStoryStudio({ is916Mode: propIs916Mode, setIs91
           hasCustomImage: Boolean(p.hasCustomImage)
         }))
       };
-      localStorage.setItem(STORAGE_META_KEY, JSON.stringify(payload));
+      setUserStorageItem(STORAGE_META_KEY, JSON.stringify(payload));
       const retained = new Set(Object.values(scenes).map(scene => scene.clip?.key));
       const retired = [...clipKeys.current].filter(key => !retained.has(key));
       await Promise.all(retired.map(async key => {

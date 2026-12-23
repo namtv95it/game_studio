@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import { 
   Upload, Play, Pause, RotateCcw, ChevronDown, ChevronUp, 
   Trash2, Plus, ArrowRight, ArrowLeft, Eye, HelpCircle, 
@@ -81,7 +82,7 @@ export default function ShadowClueQuiz({ is916Mode, setIs916Mode }) {
         ...settings,
         characterNames: characters.map(c => c.name),
       };
-      localStorage.setItem('shadow_quiz_settings_v1', JSON.stringify(toSave));
+      setUserStorageItem('shadow_quiz_settings_v1', JSON.stringify(toSave));
     } catch (e) {
       console.warn('Lỗi khi lưu cấu hình Shadow Quiz:', e);
     }

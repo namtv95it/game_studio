@@ -1,4 +1,5 @@
 import gripImage from '../assets/hand/tay-gap-anh.png';
+import { setUserStorageItem } from '../utils/userStorage';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Upload, Play, RotateCcw, Volume2, VolumeX, Sparkles, Sliders, 
@@ -274,7 +275,7 @@ export default function FoldedPaperReveal({ is916Mode: propIs916Mode, setIs916Mo
     try {
       const safeCover = coverImage && !coverImage.startsWith('blob:') && !coverImage.startsWith('data:') ? coverImage : null;
       const safeSecret = secretImage && !secretImage.startsWith('blob:') && !secretImage.startsWith('data:') ? secretImage : null;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      setUserStorageItem(STORAGE_KEY, JSON.stringify({
         coverImage: safeCover,
         secretImage: safeSecret,
         peekPercent,

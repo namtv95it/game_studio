@@ -1,5 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useLayoutEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db, isFirebaseConfigured } from '../firebase';
 import { saveLocalImage, loadLocalImage, removeLocalImage, getLocalImageSync } from '../utils/localImageStorage';
+import { setUserStorageItem, removeUserStorageItem } from '../utils/userStorage';
 import StageAnimatedBackground, { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS, SUNBURST_COLOR_THEMES } from '../components/StageAnimatedBackground';
 import dualBarDarkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 
@@ -1551,6 +1555,9 @@ const STORAGE_CUSTOM_IMAGE_KEY = 'stage_background_image';
 const STORAGE_PRESET_IMAGE_KEY = 'game_studio_stage_bg_preset_v1';
 const STORAGE_BG_ANIMATED_EFFECT_KEY = 'game_studio_stage_bg_animated_effect_v1';
 const STORAGE_BG_ANIMATED_SETTINGS_KEY = 'game_studio_stage_bg_animated_settings_v1';
+const STORAGE_MODAL_TAB_KEY = 'game_studio_stage_bg_modal_tab_v1';
+const STORAGE_PRESET_ORDER_KEY = 'game_studio_stage_bg_preset_order_v1';
+const VALID_MODAL_TABS = new Set(['colors', 'patterns', 'image', 'animated']);
 
 const presetBgModules = import.meta.glob('../assets/backgrounds/*.{webp,png,jpg,jpeg}', {
   eager: true,
@@ -1627,7 +1634,13 @@ const StageBackgroundContext = createContext({
   stageBgAnimatedSettings: DEFAULT_ANIMATED_SETTINGS,
   setStageBgAnimatedSettings: () => { },
   updateStageBgAnimatedSetting: () => { },
-  handleClearStageBgAnimatedEffect: () => { }
+  handleClearStageBgAnimatedEffect: () => { },
+  stageBgModalTab: 'colors',
+  saveStageBgModalTab: () => { },
+  orderedPresetBgImages: PRESET_BG_IMAGES,
+  reorderPresetBgImages: () => { },
+  movePresetBgImage: () => { },
+  resetPresetBgOrder: () => { }
 });
 
 export function StageBackgroundProvider({ children }) {
@@ -1667,6 +1680,158 @@ export function StageBackgroundProvider({ children }) {
     }
   });
 
+  // Tab đang mở trong modal Tùy chỉnh nền sân khấu (lưu localStorage & Firestore, ưu tiên Firestore)
+  const [stageBgModalTab, setStageBgModalTab] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_MODAL_TAB_KEY);
+    return VALID_MODAL_TABS.has(saved) ? saved : 'colors';
+  });
+
+  // Thứ tự sắp xếp ảnh nền mẫu (mảng các preset id)
+  const [presetBgOrder, setPresetBgOrder] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_PRESET_ORDER_KEY);
+      const parsed = saved ? JSON.parse(saved) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Đồng bộ ưu tiên dữ liệu từ Firestore khi người dùng đăng nhập (chưa có trên Firestore thì đẩy từ localStorage lên)
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth || !db) return;
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      if (!user) return;
+      try {
+        const userRef = doc(db, 'users', user.uid);
+        const snap = await getDoc(userRef);
+        const prefs = (snap.exists() ? snap.data()?.stageBgPrefs : null) || {};
+        const toUpload = {};
+
+        if (VALID_MODAL_TABS.has(prefs.modalTab)) {
+          setStageBgModalTab(prefs.modalTab);
+          localStorage.setItem(STORAGE_MODAL_TAB_KEY, prefs.modalTab);
+        } else {
+          const localTab = localStorage.getItem(STORAGE_MODAL_TAB_KEY);
+          if (VALID_MODAL_TABS.has(localTab)) {
+            toUpload.modalTab = localTab;
+          }
+        }
+
+        if (Array.isArray(prefs.presetOrder)) {
+          setPresetBgOrder(prefs.presetOrder);
+          localStorage.setItem(STORAGE_PRESET_ORDER_KEY, JSON.stringify(prefs.presetOrder));
+        } else {
+          try {
+            const localOrderRaw = localStorage.getItem(STORAGE_PRESET_ORDER_KEY);
+            const localOrder = localOrderRaw ? JSON.parse(localOrderRaw) : null;
+            if (Array.isArray(localOrder) && localOrder.length > 0) {
+              toUpload.presetOrder = localOrder;
+            }
+          } catch {
+            // Ignore parse errors
+          }
+        }
+
+        if (Object.keys(toUpload).length > 0) {
+          await setDoc(userRef, { stageBgPrefs: toUpload }, { merge: true }).catch(() => {});
+        }
+      } catch {
+        // Ignore Firestore read errors; localStorage fallback remains active
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Re-hydrate StageBackgroundContext state when userStorage pulls updates from Firestore
+  useEffect(() => {
+    const onSynced = () => {
+      const c = localStorage.getItem(STORAGE_BG_COLOR_KEY);
+      if (c) setStageBgColor(c);
+      const p = localStorage.getItem(STORAGE_PATTERN_KEY);
+      if (p) setSelectedPatternId(p);
+      const op = localStorage.getItem(STORAGE_OPACITY_KEY);
+      if (op !== null) setPatternOpacity(Number(op));
+      const t = localStorage.getItem(STORAGE_BG_TYPE_KEY);
+      if (t) setStageBgType(t);
+      const pr = localStorage.getItem(STORAGE_PRESET_IMAGE_KEY);
+      if (pr) setStageBgImage(pr);
+      try {
+        const imgS = localStorage.getItem(STORAGE_BG_IMAGE_SETTINGS_KEY);
+        if (imgS) setStageBgImageSettings({ ...DEFAULT_BG_IMAGE_SETTINGS, ...JSON.parse(imgS) });
+        const fav = localStorage.getItem(STORAGE_FAVORITES_KEY);
+        if (fav) setFavoritePatternIds(JSON.parse(fav));
+        const animS = localStorage.getItem(STORAGE_BG_ANIMATED_SETTINGS_KEY);
+        if (animS) setStageBgAnimatedSettings({ ...DEFAULT_ANIMATED_SETTINGS, ...JSON.parse(animS) });
+      } catch {
+        // Ignore JSON errors
+      }
+      const animE = localStorage.getItem(STORAGE_BG_ANIMATED_EFFECT_KEY);
+      if (animE) setStageBgAnimatedEffect(animE);
+    };
+    window.addEventListener('user-storage-synced', onSynced);
+    return () => window.removeEventListener('user-storage-synced', onSynced);
+  }, []);
+
+  const persistPrefsToFirestore = (patch) => {
+    if (!isFirebaseConfigured || !db || !auth?.currentUser) return;
+    setDoc(
+      doc(db, 'users', auth.currentUser.uid),
+      { stageBgPrefs: patch },
+      { merge: true }
+    ).catch(() => {});
+  };
+
+  const saveStageBgModalTab = (tab) => {
+    if (!VALID_MODAL_TABS.has(tab)) return;
+    setStageBgModalTab(tab);
+    localStorage.setItem(STORAGE_MODAL_TAB_KEY, tab);
+    persistPrefsToFirestore({ modalTab: tab });
+  };
+
+  const orderedPresetBgImages = useMemo(() => {
+    if (!presetBgOrder.length) return PRESET_BG_IMAGES;
+    const rank = new Map(presetBgOrder.map((id, idx) => [id, idx]));
+    return [...PRESET_BG_IMAGES].sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
+      if (ra !== rb) return ra - rb;
+      return 0;
+    });
+  }, [presetBgOrder]);
+
+  const applyPresetBgOrder = (nextOrder) => {
+    setPresetBgOrder(nextOrder);
+    localStorage.setItem(STORAGE_PRESET_ORDER_KEY, JSON.stringify(nextOrder));
+    persistPrefsToFirestore({ presetOrder: nextOrder });
+  };
+
+  const reorderPresetBgImages = (fromId, toId) => {
+    if (!fromId || !toId || fromId === toId) return;
+    const ids = orderedPresetBgImages.map((p) => p.id);
+    const fromIdx = ids.indexOf(fromId);
+    const toIdx = ids.indexOf(toId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...ids];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    applyPresetBgOrder(next);
+  };
+
+  const movePresetBgImage = (id, delta) => {
+    const ids = orderedPresetBgImages.map((p) => p.id);
+    const idx = ids.indexOf(id);
+    const targetIdx = idx + delta;
+    if (idx === -1 || targetIdx < 0 || targetIdx >= ids.length) return;
+    const next = [...ids];
+    [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+    applyPresetBgOrder(next);
+  };
+
+  const resetPresetBgOrder = () => {
+    applyPresetBgOrder([]);
+  };
+
   // Tự động nạp ảnh nền từ IndexedDB nếu chưa có preset và chưa có trong cache tức thì
   useEffect(() => {
     if (localStorage.getItem(STORAGE_PRESET_IMAGE_KEY)) return;
@@ -1678,24 +1843,24 @@ export function StageBackgroundProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_BG_COLOR_KEY, stageBgColor);
+    setUserStorageItem(STORAGE_BG_COLOR_KEY, stageBgColor);
   }, [stageBgColor]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_PATTERN_KEY, selectedPatternId);
+    setUserStorageItem(STORAGE_PATTERN_KEY, selectedPatternId);
   }, [selectedPatternId]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_OPACITY_KEY, String(patternOpacity));
+    setUserStorageItem(STORAGE_OPACITY_KEY, String(patternOpacity));
   }, [patternOpacity]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_BG_TYPE_KEY, stageBgType);
+    setUserStorageItem(STORAGE_BG_TYPE_KEY, stageBgType);
   }, [stageBgType]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_BG_IMAGE_SETTINGS_KEY, JSON.stringify(stageBgImageSettings));
+      setUserStorageItem(STORAGE_BG_IMAGE_SETTINGS_KEY, JSON.stringify(stageBgImageSettings));
     } catch (e) {
       console.warn('Lỗi lưu cấu hình ảnh nền vào localStorage:', e);
     }
@@ -1711,7 +1876,7 @@ export function StageBackgroundProvider({ children }) {
   const handleUploadStageBgImage = async (file) => {
     if (!file) return;
     try {
-      localStorage.removeItem(STORAGE_PRESET_IMAGE_KEY);
+      removeUserStorageItem(STORAGE_PRESET_IMAGE_KEY);
       const dataUrl = await saveLocalImage(STORAGE_CUSTOM_IMAGE_KEY, file);
       setStageBgImage(dataUrl);
       setStageBgType('image');
@@ -1723,7 +1888,7 @@ export function StageBackgroundProvider({ children }) {
 
   const handleSelectPresetBgImage = (url) => {
     try {
-      localStorage.setItem(STORAGE_PRESET_IMAGE_KEY, url);
+      setUserStorageItem(STORAGE_PRESET_IMAGE_KEY, url);
     } catch { }
     setStageBgImage(url);
     setStageBgType('image');
@@ -1731,7 +1896,7 @@ export function StageBackgroundProvider({ children }) {
 
   const handleClearStageBgImage = async () => {
     try {
-      localStorage.removeItem(STORAGE_PRESET_IMAGE_KEY);
+      removeUserStorageItem(STORAGE_PRESET_IMAGE_KEY);
       await removeLocalImage(STORAGE_CUSTOM_IMAGE_KEY);
     } catch { }
     setStageBgImage(null);
@@ -1756,7 +1921,7 @@ export function StageBackgroundProvider({ children }) {
   });
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_FAVORITES_KEY, JSON.stringify(favoritePatternIds));
+    setUserStorageItem(STORAGE_FAVORITES_KEY, JSON.stringify(favoritePatternIds));
   }, [favoritePatternIds]);
 
   const toggleFavoritePattern = (patternId) => {
@@ -1786,12 +1951,12 @@ export function StageBackgroundProvider({ children }) {
   });
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_BG_ANIMATED_EFFECT_KEY, stageBgAnimatedEffect);
+    setUserStorageItem(STORAGE_BG_ANIMATED_EFFECT_KEY, stageBgAnimatedEffect);
   }, [stageBgAnimatedEffect]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_BG_ANIMATED_SETTINGS_KEY, JSON.stringify(stageBgAnimatedSettings));
+      setUserStorageItem(STORAGE_BG_ANIMATED_SETTINGS_KEY, JSON.stringify(stageBgAnimatedSettings));
     } catch (e) {
       console.warn('Lỗi lưu cài đặt nền động:', e);
     }
@@ -1847,7 +2012,13 @@ export function StageBackgroundProvider({ children }) {
       stageBgAnimatedSettings,
       setStageBgAnimatedSettings,
       updateStageBgAnimatedSetting,
-      handleClearStageBgAnimatedEffect
+      handleClearStageBgAnimatedEffect,
+      stageBgModalTab,
+      saveStageBgModalTab,
+      orderedPresetBgImages,
+      reorderPresetBgImages,
+      movePresetBgImage,
+      resetPresetBgOrder
     }}>
       {children}
     </StageBackgroundContext.Provider>

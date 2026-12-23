@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import {
   Upload, RotateCcw, Sliders, Maximize2, Eye, Sparkles,
   Image as ImageIcon, Droplets, Play
@@ -6,7 +7,6 @@ import {
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
 import { PanelBgPresetGrid } from './PanelBgPresetGrid';
-import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 import handSpongeImg from '../assets/dual-bar/hand-sponge.webp';
 import handSponge2dImg from '../assets/dual-bar/hand-sponge-2d.webp';
 import handMatchstickImg from '../assets/dual-bar/hand-matchstick.webp';
@@ -254,7 +254,6 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
   const [mobileTab, setMobileTab] = useState('stage');
   const [activeSection, setActiveSection] = useState('images');
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta?.pcStageRotation ?? 0);
-  const [darkStage, setDarkStage] = useState(initialMeta?.darkStage ?? true);
   const [revealImage, setRevealImage] = useState(DEMO_REVEAL_SVG);
   const [coverImage, setCoverImage] = useState(DEMO_COVER_SVG);
   const [customToolImg, setCustomToolImg] = useState(null);
@@ -384,11 +383,10 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
 
   useEffect(() => {
     try {
-      localStorage.setItem(
+      setUserStorageItem(
         STORAGE_META_KEY,
         JSON.stringify({
           pcStageRotation,
-          darkStage,
           coverMode,
           coverTintColor,
           showChoices,
@@ -419,7 +417,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     } catch {
       // Ignore quota errors
     }
-  }, [pcStageRotation, darkStage, coverMode, coverTintColor, showChoices, topItems, imageBox, bluePanel, enableBluePanel, blueBgOpacity, blueBgImage, cornerText, glassStyleId, glassLabel, glassOpacity, brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushSoftness, brushFeatherRange, brushOffsetX, brushOffsetY, fadeDurationMs, wipeTool, toolSize]);
+  }, [pcStageRotation, coverMode, coverTintColor, showChoices, topItems, imageBox, bluePanel, enableBluePanel, blueBgOpacity, blueBgImage, cornerText, glassStyleId, glassLabel, glassOpacity, brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushSoftness, brushFeatherRange, brushOffsetX, brushOffsetY, fadeDurationMs, wipeTool, toolSize]);
 
   React.useLayoutEffect(() => {
     const updateScale = () => {
@@ -1196,11 +1194,6 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                 </div>
 
                 <label className="flex items-center gap-2 cursor-pointer text-slate-200">
-                  <input type="checkbox" className="accent-sky-500" checked={darkStage} onChange={(e) => setDarkStage(e.target.checked)} />
-                  Nền đen vân dọc
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer text-slate-200">
                   <input type="checkbox" className="accent-sky-500" checked={showChoices} onChange={(e) => setShowChoices(e.target.checked)} />
                   Hiện hai ảnh và emoji phía trên
                 </label>
@@ -1804,14 +1797,11 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                 }),
           }}
         >
-          {!darkStage && <StageBackgroundOverlay />}
+          <StageBackgroundOverlay />
 
           <div
             className="relative z-10 shrink-0 flex items-center justify-center overflow-hidden"
             style={{
-              backgroundImage: darkStage ? `url(${darkTexture})` : undefined,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
               width: '540px',
               height: '960px',
               transform: `rotate(${isPortraitStage ? 0 : -90}deg) scale(${stageScale})`,

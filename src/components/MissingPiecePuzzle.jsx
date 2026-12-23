@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import { 
   Upload, Play, RotateCcw, Shuffle, ChevronDown, ChevronUp, 
   Volume2, VolumeX, Sparkles, Image as ImageIcon, HelpCircle, 
@@ -159,7 +160,7 @@ export default function MissingPiecePuzzle({ is916Mode, setIs916Mode }) {
   // Lưu cài đặt vào localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('missing_piece_settings_v1', JSON.stringify(settings));
+      setUserStorageItem('missing_piece_settings_v1', JSON.stringify(settings));
     } catch (e) {
       console.warn('Lỗi lưu cài đặt:', e);
     }

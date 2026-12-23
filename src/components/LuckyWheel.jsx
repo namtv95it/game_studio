@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import { Upload, RefreshCw, Play, Disc, Settings, RotateCcw, Heart, Layers } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 
@@ -83,7 +84,7 @@ export default function LuckyWheel({ is916Mode: propIs916Mode, setIs916Mode: pro
   // Tự động lưu Cài đặt vào localStorage
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      setUserStorageItem(STORAGE_KEY, JSON.stringify({
         handSize,
         wheelSize,
         wheelOffsetX,

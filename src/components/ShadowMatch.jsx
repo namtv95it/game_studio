@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import { Upload, RefreshCw, Play, GripVertical, Move, Sparkles, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
@@ -147,7 +148,7 @@ export default function ShadowMatch({ is916Mode: propIs916Mode, setIs916Mode: pr
   // Tự động lưu cài đặt vào localStorage khi thay đổi
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      setUserStorageItem(STORAGE_KEY, JSON.stringify({
         targetIndex,
         handSize,
         pointerEmoji,

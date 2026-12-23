@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
+import { setUserStorageItem } from '../utils/userStorage';
 import { Upload, Play, Plus, Trash2, Move, RotateCw, ZoomIn, Eye, EyeOff, Layers, GripVertical, Check, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import PointerSettingsControl, { getPointerStyle } from './PointerSettingsControl';
@@ -165,7 +166,7 @@ export default function MultiFlashlightReveal({ is916Mode: propIs916Mode, setIs9
   // Lưu cài đặt vào localStorage
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      setUserStorageItem(STORAGE_KEY, JSON.stringify({
         items,
         radius,
         spotlightType,

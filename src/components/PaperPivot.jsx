@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { setUserStorageItem } from '../utils/userStorage';
 import { RotateCw, Play, Square, Upload } from 'lucide-react'
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext'
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage'
@@ -105,7 +106,7 @@ export default function PaperPivot({ is916Mode: live, setIs916Mode }) {
     if (live || previewing) setArrangingAll(false)
   }, [live, previewing])
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_META_KEY, JSON.stringify(s)) } catch { }
+    try { setUserStorageItem(STORAGE_META_KEY, JSON.stringify(s)) } catch { }
   }, [s])
   useEffect(() => {
     let active = true

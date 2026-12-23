@@ -3,7 +3,8 @@ import {
   Palette, X, Check, RotateCcw, Sliders, Droplet, Heart, 
   Image as ImageIcon, RotateCw, Move, Eye, EyeOff,
   Play, Sparkles, FlipHorizontal, FlipVertical, Upload, Trash2, 
-  Sun, Contrast, Layers, Maximize2, RefreshCw 
+  Sun, Contrast, Layers, Maximize2, RefreshCw,
+  ArrowUpDown, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { 
   useStageBackground, 
@@ -12,13 +13,12 @@ import {
   DEFAULT_BG_IMAGE_SETTINGS,
   STAGE_ANIMATED_EFFECTS,
   DEFAULT_ANIMATED_SETTINGS,
-  SUNBURST_COLOR_THEMES,
-  PRESET_BG_IMAGES
+  SUNBURST_COLOR_THEMES
 } from '../context/StageBackgroundContext';
 import StageAnimatedBackground from './StageAnimatedBackground';
 import NumberInput from './NumberInput';
 
-export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 'colors', onLaunchPreview }) {
+export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, onLaunchPreview }) {
   if (!isOpen) return null;
 
   const { 
@@ -45,22 +45,37 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
     setStageBgAnimatedEffect,
     stageBgAnimatedSettings,
     updateStageBgAnimatedSetting,
-    handleClearStageBgAnimatedEffect
+    handleClearStageBgAnimatedEffect,
+    stageBgModalTab,
+    saveStageBgModalTab,
+    orderedPresetBgImages,
+    reorderPresetBgImages,
+    movePresetBgImage,
+    resetPresetBgOrder
   } = useStageBackground();
 
-  const [activeTab, setActiveTab] = useState(initialTab || 'colors');
+  const [activeTab, setActiveTab] = useState(initialTab || stageBgModalTab || 'colors');
   const [patternCategoryFilter, setPatternCategoryFilter] = useState('all');
   const [previewMode, setPreviewMode] = useState('landscape'); // 'landscape' (16:9) | 'portrait' (9:16)
   const [showGhostCharacter, setShowGhostCharacter] = useState(true);
   const [moveStep, setMoveStep] = useState(10);
   const [isDraggingBg, setIsDraggingBg] = useState(false);
+  const [isSortingPresets, setIsSortingPresets] = useState(false);
+  const [dragPresetId, setDragPresetId] = useState(null);
 
-  // Đồng bộ activeTab khi initialTab thay đổi
+  // Đồng bộ activeTab khi initialTab hoặc stageBgModalTab (từ Firestore/localStorage) thay đổi
   useEffect(() => {
     if (initialTab) {
       setActiveTab(initialTab);
+    } else if (stageBgModalTab) {
+      setActiveTab(stageBgModalTab);
     }
-  }, [initialTab]);
+  }, [initialTab, stageBgModalTab]);
+
+  const handleCloseWithSave = () => {
+    saveStageBgModalTab(activeTab);
+    onClose();
+  };
 
   const currentPattern = STAGE_PATTERN_OPTIONS.find(p => p.id === selectedPatternId) || STAGE_PATTERN_OPTIONS[0];
   const s = stageBgImageSettings || DEFAULT_BG_IMAGE_SETTINGS;
@@ -123,7 +138,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
               <span className="hidden sm:inline">Về Nền Trắng</span>
             </button>
             <button 
-              onClick={onClose}
+              onClick={handleCloseWithSave}
               className="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer"
             >
               <X size={18} />
@@ -573,21 +588,73 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
                   </div>
                   {/* 2B. KHO ẢNH NỀN MẪU CÓ SẴN */}
                   <div className="pt-2 space-y-2">
-                    <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                      <ImageIcon size={14} className="text-emerald-400" /> Ảnh Nền Mẫu Có Sẵn ({PRESET_BG_IMAGES.length} mẫu):
-                    </span>
-                    <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
-                      {PRESET_BG_IMAGES.map((preset) => {
-                        const isSelected = stageBgImage === preset.url && stageBgType === 'image';
-                        return (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                        <ImageIcon size={14} className="text-emerald-400" /> Ảnh Nền Mẫu Có Sẵn ({orderedPresetBgImages.length} mẫu):
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {isSortingPresets && (
                           <button
-                            key={preset.id}
                             type="button"
-                            onClick={() => handleSelectPresetBgImage(preset.url)}
-                            className={`group relative aspect-[9/16] rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
-                              isSelected
-                                ? 'border-purple-400 ring-2 ring-purple-400/50 scale-[1.02]'
-                                : 'border-slate-700/80 hover:border-purple-400/60'
+                            onClick={resetPresetBgOrder}
+                            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold text-slate-300 cursor-pointer"
+                            title="Khôi phục thứ tự mặc định"
+                          >
+                            Đặt lại thứ tự
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setIsSortingPresets((v) => !v)}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                            isSortingPresets
+                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                              : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
+                          }`}
+                        >
+                          <ArrowUpDown size={12} />
+                          {isSortingPresets ? 'Xong sắp xếp' : 'Sắp xếp thứ tự'}
+                        </button>
+                      </div>
+                    </div>
+                    {isSortingPresets && (
+                      <p className="text-[11px] text-emerald-300/90">
+                        Kéo thả ảnh hoặc bấm ◀ / ▶ để đổi thứ tự hiển thị (tự động lưu lên máy &amp; tài khoản).
+                      </p>
+                    )}
+                    <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 max-h-52 overflow-y-auto pr-1 custom-scrollbar">
+                      {orderedPresetBgImages.map((preset, idx) => {
+                        const isSelected = stageBgImage === preset.url && stageBgType === 'image';
+                        const isDragged = dragPresetId === preset.id;
+                        return (
+                          <div
+                            key={preset.id}
+                            draggable={isSortingPresets}
+                            onDragStart={() => setDragPresetId(preset.id)}
+                            onDragOver={(e) => {
+                              if (isSortingPresets) e.preventDefault();
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              if (isSortingPresets && dragPresetId) {
+                                reorderPresetBgImages(dragPresetId, preset.id);
+                              }
+                              setDragPresetId(null);
+                            }}
+                            onDragEnd={() => setDragPresetId(null)}
+                            onClick={() => {
+                              if (!isSortingPresets) handleSelectPresetBgImage(preset.url);
+                            }}
+                            className={`group relative aspect-[9/16] rounded-xl overflow-hidden border-2 transition-all ${
+                              isSortingPresets ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+                            } ${
+                              isDragged
+                                ? 'opacity-50 border-emerald-400 scale-95'
+                                : isSelected
+                                  ? 'border-purple-400 ring-2 ring-purple-400/50 scale-[1.02]'
+                                  : isSortingPresets
+                                    ? 'border-emerald-500/40 hover:border-emerald-400'
+                                    : 'border-slate-700/80 hover:border-purple-400/60'
                             }`}
                             title={preset.name}
                           >
@@ -595,14 +662,48 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
                               src={preset.url}
                               alt={preset.name}
                               loading="lazy"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 pointer-events-none"
                             />
-                            {isSelected && (
-                              <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-purple-600 text-white flex items-center justify-center shadow">
-                                <Check size={10} strokeWidth={3} />
-                              </div>
+                            {isSortingPresets ? (
+                              <>
+                                <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/85 text-[10px] font-bold text-emerald-300 border border-emerald-500/40">
+                                  #{idx + 1}
+                                </span>
+                                <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      movePresetBgImage(preset.id, -1);
+                                    }}
+                                    className="w-6 h-6 rounded-md bg-slate-950/85 hover:bg-emerald-600 disabled:opacity-30 text-white flex items-center justify-center border border-slate-600 cursor-pointer"
+                                    title="Đưa lên trước"
+                                  >
+                                    <ChevronLeft size={13} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === orderedPresetBgImages.length - 1}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      movePresetBgImage(preset.id, 1);
+                                    }}
+                                    className="w-6 h-6 rounded-md bg-slate-950/85 hover:bg-emerald-600 disabled:opacity-30 text-white flex items-center justify-center border border-slate-600 cursor-pointer"
+                                    title="Đưa ra sau"
+                                  >
+                                    <ChevronRight size={13} />
+                                  </button>
+                                </div>
+                              </>
+                            ) : (
+                              isSelected && (
+                                <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-purple-600 text-white flex items-center justify-center shadow">
+                                  <Check size={10} strokeWidth={3} />
+                                </div>
+                              )
                             )}
-                          </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -1493,6 +1594,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
               <button
                 type="button"
                 onClick={() => {
+                  saveStageBgModalTab(activeTab);
                   if (onLaunchPreview) {
                     onLaunchPreview();
                   } else {
@@ -1527,7 +1629,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab = 
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={onClose}
+              onClick={handleCloseWithSave}
               className="px-6 py-2 bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-sky-500/20 transition-all cursor-pointer"
             >
               Hoàn Tất &amp; Áp Dụng
