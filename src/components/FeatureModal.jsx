@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flashlight, Ghost, FileText, Puzzle, BookOpen, Columns2, Sparkles, X, ArrowRight } from 'lucide-react';
+import { Flashlight, Ghost, FileText, Puzzle, BookOpen, Columns2, Sparkles, Cable, X, ArrowRight } from 'lucide-react';
 
 export const GAME_FEATURES = [
   {
@@ -80,6 +80,16 @@ export const GAME_FEATURES = [
     icon: Puzzle,
     color: 'from-teal-500 to-cyan-600',
     badge: 'Chức năng 8 (Shorts)',
+    active: true
+  },
+  {
+    id: 'string_half_match',
+    title: 'Nối Dây Ghép Ảnh',
+    subtitle: 'String Half-Image Match',
+    description: 'Hiển thị 1 nửa ảnh trái và các mảnh cắt rời bên phải. Kéo sợi dây nối để kéo mảnh ghép vào đúng vị trí.',
+    icon: Cable,
+    color: 'from-rose-500 via-orange-500 to-amber-500',
+    badge: 'Chức năng 10 (Shorts)',
     active: true
   },
   {
