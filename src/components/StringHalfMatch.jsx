@@ -361,6 +361,9 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
   const [pullSliderCenter, setPullSliderCenter] = useState(initialMeta.pullDurationMs ?? 420);
   const [pullInputText, setPullInputText] = useState(String(initialMeta.pullDurationMs ?? 420));
   const [soundEnabled, setSoundEnabled] = useState(initialMeta.soundEnabled ?? true);
+  const [correctFx, setCorrectFx] = useState(initialMeta.correctFx ?? { anim: true, icon: true, glow: true });
+  const [wrongFx, setWrongFx] = useState(initialMeta.wrongFx ?? { anim: true, icon: true, glow: true });
+  const [correctPopIdx, setCorrectPopIdx] = useState(null);
 
   // Hand / Tweezers / Finger settings (like PaperPivot)
   const [handType, setHandType] = useState(initialMeta.handType ?? 'finger'); // 'real' | 'cartoon' | 'finger' | 'tool' | 'custom' | 'off'
@@ -465,6 +468,8 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
           wireWidth,
           pullDurationMs,
           soundEnabled,
+          correctFx,
+          wrongFx,
           handType,
           handSize,
           handTilt,
@@ -501,6 +506,8 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     wireWidth,
     pullDurationMs,
     soundEnabled,
+    correctFx,
+    wrongFx,
     handType,
     handSize,
     handTilt,
@@ -806,16 +813,20 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
           const nextMatched = [...matchedIndices, wireIdx];
           setMatchedIndices(nextMatched);
           setPullAnim(null);
-          setFeedbackBadge({
-            kind: 'correct',
-            x: target.x + target.w / 2,
-            y: target.y + target.h / 2,
-            key: Date.now(),
-          });
+          setCorrectPopIdx(wireIdx);
+          if (correctFx.icon) {
+            setFeedbackBadge({
+              kind: 'correct',
+              x: target.x + target.w / 2,
+              y: target.y + target.h / 2,
+              key: Date.now(),
+            });
+          }
           if (soundEnabled) {
             playFeedbackTone(nextMatched.length === pieceCount ? 'win' : 'correct');
           }
           setTimeout(() => {
+            setCorrectPopIdx((cur) => (cur === wireIdx ? null : cur));
             setFeedbackBadge((fb) => (fb?.kind === 'correct' ? null : fb));
           }, 750);
           return;
@@ -826,12 +837,14 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
         const returnMs = 360;
         if (elapsed < pullMs + feedbackMs) {
           if (elapsed - pullMs < 25) {
-            setFeedbackBadge({
-              kind: 'wrong',
-              x: target.x + target.w / 2,
-              y: target.y + target.h / 2,
-              key: Date.now(),
-            });
+            if (wrongFx.icon) {
+              setFeedbackBadge({
+                kind: 'wrong',
+                x: target.x + target.w / 2,
+                y: target.y + target.h / 2,
+                key: Date.now(),
+              });
+            }
             if (soundEnabled) playFeedbackTone('wrong');
           }
           setPullAnim({
@@ -840,8 +853,8 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
             isCorrect: false,
             phase: 'feedback',
             progress: 1,
-            cx: targetCenter.x + Math.sin(elapsed * 0.055) * 7,
-            cy: targetCenter.y + Math.cos(elapsed * 0.04) * 3,
+            cx: wrongFx.anim ? targetCenter.x + Math.sin(elapsed * 0.055) * 7 : targetCenter.x,
+            cy: wrongFx.anim ? targetCenter.y + Math.cos(elapsed * 0.04) * 3 : targetCenter.y,
             wireSlice: [seamAnchor],
             startPos,
             endPos,
@@ -880,7 +893,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
       cancelAnimationFrame(animRef.current);
       animRef.current = requestAnimationFrame(step);
     },
-    [stageLayout, matchedIndices, pullDurationMs, soundEnabled, pieceCount]
+    [stageLayout, matchedIndices, pullDurationMs, soundEnabled, pieceCount, correctFx, wrongFx]
   );
 
   // Wire pointer drag (records drawn thread path)
@@ -1658,13 +1671,16 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
               const p = croppedData.pieces[idx];
               const target = stageLayout.targets[idx];
               if (!p || !target) return null;
+              const isJustMatched = correctPopIdx === idx;
               return (
                 <img
                   key={`matched-${idx}`}
                   src={p.url}
                   alt=""
                   draggable={false}
-                  className="absolute pointer-events-none select-none z-10 max-w-none max-h-none"
+                  className={`absolute pointer-events-none select-none z-10 max-w-none max-h-none transition-transform duration-200 ${
+                    isJustMatched && correctFx.anim ? 'scale-[1.04]' : ''
+                  }`}
                   style={{
                     left: target.x,
                     top: target.y,
@@ -1672,6 +1688,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                     height: target.h,
                     maxWidth: 'none',
                     maxHeight: 'none',
+                    filter: isJustMatched && correctFx.glow ? 'drop-shadow(0 0 12px rgba(16,185,129,0.75))' : undefined,
                   }}
                 />
               );
@@ -1727,13 +1744,15 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
               const h = startPos.h + (endPos.h - startPos.h) * progress;
               const x = cx - w / 2;
               const y = cy - h / 2;
-              const isWrongShake = phase === 'feedback' && !pullAnim.isCorrect;
+              const isWrongFeedback = phase === 'feedback' && !pullAnim.isCorrect;
               return (
                 <img
                   src={p.url}
                   alt=""
                   draggable={false}
-                  className={`absolute z-[35] pointer-events-none select-none max-w-none max-h-none ${isWrongShake ? 'brightness-110' : ''}`}
+                  className={`absolute z-[35] pointer-events-none select-none max-w-none max-h-none ${
+                    isWrongFeedback && wrongFx.glow ? 'brightness-110' : ''
+                  }`}
                   style={{
                     left: x,
                     top: y,
@@ -1741,8 +1760,10 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                     height: h,
                     maxWidth: 'none',
                     maxHeight: 'none',
-                    filter: isWrongShake
-                      ? 'drop-shadow(0 0 10px rgba(239,68,68,0.65))'
+                    filter: isWrongFeedback
+                      ? wrongFx.glow
+                        ? 'drop-shadow(0 0 12px rgba(239,68,68,0.75))'
+                        : 'none'
                       : 'drop-shadow(0 8px 14px rgba(0,0,0,0.35))',
                   }}
                 />
@@ -1873,18 +1894,28 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
             )}
 
             {/* FEEDBACK BADGE: GREEN CHECK OR RED X */}
-            {feedbackBadge && (
+            {feedbackBadge &&
+              ((feedbackBadge.kind === 'correct' && correctFx.icon) ||
+                (feedbackBadge.kind === 'wrong' && wrongFx.icon)) && (
               <div
                 key={feedbackBadge.key}
                 className="absolute z-40 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
                 style={{ left: feedbackBadge.x, top: feedbackBadge.y }}
               >
                 {feedbackBadge.kind === 'correct' ? (
-                  <div className="w-16 h-16 rounded-full bg-emerald-500 text-white border-4 border-white shadow-2xl flex items-center justify-center animate-bounce">
+                  <div
+                    className={`w-16 h-16 rounded-full bg-emerald-500 text-white border-4 border-white shadow-2xl flex items-center justify-center ${
+                      correctFx.anim ? 'animate-bounce' : ''
+                    }`}
+                  >
                     <Check size={36} strokeWidth={3.5} />
                   </div>
                 ) : (
-                  <div className="w-16 h-16 rounded-full bg-rose-600 text-white border-4 border-white shadow-2xl flex items-center justify-center animate-pulse">
+                  <div
+                    className={`w-16 h-16 rounded-full bg-rose-600 text-white border-4 border-white shadow-2xl flex items-center justify-center ${
+                      wrongFx.anim ? 'animate-pulse' : ''
+                    }`}
+                  >
                     <XIcon size={36} strokeWidth={3.5} />
                   </div>
                 )}
@@ -2304,6 +2335,56 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                 {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
                 {soundEnabled ? 'Âm thanh Đúng / Sai: Bật' : 'Âm thanh Đúng / Sai: Tắt'}
               </button>
+
+              <div className="flex flex-col gap-2 pt-2 border-t border-slate-800">
+                <span className="text-[11px] font-bold text-slate-200">Hiệu ứng khi ghép Đúng / Sai</span>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] font-semibold text-emerald-300">Khi ghép đúng</span>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[
+                      { key: 'anim', label: 'Hiệu ứng động' },
+                      { key: 'icon', label: 'Tích xanh' },
+                      { key: 'glow', label: 'Mờ xung quanh' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setCorrectFx((prev) => ({ ...prev, [opt.key]: !prev[opt.key] }))}
+                        className={`py-1.5 px-1 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                          correctFx[opt.key]
+                            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                            : 'bg-slate-800 border-slate-700 text-slate-400'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] font-semibold text-rose-300">Khi ghép sai</span>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[
+                      { key: 'anim', label: 'Hiệu ứng động' },
+                      { key: 'icon', label: 'Dấu X đỏ' },
+                      { key: 'glow', label: 'Mờ xung quanh' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setWrongFx((prev) => ({ ...prev, [opt.key]: !prev[opt.key] }))}
+                        className={`py-1.5 px-1 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                          wrongFx[opt.key]
+                            ? 'bg-rose-500/20 border-rose-400 text-rose-200'
+                            : 'bg-slate-800 border-slate-700 text-slate-400'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
 
               <div className="flex flex-col gap-2 pt-2 border-t border-slate-800">
                 <span className="text-[11px] font-bold text-slate-200">Tay cầm nhíp / Ngón trỏ giữ</span>
