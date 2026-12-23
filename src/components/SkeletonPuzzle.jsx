@@ -458,7 +458,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
         </section>)}
         <section>
           <h3>03 / Nền sau nhân vật
-            <button type="button" onClick={()=>configure({bluePanel:defaultBluePanel})}>Đặt lại</button>
+            
           </h3>
           {check('enableBluePanel','Bật nền màu sau nhân vật')}
           {s.enableBluePanel && (

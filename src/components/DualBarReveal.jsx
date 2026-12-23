@@ -1612,24 +1612,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                             <input type="color" aria-label="Màu nền tùy chỉnh" value={panelColor}
                               onChange={e => setPanelColor(e.target.value)} className="w-9 h-7 cursor-pointer rounded" />
                           </label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBlue({
-                                width: Math.round(rodFrame.width),
-                                height: Math.round(rodFrame.height),
-                                x: 0,
-                                y: 70,
-                                color: DEFAULT_BLUE
-                              });
-                              setBlueBgImage(null);
-                              removeLocalImage(STORAGE_BLUE_BG_IMG_KEY);
-                            }}
-                            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-[11px] font-semibold cursor-pointer shrink-0"
-                            title="Đưa màu, vị trí và kích thước nền xanh về mặc định"
-                          >
-                            Đặt lại mặc định
-                          </button>
                         </div>
                         <div role="group" aria-label="Màu nền có sẵn" className="grid grid-cols-8 gap-1.5">
                           {PANEL_COLORS.map(([name, color]) => (
