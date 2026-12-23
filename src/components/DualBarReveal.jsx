@@ -5,13 +5,13 @@ import {
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
-import darkTexture from '../assets/dual-bar/nen-den-van-doc.png';
+import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
-import realHandImg from '../assets/dual-bar/tay-that-cam-gay.png';
-import rollerBarHandImg from '../assets/dual-bar/roller-bar-hand.png';
-import rollerPaintImg from '../assets/dual-bar/roller-paint.png';
-import rollerBarRealImg from '../assets/dual-bar/roller-bar-real.png';
-import rollerPaintRealImg from '../assets/dual-bar/roller-paint-real.png';
+import realHandImg from '../assets/dual-bar/tay-that-cam-gay.webp';
+import rollerBarHandImg from '../assets/dual-bar/roller-bar-hand.webp';
+import rollerPaintImg from '../assets/dual-bar/roller-paint.webp';
+import rollerBarRealImg from '../assets/dual-bar/roller-bar-real.webp';
+import rollerPaintRealImg from '../assets/dual-bar/roller-paint-real.webp';
 
 const DEFAULT_BLUE = '#0585ce';
 const PANEL_COLORS = [
@@ -287,38 +287,12 @@ const ROD_PRESETS = [
   { id: 'katana-vertical', group: '2d', label: 'Katana thẳng đứng', src: rodAsset('katana-vertical'), width: 724, height: 2172, edge: 110 },
   { id: 'katana-thunder', group: '2d', label: 'Katana sấm sét', src: rodAsset('katana-thunder'), width: 724, height: 2172, edge: 111 },
   { id: 'katana-ice', group: '2d', label: 'Katana băng giá', src: rodAsset('katana-ice'), width: 724, height: 2172, edge: 107 },
-  { id: 'baguette-2d', group: '2d', label: 'Baguette vàng', src: rodAsset('baguette-2d'), width: 724, height: 2172, edge: 36 },
-  { id: 'toothbrush-2d', group: '2d', label: 'Bàn chải', src: rodAsset('toothbrush-2d'), width: 724, height: 2172, edge: 42 },
-  { id: 'pencil-2d', group: '2d', label: 'Bút chì vàng', src: rodAsset('pencil-2d'), width: 724, height: 2172, edge: 114 },
-  { id: 'highlighter-2d', group: '2d', label: 'Bút dạ quang', src: rodAsset('highlighter-2d'), width: 725, height: 2170, edge: 36 },
-  { id: 'quill-2d', group: '2d', label: 'Bút lông xanh', src: rodAsset('quill-2d'), width: 725, height: 2170, edge: 40 },
-  { id: 'brush-2d', group: '2d', label: 'Cọ cầu vồng', src: rodAsset('brush-2d'), width: 724, height: 2172, edge: 64 },
-  { id: 'wand-2d', group: '2d', label: 'Đũa phép tím', src: rodAsset('wand-2d'), width: 724, height: 2172, edge: 12 },
-  { id: 'drumstick-2d', group: '2d', label: 'Dùi trống gỗ', src: rodAsset('drumstick-2d'), width: 724, height: 2172, edge: 80 },
-  { id: 'neon-stick-2d', group: '2d', label: 'Gậy neon xanh', src: rodAsset('neon-stick-2d'), width: 724, height: 2172, edge: 84 },
-  { id: 'candle-2d', group: '2d', label: 'Nến đỏ', src: rodAsset('candle-2d'), width: 724, height: 2172, edge: 82 },
-  { id: 'ruler-2d', group: '2d', label: 'Thước cầu vồng', src: rodAsset('ruler-2d'), width: 724, height: 2172, edge: 60 },
-  { id: 'screwdriver-2d', group: '2d', label: 'Tua vít', src: rodAsset('screwdriver-2d'), width: 724, height: 2172, edge: 96 },
-  { id: 'crayon-2d', group: '2d', label: 'Bút sáp đỏ', src: rodAsset('crayon-2d'), width: 724, height: 2172, edge: 72 },
-  { id: 'chopsticks-2d', group: '2d', label: 'Đôi đũa', src: rodAsset('chopsticks-2d'), width: 724, height: 2172, edge: 124 },
-  { id: 'lollipop-2d', group: '2d', label: 'Kẹo que cầu vồng', src: rodAsset('lollipop-2d'), width: 724, height: 2172, edge: 80 },
+  { id: 'katana-purple-candy', group: '2d', label: 'Katana tím sọc trắng', src: rodAsset('katana-purple-candy'), width: 724, height: 2172, edge: 101 },
+  { id: 'katana-teal-candy', group: '2d', label: 'Katana kẹo xanh sọc', src: rodAsset('katana-teal-candy'), width: 724, height: 2172, edge: 100 },
+  { id: 'katana-blue-candy', group: '2d', label: 'Katana xanh lam trắng', src: rodAsset('katana-blue-candy'), width: 724, height: 2172, edge: 100 },
+  { id: 'katana-red-candy', group: '2d', label: 'Katana kẹo Giáng sinh', src: rodAsset('katana-red-candy'), width: 724, height: 2172, edge: 100 },
 
   { id: 'real_hand', group: 'real', label: 'Tay thật cầm que', src: realHandImg, width: 725, height: 2169, edge: 54 },
-  { id: 'baguette-real', group: 'real', label: 'Baguette vàng', src: rodAsset('baguette-real'), width: 724, height: 2172, edge: 36 },
-  { id: 'toothbrush-real', group: 'real', label: 'Bàn chải', src: rodAsset('toothbrush-real'), width: 725, height: 2170, edge: 80 },
-  { id: 'pencil-real', group: 'real', label: 'Bút chì vàng', src: rodAsset('pencil-real'), width: 724, height: 2172, edge: 76 },
-  { id: 'highlighter-real', group: 'real', label: 'Bút dạ quang', src: rodAsset('highlighter-real'), width: 725, height: 2170, edge: 78 },
-  { id: 'quill-real', group: 'real', label: 'Bút lông xanh', src: rodAsset('quill-real'), width: 725, height: 2170, edge: 44 },
-  { id: 'brush-real', group: 'real', label: 'Cọ cầu vồng', src: rodAsset('brush-real'), width: 724, height: 2172, edge: 66 },
-  { id: 'wand-real', group: 'real', label: 'Đũa phép tím', src: rodAsset('wand-real'), width: 725, height: 2170, edge: 0 },
-  { id: 'drumstick-real', group: 'real', label: 'Dùi trống gỗ', src: rodAsset('drumstick-real'), width: 725, height: 2170, edge: 96 },
-  { id: 'neon-stick-real', group: 'real', label: 'Gậy neon xanh', src: rodAsset('neon-stick-real'), width: 725, height: 2170, edge: 118 },
-  { id: 'candle-real', group: 'real', label: 'Nến đỏ', src: rodAsset('candle-real'), width: 724, height: 2172, edge: 90 },
-  { id: 'ruler-real', group: 'real', label: 'Thước cầu vồng', src: rodAsset('ruler-real'), width: 725, height: 2170, edge: 102 },
-  { id: 'screwdriver-real', group: 'real', label: 'Tua vít', src: rodAsset('screwdriver-real'), width: 725, height: 2170, edge: 116 },
-  { id: 'crayon-real', group: 'real', label: 'Bút sáp đỏ', src: rodAsset('crayon-real'), width: 724, height: 2172, edge: 44 },
-  { id: 'chopsticks-real', group: 'real', label: 'Đôi đũa', src: rodAsset('chopsticks-real'), width: 724, height: 2172, edge: 140 },
-  { id: 'lollipop-real', group: 'real', label: 'Kẹo que cầu vồng', src: rodAsset('lollipop-real'), width: 725, height: 2170, edge: 82 },
 ];
 
 function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg }) {
@@ -436,6 +410,10 @@ const ROLLER_PRESETS = [
   { id: 'roller-jade', label: 'Con lăn rồng ngọc bích', src: rollerAsset('jade'), anchorPct: 4.56 },
   { id: 'roller-galaxy', label: 'Con lăn thiên hà tím', src: rollerAsset('galaxy'), anchorPct: 4.38 },
   { id: 'roller-xmas', label: 'Con lăn Giáng sinh', src: rollerAsset('xmas'), anchorPct: 4.01 },
+  { id: 'roller-candy-blue', label: 'Con lăn kẹo xanh lam', src: rollerAsset('candy-blue'), anchorPct: 4.37 },
+  { id: 'roller-candy-purple', label: 'Con lăn kẹo tím', src: rollerAsset('candy-purple'), anchorPct: 4.42 },
+  { id: 'roller-candy-red', label: 'Con lăn kẹo đỏ trắng', src: rollerAsset('candy-red'), anchorPct: 4.47 },
+  { id: 'roller-candy-teal', label: 'Con lăn kẹo xanh ngọc', src: rollerAsset('candy-teal'), anchorPct: 4.37 },
 ];
 
 function RollerFrameGraphic({

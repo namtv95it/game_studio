@@ -5,15 +5,15 @@ import {
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
-import darkTexture from '../assets/dual-bar/nen-den-van-doc.png';
-import handSpongeImg from '../assets/dual-bar/hand-sponge.png';
-import handSponge2dImg from '../assets/dual-bar/hand-sponge-2d.png';
+import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
+import handSpongeImg from '../assets/dual-bar/hand-sponge.webp';
+import handSponge2dImg from '../assets/dual-bar/hand-sponge-2d.webp';
 import handMatchstickImg from '../assets/dual-bar/hand-matchstick.webp';
-import handMatchstick2dImg from '../assets/dual-bar/hand-matchstick-2d.png';
-import handZippoImg from '../assets/dual-bar/hand-zippo.png';
-import handZippo2dImg from '../assets/dual-bar/hand-zippo-2d.png';
-import handCandleImg from '../assets/dual-bar/hand-candle.png';
-import handCandle2dImg from '../assets/dual-bar/hand-candle-2d.png';
+import handMatchstick2dImg from '../assets/dual-bar/hand-matchstick-2d.webp';
+import handZippoImg from '../assets/dual-bar/hand-zippo.webp';
+import handZippo2dImg from '../assets/dual-bar/hand-zippo-2d.webp';
+import handCandleImg from '../assets/dual-bar/hand-candle.webp';
+import handCandle2dImg from '../assets/dual-bar/hand-candle-2d.webp';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 
 const DEFAULT_BLUE = '#0585ce';

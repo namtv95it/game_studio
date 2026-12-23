@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Images, Trash2, Play, Upload, Download, ChevronUp, ChevronDown, GripVertical, ListOrdered, ArrowUpDown } from 'lucide-react'
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext'
-import darkTexture from '../assets/dual-bar/nen-den-van-doc.png'
+import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp'
 import { demo, demoCuts, initialParts, loadArt, surface } from './skeletonArt'
 import { background, defaultTray, drawGrip, drawTopTray, getTraySlots, layout, play, point } from './skeletonPlay'
 import './SkeletonPuzzle.css'

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { saveLocalImage, loadLocalImage, removeLocalImage, getLocalImageSync } from '../utils/localImageStorage';
 import StageAnimatedBackground, { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS, SUNBURST_COLOR_THEMES } from '../components/StageAnimatedBackground';
-import dualBarDarkTexture from '../assets/dual-bar/nen-den-van-doc.png';
+import dualBarDarkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 
 export { STAGE_ANIMATED_EFFECTS, DEFAULT_ANIMATED_SETTINGS, SUNBURST_COLOR_THEMES };
 
