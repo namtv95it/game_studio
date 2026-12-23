@@ -329,6 +329,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
   const [skeletonOpacity, setSkeletonOpacity] = useState(initialMeta.skeletonOpacity ?? 42);
   const [autoSkeletonUrl, setAutoSkeletonUrl] = useState('');
   const [splitXPct, setSplitXPct] = useState(initialMeta.splitXPct ?? 50);
+  const [cutSide, setCutSide] = useState(initialMeta.cutSide ?? 'right'); // 'right' | 'left'
   const [pieceCount, setPieceCount] = useState(initialMeta.pieceCount ?? 4);
   const [cutRatios, setCutRatios] = useState(() =>
     Array.isArray(initialMeta.cutRatios) && initialMeta.cutRatios.length === (initialMeta.pieceCount ?? 4) - 1
@@ -445,6 +446,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
         STORAGE_META_KEY,
         JSON.stringify({
           splitXPct,
+          cutSide,
           pieceCount,
           cutRatios,
           skeletonMode,
@@ -483,6 +485,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     }
   }, [
     splitXPct,
+    cutSide,
     pieceCount,
     cutRatios,
     skeletonMode,
@@ -547,31 +550,35 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
       const natH = img.naturalHeight || img.height;
       const splitPx = Math.max(1, Math.min(natW - 1, Math.round((natW * splitXPct) / 100)));
 
-      // Left half canvas
+      // Intact half & cut pieces (supports cutting right or left side)
+      const intactX = cutSide === 'left' ? splitPx : 0;
+      const intactW = cutSide === 'left' ? natW - splitPx : splitPx;
+      const cutX = cutSide === 'left' ? 0 : splitPx;
+      const cutW = cutSide === 'left' ? splitPx : natW - splitPx;
+
       const leftCanvas = document.createElement('canvas');
-      leftCanvas.width = splitPx;
+      leftCanvas.width = intactW;
       leftCanvas.height = natH;
-      leftCanvas.getContext('2d').drawImage(img, 0, 0, splitPx, natH, 0, 0, splitPx, natH);
+      leftCanvas.getContext('2d').drawImage(img, intactX, 0, intactW, natH, 0, 0, intactW, natH);
       const leftUrl = leftCanvas.toDataURL('image/png');
 
-      // Right pieces
+      // Cut pieces
       const bounds = [0, ...cutRatios, 1];
-      const rightW = natW - splitPx;
       const pieces = [];
       for (let i = 0; i < bounds.length - 1; i++) {
         const y0 = Math.round(bounds[i] * natH);
         const y1 = Math.round(bounds[i + 1] * natH);
         const ph = Math.max(2, y1 - y0);
         const pc = document.createElement('canvas');
-        pc.width = rightW;
+        pc.width = cutW;
         pc.height = ph;
-        pc.getContext('2d').drawImage(img, splitPx, y0, rightW, ph, 0, 0, rightW, ph);
+        pc.getContext('2d').drawImage(img, cutX, y0, cutW, ph, 0, 0, cutW, ph);
         pieces.push({
           index: i,
           yStartRatio: bounds[i],
           yEndRatio: bounds[i + 1],
           url: pc.toDataURL('image/png'),
-          w: rightW,
+          w: cutW,
           h: ph,
         });
       }
@@ -587,7 +594,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     return () => {
       cancelled = true;
     };
-  }, [sourceImage, splitXPct, cutRatios, skeletonMode]);
+  }, [sourceImage, splitXPct, cutSide, cutRatios, skeletonMode]);
 
   const resetGame = useCallback(
     (reshuffle = true) => {
@@ -634,13 +641,16 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     const fullLeft = 175 + leftOffsetX - fullW / 2;
     const fullTop = 480 + leftOffsetY - fullH / 2;
     const seamX = fullLeft + leftW;
+    const intactLeft = cutSide === 'left' ? seamX : fullLeft;
+    const intactWidth = cutSide === 'left' ? rightW : leftW;
+    const cutRatioW = cutSide === 'left' ? splitXPct / 100 : 1 - splitXPct / 100;
 
     // Piece slots layout ('right' | 'top' | 'bottom' | 'custom')
     const rScale = fitScale * (rightScalePct / 100);
     const orderedSlots = [];
 
     if (pieceLayoutMode === 'top' || pieceLayoutMode === 'bottom') {
-      const rawSlotW = (natW * (1 - splitXPct / 100)) * rScale;
+      const rawSlotW = natW * cutRatioW * rScale;
       const rawTotalW = pieces.length * rawSlotW + Math.max(0, pieces.length - 1) * rightGap;
       const rowFit = rawTotalW > 500 ? 500 / rawTotalW : 1;
       const slotW = rawSlotW * rowFit;
@@ -664,7 +674,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
         curX += slotW + gap;
       }
     } else if (pieceLayoutMode === 'custom') {
-      const slotW = (natW * (1 - splitXPct / 100)) * rScale;
+      const slotW = natW * cutRatioW * rScale;
       const totalSlotsH =
         pieces.reduce((acc, p) => acc + p.h * rScale, 0) + Math.max(0, pieces.length - 1) * rightGap;
       let fallbackY = 480 + rightOffsetY - totalSlotsH / 2;
@@ -687,7 +697,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
         fallbackY += sh + rightGap;
       }
     } else {
-      const slotW = (natW * (1 - splitXPct / 100)) * rScale;
+      const slotW = natW * cutRatioW * rScale;
       const totalSlotsH =
         pieces.reduce((acc, p) => acc + p.h * rScale, 0) + Math.max(0, pieces.length - 1) * rightGap;
       let curY = 480 + rightOffsetY - totalSlotsH / 2;
@@ -708,27 +718,28 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
       }
     }
 
-    // Target positions (aligned seamlessly to the right of seamX)
+    // Target positions (aligned seamlessly to seamX on the cut side)
     const targets = pieces.map((p) => {
       const ty = fullTop + p.yStartRatio * fullH;
       const th = (p.yEndRatio - p.yStartRatio) * fullH;
       return {
         index: p.index,
-        x: seamX,
+        x: cutSide === 'left' ? fullLeft : seamX,
         y: ty,
-        w: rightW,
+        w: cutSide === 'left' ? leftW : rightW,
         h: th,
         wireY: ty + th / 2,
       };
     });
 
-    return { fullW, fullH, leftW, rightW, fullLeft, fullTop, seamX, orderedSlots, targets };
+    return { fullW, fullH, leftW, rightW, intactLeft, intactWidth, fullLeft, fullTop, seamX, orderedSlots, targets };
   }, [
     croppedData,
     leftScalePct,
     leftOffsetX,
     leftOffsetY,
     splitXPct,
+    cutSide,
     rightColX,
     rightOffsetY,
     rightGap,
@@ -777,10 +788,10 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
       const targetCenter = { x: target.x + target.w / 2, y: target.y + target.h / 2 };
       const slotCenter = { x: slot.cx, y: slot.cy };
       const seamAnchor = { x: stageLayout.seamX, y: target.wireY };
-      const centerSampler = buildPathSampler([targetCenter, ...interior, slotCenter]);
-      const wireSampler = buildPathSampler([seamAnchor, ...interior, slotCenter]);
+      const slotEdge = { x: cutSide === 'left' ? slot.x + slot.w : slot.x, y: slot.cy };
+      const edgeSampler = buildPathSampler([seamAnchor, ...interior, slotEdge]);
       const startedAt = performance.now();
-      const pathLenFactor = Math.max(40, centerSampler.totalLen) / 260;
+      const pathLenFactor = Math.max(40, edgeSampler.totalLen) / 260;
       const pullMs = Math.max(20, Math.round(pullDurationMs * pathLenFactor));
 
       const step = (now) => {
@@ -789,8 +800,11 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
           const t = elapsed / pullMs;
           const progress = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
           const pathT = 1 - progress;
-          const center = centerSampler.sample(pathT);
-          const wireSlice = wireSampler.sliceTo(pathT);
+          const edgePt = edgeSampler.sample(pathT);
+          const curW = startPos.w + (endPos.w - startPos.w) * progress;
+          const cx = cutSide === 'left' ? edgePt.x - curW / 2 : edgePt.x + curW / 2;
+          const cy = edgePt.y;
+          const wireSlice = edgeSampler.sliceTo(pathT);
 
           setPullAnim({
             wireIdx,
@@ -798,8 +812,8 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
             isCorrect,
             phase: 'pull',
             progress,
-            cx: center.x,
-            cy: center.y,
+            cx,
+            cy,
             wireSlice,
             startPos,
             endPos,
@@ -893,7 +907,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
       cancelAnimationFrame(animRef.current);
       animRef.current = requestAnimationFrame(step);
     },
-    [stageLayout, matchedIndices, pullDurationMs, soundEnabled, pieceCount, correctFx, wrongFx]
+    [stageLayout, matchedIndices, pullDurationMs, soundEnabled, pieceCount, correctFx, wrongFx, cutSide]
   );
 
   // Wire pointer drag (records drawn thread path)
@@ -1272,6 +1286,33 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] text-slate-300">Chiều cắt ảnh dọc</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { id: 'right', label: 'Nguyên trái • Cắt phải' },
+                      { id: 'left', label: 'Cắt trái • Nguyên phải' },
+                    ].map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setCutSide(s.id);
+                          setMatchedIndices([]);
+                          setPullAnim(null);
+                        }}
+                        className={`py-1.5 px-2 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                          cutSide === s.id
+                            ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                            : 'bg-slate-800 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-slate-300">Số mảnh bên phải</span>
                     <span className="font-mono text-sky-300 font-bold">{pieceCount} mảnh</span>
@@ -1422,10 +1463,10 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                   {pieceLayoutMode === 'right' && (
                     <div className="flex flex-col gap-1 col-span-2">
                       <div className="flex justify-between text-[10px] text-slate-300">
-                        <span>Cột mảnh phải (X)</span>
+                        <span>Cột các mảnh (X)</span>
                         <span className="font-mono text-sky-300">{rightColX}</span>
                       </div>
-                      <input type="range" min={300} max={490} value={rightColX} onChange={(e) => setRightColX(Number(e.target.value))} className="accent-sky-400 cursor-pointer" />
+                      <input type="range" min={50} max={490} value={rightColX} onChange={(e) => setRightColX(Number(e.target.value))} className="accent-sky-400 cursor-pointer" />
                     </div>
                   )}
                   {(pieceLayoutMode === 'top' || pieceLayoutMode === 'bottom') && (
@@ -1648,17 +1689,17 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
               />
             )}
 
-            {/* LAYER 2 (TOP): LEFT HALF (ORIGINAL INTACT IMAGE) */}
+            {/* LAYER 2 (TOP): INTACT HALF (ORIGINAL IMAGE) */}
             {croppedData.leftUrl && (
               <img
                 src={croppedData.leftUrl}
-                alt="Nửa trái"
+                alt="Nửa nguyên bản"
                 draggable={false}
                 className="absolute pointer-events-none select-none z-10 max-w-none max-h-none"
                 style={{
-                  left: stageLayout.fullLeft,
+                  left: stageLayout.intactLeft,
                   top: stageLayout.fullTop,
-                  width: stageLayout.leftW,
+                  width: stageLayout.intactWidth,
                   height: stageLayout.fullH,
                   maxWidth: 'none',
                   maxHeight: 'none',
@@ -1816,13 +1857,14 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                   );
                 }
 
-                // Idle wire stub sticking out from seamX
+                // Idle wire stub sticking out from seamX toward the cut side
                 const sx = stageLayout.seamX;
                 const sy = t.wireY;
+                const dir = cutSide === 'left' ? -1 : 1;
                 return (
                   <g key={`wire-${idx}`}>
                     <path
-                      d={`M ${sx} ${sy} Q ${sx + 10} ${sy + 3} ${sx + 20} ${sy + 1}`}
+                      d={`M ${sx} ${sy} Q ${sx + 10 * dir} ${sy + 3} ${sx + 20 * dir} ${sy + 1}`}
                       fill="none"
                       stroke={wireColor}
                       strokeWidth={wireWidth}
@@ -1841,10 +1883,10 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                   <div
                     key={`hit-wire-${idx}`}
                     onPointerDown={(e) => handleStartWireDrag(e, idx)}
-                    title="Kéo sợi dây này nối với mảnh bên phải"
+                    title="Kéo sợi dây này nối với mảnh ghép"
                     className="absolute z-30 -translate-y-1/2 cursor-grab active:cursor-grabbing touch-none flex items-center justify-center"
                     style={{
-                      left: stageLayout.seamX - 10,
+                      left: cutSide === 'left' ? stageLayout.seamX - 34 : stageLayout.seamX - 10,
                       top: t.wireY,
                       width: 44,
                       height: Math.max(28, Math.min(54, t.h * 0.7)),
@@ -1852,7 +1894,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                   >
                     <span
                       className="w-3.5 h-3.5 rounded-full border-2 border-white shadow transition-transform hover:scale-125"
-                      style={{ backgroundColor: wireColor, marginLeft: 16 }}
+                      style={{ backgroundColor: wireColor, marginLeft: cutSide === 'left' ? -16 : 16 }}
                     />
                   </div>
                 );
@@ -2008,7 +2050,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                       setRowOffsetX(Math.max(-220, Math.min(220, Math.round(initRight.rowX + dx))));
                       setRowOffsetY(Math.max(-420, Math.min(420, Math.round(initRight.rowY + dy))));
                     } else {
-                      setRightColX(Math.max(220, Math.min(510, Math.round(initRight.x + dx))));
+                      setRightColX(Math.max(40, Math.min(510, Math.round(initRight.x + dx))));
                       setRightOffsetY(Math.max(-260, Math.min(260, Math.round(initRight.y + dy))));
                     }
                   }
