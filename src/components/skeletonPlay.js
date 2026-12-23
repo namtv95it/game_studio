@@ -37,11 +37,15 @@ export function background(ctx,bones,settings) {
     const bp=settings.bluePanel
     const bw=(bp.width??410)*2, bh=(bp.height??575)*2
     const bx=540-bw/2+(bp.x??0)*2, by=960-bh/2+(bp.y??120)*2
+    const rad=Math.min(bw/2,bh/2,(bp.borderRadius??0)*2)
+    ctx.save()
+    if(bp.shadow){ctx.shadowColor='rgba(0,0,0,0.45)';ctx.shadowBlur=34;ctx.shadowOffsetY=14}
+    ctx.beginPath()
+    if(rad>0 && ctx.roundRect) ctx.roundRect(bx,by,bw,bh,rad); else ctx.rect(bx,by,bw,bh)
     if(settings.bluePanelImg) {
       ctx.save()
-      ctx.beginPath()
-      ctx.rect(bx,by,bw,bh)
       ctx.clip()
+      ctx.shadowColor='transparent'
       ctx.globalAlpha=Math.max(0,Math.min(100,settings.bluePanelOpacity??100))/100
       const iw=settings.bluePanelImg.width||settings.bluePanelImg.naturalWidth||bw
       const ih=settings.bluePanelImg.height||settings.bluePanelImg.naturalHeight||bh
@@ -50,8 +54,19 @@ export function background(ctx,bones,settings) {
       ctx.restore()
     } else {
       ctx.fillStyle=bp.color||'#0585ce'
-      ctx.fillRect(bx,by,bw,bh)
+      ctx.fill()
     }
+    const borderW=(bp.borderWidth??0)*2
+    if(borderW>0){
+      ctx.shadowColor='transparent'
+      ctx.lineWidth=borderW
+      ctx.strokeStyle=bp.borderColor||'#ffffff'
+      if(bp.borderStyle==='dashed') ctx.setLineDash([borderW*2.5,borderW*1.5])
+      else if(bp.borderStyle==='dotted') ctx.setLineDash([borderW,borderW*1.2])
+      else ctx.setLineDash([])
+      ctx.stroke()
+    }
+    ctx.restore()
   }
   const {x,y,scale}=layout(bones,settings.frame)
   ctx.globalAlpha=settings.opacity/100

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Images, Trash2, Play, Upload, Download, ChevronUp, ChevronDown, GripVertical, ListOrdered, ArrowUpDown } from 'lucide-react'
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext'
 import { PanelBgPresetGrid } from './PanelBgPresetGrid'
+import { BluePanelFrameSettings } from './BluePanelFrameSettings'
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage'
 import { demo, demoCuts, initialParts, loadArt, surface } from './skeletonArt'
 import { background, defaultTray, drawGrip, drawTopTray, getTraySlots, layout, play, point } from './skeletonPlay'
@@ -511,6 +512,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
                   im.src=url
                 }}
               />
+              <BluePanelFrameSettings value={s.bluePanel} onChange={v=>configure({bluePanel:v})} />
               {slider('Rộng nền','width',20,540,'bluePanel')}
               {slider('Cao nền','height',20,960,'bluePanel')}
               {slider('Vị trí X','x',-270,270,'bluePanel')}

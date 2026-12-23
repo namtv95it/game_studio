@@ -7,6 +7,7 @@ import {
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
 import { PanelBgPresetGrid } from './PanelBgPresetGrid';
+import { BluePanelFrameSettings, getBluePanelFrameStyle } from './BluePanelFrameSettings';
 import handSpongeImg from '../assets/dual-bar/hand-sponge.webp';
 import handSponge2dImg from '../assets/dual-bar/hand-sponge-2d.webp';
 import handMatchstickImg from '../assets/dual-bar/hand-matchstick.webp';
@@ -1477,6 +1478,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                     removeLocalImage(STORAGE_BLUE_BG_IMG_KEY);
                   }}
                 />
+                <BluePanelFrameSettings value={bluePanel} onChange={setBluePanel} />
                 <BluePanelCornerTextSettings value={cornerText} onChange={setCornerText} />
               </div>
             )}
@@ -1809,7 +1811,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
             }}
           >
             {/* Blue Panel (clips reveal & cover images inside its bounds) */}
-            <div className="absolute overflow-hidden" style={{ ...boxToStyle(bluePanel), backgroundColor: enableBluePanel && !blueBgImage ? bluePanel.color : 'transparent' }}>
+            <div className="absolute overflow-hidden" style={{ ...boxToStyle(bluePanel), ...getBluePanelFrameStyle(bluePanel, enableBluePanel), backgroundColor: enableBluePanel && !blueBgImage ? bluePanel.color : 'transparent' }}>
               {enableBluePanel && blueBgImage && (
                 <img
                   src={blueBgImage}

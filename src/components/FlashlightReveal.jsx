@@ -12,6 +12,7 @@ import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/local
 import { KINH_LUP_FRAMES, KHUNG_NGANG_FRAMES, BEAM_FRAME_CATEGORIES } from '../constants/beamFramePresets';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
 import { PanelBgPresetGrid } from './PanelBgPresetGrid';
+import { BluePanelFrameSettings, getBluePanelFrameStyle } from './BluePanelFrameSettings';
 
 // Danh sách các hình dạng hỗ trợ cho Vệt Đèn và Lớp Phủ Màu
 export const SPOTLIGHT_SHAPES = [
@@ -5745,6 +5746,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                       removeLocalImage('flashlight_blue_bg_img');
                     }}
                   />
+                  <BluePanelFrameSettings value={bluePanel} onChange={setBluePanel} />
                   <div className="grid grid-cols-2 gap-2">
                     <div className="flex flex-col gap-1 text-slate-300">
                       <div className="flex items-center justify-between gap-1">
@@ -6156,7 +6158,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                     top: `${480 + bluePanel.y - bluePanel.height / 2}px`,
                     width: `${bluePanel.width}px`,
                     height: `${bluePanel.height}px`,
-                    backgroundColor: blueBgImage ? 'transparent' : bluePanel.color
+                    backgroundColor: blueBgImage ? 'transparent' : bluePanel.color,
+                    ...getBluePanelFrameStyle(bluePanel, enableBluePanel)
                   }}
                 >
                   {blueBgImage && <img src={blueBgImage} alt="" className="w-full h-full object-cover select-none" style={{ opacity: blueBgOpacity / 100 }} />}

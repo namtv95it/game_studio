@@ -7,6 +7,7 @@ import {
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
 import { PanelBgPresetGrid } from './PanelBgPresetGrid';
+import { BluePanelFrameSettings, getBluePanelFrameStyle } from './BluePanelFrameSettings';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 
 const DEFAULT_BLUE = '#0585ce';
@@ -1691,6 +1692,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       </div>
                       <LayoutField label="Rộng" min={20} max={540} value={blue.width} onChange={width => setBlue({ ...blue, width })} />
                       <LayoutField label="Cao" min={20} max={960} value={blue.height} onChange={height => setBlue({ ...blue, height })} />
+                      <BluePanelFrameSettings value={blue} onChange={setBlue} />
                       <BluePanelCornerTextSettings value={cornerText} onChange={setCornerText} />
                     </>
                   ) : (
@@ -1877,7 +1879,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           >
             <div className={`absolute overflow-hidden ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`}
               onPointerDown={e => startDrag(e, 'symmetric')}
-              style={{ ...blueStyle, backgroundColor: enableBluePanel && !blueBgImage ? panelColor : 'transparent' }}>
+              style={{ ...blueStyle, ...getBluePanelFrameStyle(blue, enableBluePanel), backgroundColor: enableBluePanel && !blueBgImage ? panelColor : 'transparent' }}>
               {enableBluePanel && blueBgImage && (
                 <img
                   src={blueBgImage}
