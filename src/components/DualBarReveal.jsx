@@ -1018,7 +1018,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const isRotated90 = !isPortraitStage;
 
   const startDrag = (e, mode) => {
-    if (is916Mode && revealMode !== 'roller') return;
+    if (is916Mode) return;
     stopTake();
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
