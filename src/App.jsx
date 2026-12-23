@@ -30,7 +30,6 @@ export default function App() {
   });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBgModalOpen, setIsBgModalOpen] = useState(false);
-  const [bgModalTab, setBgModalTab] = useState('colors');
   const [is916Mode, setIs916Mode] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
@@ -92,7 +91,6 @@ export default function App() {
             <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 min-w-0 flex-1 overflow-x-auto md:overflow-visible no-scrollbar py-1">
               <button
                 onClick={() => {
-                  setBgModalTab('colors');
                   setIsBgModalOpen(true);
                 }}
                 className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700 hover:border-slate-500 font-semibold text-xs rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap shrink-0"
@@ -196,7 +194,6 @@ export default function App() {
         <BackgroundSelectorModal
           isOpen={isBgModalOpen}
           onClose={() => setIsBgModalOpen(false)}
-          initialTab={bgModalTab}
           onLaunchPreview={() => {
             setIsBgModalOpen(false);
             if (window.dispatchEvent(new CustomEvent('app:launch-916', {cancelable:true}))) setIs916Mode(true);
