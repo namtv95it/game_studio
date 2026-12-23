@@ -166,7 +166,7 @@ export function BluePanelCornerTextSettings({ value, onChange }) {
   const update = (patch) => onChange({ ...cfg, ...patch });
 
   return (
-    <div id="corner-text-settings" className="scroll-mt-3 flex flex-col gap-2.5 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-xs">
+    <div id="corner-text-settings" className="scroll-mt-3 flex flex-col gap-2.5 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-xs min-w-0 w-full">
       <div className="flex items-center justify-between gap-2">
         <label className="flex items-center gap-2 font-semibold text-slate-200 cursor-pointer">
           <input
@@ -229,12 +229,12 @@ export function BluePanelCornerTextSettings({ value, onChange }) {
               max={64}
               value={cfg.fontSize}
               onChange={(e) => update({ fontSize: Number(e.target.value) })}
-              className="accent-sky-400 cursor-pointer"
+              className="w-full min-w-0 accent-sky-400 cursor-pointer"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col gap-1">
+          <div className="grid grid-cols-2 gap-2 min-w-0">
+            <div className="flex flex-col gap-1 min-w-0">
               <div className="flex justify-between text-[11px] text-slate-300">
                 <span>Cách mép ngang</span>
                 <span className="font-mono text-amber-300">{cfg.offsetX}px</span>
@@ -245,10 +245,10 @@ export function BluePanelCornerTextSettings({ value, onChange }) {
                 max={200}
                 value={cfg.offsetX}
                 onChange={(e) => update({ offsetX: Number(e.target.value) })}
-                className="accent-amber-400 cursor-pointer"
+                className="w-full min-w-0 accent-amber-400 cursor-pointer"
               />
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 min-w-0">
               <div className="flex justify-between text-[11px] text-slate-300">
                 <span>Cách mép dọc</span>
                 <span className="font-mono text-amber-300">{cfg.offsetY}px</span>
@@ -259,14 +259,14 @@ export function BluePanelCornerTextSettings({ value, onChange }) {
                 max={200}
                 value={cfg.offsetY}
                 onChange={(e) => update({ offsetY: Number(e.target.value) })}
-                className="accent-amber-400 cursor-pointer"
+                className="w-full min-w-0 accent-amber-400 cursor-pointer"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
             <span className="text-[11px] text-slate-300">Màu chữ</span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               {TEXT_COLOR_PRESETS.map((clr) => (
                 <button
                   key={clr}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Images, Trash2, Play, Upload, Download, ChevronUp, ChevronDown, GripVertical, ListOrdered, ArrowUpDown } from 'lucide-react'
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext'
+import { PanelBgPresetGrid } from './PanelBgPresetGrid'
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage'
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp'
 import { demo, demoCuts, initialParts, loadArt, surface } from './skeletonArt'
@@ -23,7 +24,7 @@ const origin={x:0,y:0,size:100}
 const defaults={
   frame:origin,art:origin,opacity:100,hand:'cartoon',handSize:76,tilt:18,
   tipX:0,tipY:50,angle:0,snap:100,tolerance:30,edge:true,paper:false,darkStage:true,
-  enableBluePanel:true,bluePanel:defaultBluePanel,tray:defaultTray,sound:false,paperSound:false,
+  enableBluePanel:true,bluePanel:defaultBluePanel,bluePanelOpacity:100,tray:defaultTray,sound:false,paperSound:false,
   auto:false,seconds:2,mistakes:2,pause:650,loop:false
 }
 import {groupFiles,loadPiece,checkSize,checkCoverage,playOrder} from './skeletonUploads'
@@ -475,8 +476,8 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
                     key={hex}
                     type="button"
                     title={name}
-                    onClick={()=>configure({bluePanel:{...s.bluePanel,color:hex}})}
-                    className={'sk-swatch'+((s.bluePanel?.color||DEFAULT_BLUE)===hex?' sk-swatch-active':'')}
+                    onClick={()=>{configure({bluePanel:{...s.bluePanel,color:hex}});setBlueBgUrl(null);setBlueBgImg(null);removeLocalImage('skeleton_blue_bg_img')}}
+                    className={'sk-swatch'+(!blueBgUrl && (s.bluePanel?.color||DEFAULT_BLUE)===hex?' sk-swatch-active':'')}
                     style={{backgroundColor:hex}}
                   />
                 ))}
@@ -484,7 +485,7 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
                   type="color"
                   aria-label="Màu tùy chọn"
                   value={s.bluePanel?.color||DEFAULT_BLUE}
-                  onChange={e=>configure({bluePanel:{...s.bluePanel,color:e.target.value}})}
+                  onChange={e=>{configure({bluePanel:{...s.bluePanel,color:e.target.value}});setBlueBgUrl(null);setBlueBgImg(null);removeLocalImage('skeleton_blue_bg_img')}}
                   className="sk-color-input"
                 />
               </div>
@@ -500,6 +501,17 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
                 }}>Tải ảnh nền khung</UploadButton>
                 {blueBgUrl && <button type="button" onClick={()=>{setBlueBgUrl(null);setBlueBgImg(null);removeLocalImage('skeleton_blue_bg_img')}}>Xóa ảnh</button>}
               </div>
+              {blueBgUrl && slider('Độ mờ ảnh nền','bluePanelOpacity',0,100)}
+              <PanelBgPresetGrid
+                selectedUrl={blueBgUrl}
+                onSelect={(url)=>{
+                  setBlueBgUrl(url)
+                  removeLocalImage('skeleton_blue_bg_img')
+                  const im=new Image()
+                  im.onload=()=>setBlueBgImg(im)
+                  im.src=url
+                }}
+              />
               {slider('Rộng nền','width',20,540,'bluePanel')}
               {slider('Cao nền','height',20,960,'bluePanel')}
               {slider('Vị trí X','x',-270,270,'bluePanel')}

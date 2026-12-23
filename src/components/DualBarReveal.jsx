@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
+import { PanelBgPresetGrid } from './PanelBgPresetGrid';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 
@@ -24,7 +25,7 @@ const PANEL_COLORS = [
 const TEASE_MS = 3360;
 const CHOICE_KEYS = ['dual_bar_choice_left', 'dual_bar_choice_right'];
 const STORAGE_BLUE_BG_IMG_KEY = 'dual_bar_blue_bg_img';
-const HEART_EMOJIS = ['❤️', '🧡', '💛', '💚', '💙', '💜', '🩷', '🤍', '🖤', '🤎', '💖', '💘'];
+const HEART_EMOJIS = ['❤️', '🧡', '💛', '💚', '💙', '💜', '🤍', '🖤', '🤎', '💖', '💘'];
 
 const TOP_ITEMS = [
   { name: 'Ảnh trái', x: 170, y: 127, w: 202, h: 211 },
@@ -153,12 +154,12 @@ function RodControl({ label, value, onChange, min, unit = 'px', span }) {
 function LayoutField({ label, value, min, max, onChange, unit = 'px', compact = false }) {
   const [draft, setDraft] = useState(null);
   return (
-    <div className="flex items-center gap-2 text-xs text-slate-300">
-      <span className={compact ? '' : 'w-14'}>{label}</span>
+    <div className="flex items-center gap-2 text-xs text-slate-300 min-w-0">
+      <span className={compact ? 'shrink-0' : 'w-14 shrink-0'}>{label}</span>
       {!compact && <input type="range" aria-label={label} min={min} max={max} value={value}
         onChange={e => onChange(Number(e.target.value))}
-        className="min-w-0 flex-1 accent-sky-400 cursor-pointer" />}
-      <label className="flex items-center rounded-lg bg-slate-950/70 border border-slate-700 focus-within:border-sky-400 px-2 py-1.5">
+        className="min-w-0 flex-1 w-full accent-sky-400 cursor-pointer" />}
+      <label className="flex items-center shrink-0 rounded-lg bg-slate-950/70 border border-slate-700 focus-within:border-sky-400 px-2 py-1.5">
         <input type="number" aria-label={'Nhập ' + label} value={draft ?? value} min={min} max={max}
           className="w-12 text-white bg-transparent outline-none tabular-nums"
           onFocus={e => e.target.select()}
@@ -542,7 +543,8 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [choices, setChoices] = useState([null, null]);
   const [showChoices, setShowChoices] = useState(initialMeta?.showChoices ?? true);
   const [enableBluePanel, setEnableBluePanel] = useState(initialMeta?.enableBluePanel ?? true);
-  const [blueBgImage, setBlueBgImage] = useState(null);
+  const [blueBgImage, setBlueBgImage] = useState(() => initialMeta?.blueBgPreset || null);
+  const [blueBgOpacity, setBlueBgOpacity] = useState(initialMeta?.blueBgOpacity ?? 100);
   const [cornerText, setCornerText] = useState(() => initialMeta?.cornerText ?? DEFAULT_CORNER_TEXT);
   const [topItems, setTopItems] = useState(() => initialMeta?.topItems ?? TOP_ITEMS.map(defaultItem));
   const [selected, setSelected] = useState(0);
@@ -605,7 +607,11 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [darkStage, setDarkStage] = useState(initialMeta?.darkStage ?? true);
   const [editBlue, setEditBlue] = useState(false);
   const panelColor = (blue.color ?? DEFAULT_BLUE).toLowerCase();
-  const setPanelColor = color => setBlue(prev => ({ ...prev, color }));
+  const setPanelColor = (color) => {
+    setBlue(prev => ({ ...prev, color }));
+    setBlueBgImage(null);
+    removeLocalImage(STORAGE_BLUE_BG_IMG_KEY);
+  };
   const [editing, setEditing] = useState(false);
   const arranging = editing && !is916Mode;
   const arrangingTopAll = arranging && editing === 'choices_all';
@@ -731,7 +737,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           coverTintColor,
           imageWidthPct,
           imageAspect,
-          rodFrame, imageOffset, blue, enableBluePanel, darkStage, rodBase,
+          rodFrame, imageOffset, blue, enableBluePanel, blueBgOpacity, blueBgPreset: blueBgImage?.startsWith('data:') ? null : blueBgImage, darkStage, rodBase,
           cornerText,
           pcStageRotation,
           rodPreset,
@@ -765,7 +771,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     coverTintColor,
     imageWidthPct,
     imageAspect,
-    rodFrame, imageOffset, blue, enableBluePanel, darkStage, rodBase,
+    rodFrame, imageOffset, blue, enableBluePanel, blueBgOpacity, blueBgImage, darkStage, rodBase,
     cornerText,
     pcStageRotation,
     rodPreset,
@@ -1518,7 +1524,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   </div>
                 )}
 
-                <div className="grid gap-3 border-t border-slate-700 pt-3">
+                <div className="flex flex-col gap-3 min-w-0 border-t border-slate-700 pt-3">
                   <label className="flex items-center gap-2 cursor-pointer text-slate-200">
                     <input type="checkbox" className="accent-sky-500" checked={darkStage}
                       onChange={e => setDarkStage(e.target.checked)} />
@@ -1554,15 +1560,17 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                           </label>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
                               setBlue({
                                 width: Math.round(rodFrame.width),
                                 height: Math.round(rodFrame.height),
                                 x: 0,
                                 y: 70,
                                 color: DEFAULT_BLUE
-                              })
-                            }
+                              });
+                              setBlueBgImage(null);
+                              removeLocalImage(STORAGE_BLUE_BG_IMG_KEY);
+                            }}
                             className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-[11px] font-semibold cursor-pointer shrink-0"
                             title="Đưa màu, vị trí và kích thước nền xanh về mặc định"
                           >
@@ -1572,10 +1580,10 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                         <div role="group" aria-label="Màu nền có sẵn" className="grid grid-cols-8 gap-1.5">
                           {PANEL_COLORS.map(([name, color]) => (
                             <button key={color} type="button" title={name} aria-label={name}
-                              aria-pressed={panelColor === color} onClick={() => setPanelColor(color)}
+                              aria-pressed={!blueBgImage && panelColor === color} onClick={() => setPanelColor(color)}
                               style={{ backgroundColor: color }}
                               className="flex h-8 items-center justify-center rounded-md cursor-pointer hover:ring-1 hover:ring-white aria-pressed:ring-2 aria-pressed:ring-white focus-visible:outline-offset-4">
-                              {panelColor === color && <Check size={16} strokeWidth={3} className="text-slate-950" />}
+                              {!blueBgImage && panelColor === color && <Check size={16} strokeWidth={3} className="text-slate-950" />}
                             </button>
                           ))}
                         </div>
@@ -1584,12 +1592,11 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                             const url = await saveLocalImage(STORAGE_BLUE_BG_IMG_KEY, file);
                             if (url) setBlueBgImage(url);
                           })}
-                          className={`flex items-center gap-2 p-1.5 rounded-xl border border-dashed transition-colors ${
-                            dragUploadZone === 'blue_bg' ? 'border-sky-400 bg-sky-500/15' : 'border-slate-700 bg-slate-900/50'
-                          }`}
+                          className={`flex items-center gap-2 p-1.5 rounded-xl border border-dashed transition-colors min-w-0 ${dragUploadZone === 'blue_bg' ? 'border-sky-400 bg-sky-500/15' : 'border-slate-700 bg-slate-900/50'
+                            }`}
                         >
                           {blueBgImage && <img src={blueBgImage} alt="" className="w-8 h-8 object-cover rounded shrink-0 border border-slate-700" />}
-                          <label className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-center text-[11px] font-semibold text-slate-200 cursor-pointer">
+                          <label className="flex-1 min-w-0 truncate py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-center text-[11px] font-semibold text-slate-200 cursor-pointer">
                             <Upload size={12} className="inline mr-1" /> Tải ảnh nền khung
                             <input
                               type="file"
@@ -1618,6 +1625,16 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                             </button>
                           )}
                         </div>
+                        {blueBgImage && (
+                          <LayoutField label="Độ mờ ảnh nền" min={0} max={100} unit="%" value={blueBgOpacity} onChange={setBlueBgOpacity} />
+                        )}
+                        <PanelBgPresetGrid
+                          selectedUrl={blueBgImage}
+                          onSelect={(url) => {
+                            setBlueBgImage(url);
+                            removeLocalImage(STORAGE_BLUE_BG_IMG_KEY);
+                          }}
+                        />
                       </div>
                       <LayoutField label="Rộng" min={20} max={540} value={blue.width} onChange={width => setBlue({ ...blue, width })} />
                       <LayoutField label="Cao" min={20} max={960} value={blue.height} onChange={height => setBlue({ ...blue, height })} />
@@ -1836,9 +1853,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           >
             <div className={`absolute overflow-hidden ${revealMode === 'roller' ? 'cursor-ns-resize' : 'cursor-ew-resize'}`}
               onPointerDown={e => startDrag(e, 'symmetric')}
-              style={{ ...blueStyle, backgroundColor: enableBluePanel ? panelColor : 'transparent' }}>
+              style={{ ...blueStyle, backgroundColor: enableBluePanel && !blueBgImage ? panelColor : 'transparent' }}>
               {enableBluePanel && blueBgImage && (
-                <img src={blueBgImage} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" />
+                <img
+                  src={blueBgImage}
+                  alt=""
+                  className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+                  style={{ opacity: blueBgOpacity / 100 }}
+                />
               )}
               <BluePanelCornerTextOverlay
                 config={cornerText}
@@ -2239,7 +2261,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 </div>
 
                 {revealMode === 'roller' ? (
-                  <div className="grid gap-3 border-t border-slate-700 pt-3">
+                  <div className="flex flex-col gap-3 min-w-0 border-t border-slate-700 pt-3">
                     <div className="flex flex-col gap-1.5">
                       <span className="text-[11px] font-semibold text-slate-400">Mẫu con lăn ({ROLLER_PRESETS.length})</span>
                       <div className="grid grid-cols-4 gap-1.5 max-h-60 overflow-y-auto pr-1">
@@ -2413,7 +2435,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       </label>
                     </div>
 
-                    <div className="grid gap-3 border-t border-slate-700 pt-3">
+                    <div className="flex flex-col gap-3 min-w-0 border-t border-slate-700 pt-3">
                       <div className="flex items-center justify-between">
                         <strong>Chỉnh hai que</strong>
                         <button type="button" className="text-sky-300 hover:underline cursor-pointer" onClick={() => {

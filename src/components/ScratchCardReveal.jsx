@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
+import { PanelBgPresetGrid } from './PanelBgPresetGrid';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 import handSpongeImg from '../assets/dual-bar/hand-sponge.webp';
 import handSponge2dImg from '../assets/dual-bar/hand-sponge-2d.webp';
@@ -318,7 +319,8 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
   const [imageBox, setImageBox] = useState(initialMeta?.imageBox ?? { width: 442, height: 590, x: 0, y: 120 });
   const [bluePanel, setBluePanel] = useState(initialMeta?.bluePanel ?? { width: 442, height: 590, x: 0, y: 120, color: DEFAULT_BLUE });
   const [enableBluePanel, setEnableBluePanel] = useState(initialMeta?.enableBluePanel ?? true);
-  const [blueBgImage, setBlueBgImage] = useState(null);
+  const [blueBgImage, setBlueBgImage] = useState(() => initialMeta?.blueBgPreset || null);
+  const [blueBgOpacity, setBlueBgOpacity] = useState(initialMeta?.blueBgOpacity ?? 100);
   const [cornerText, setCornerText] = useState(() => initialMeta?.cornerText ?? DEFAULT_CORNER_TEXT);
 
   // Frosted / wipe settings
@@ -394,6 +396,8 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
           imageBox,
           bluePanel,
           enableBluePanel,
+          blueBgOpacity,
+          blueBgPreset: blueBgImage?.startsWith('data:') ? null : blueBgImage,
           cornerText,
           glassStyleId,
           glassLabel,
@@ -415,7 +419,7 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
     } catch {
       // Ignore quota errors
     }
-  }, [pcStageRotation, darkStage, coverMode, coverTintColor, showChoices, topItems, imageBox, bluePanel, enableBluePanel, cornerText, glassStyleId, glassLabel, glassOpacity, brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushSoftness, brushFeatherRange, brushOffsetX, brushOffsetY, fadeDurationMs, wipeTool, toolSize]);
+  }, [pcStageRotation, darkStage, coverMode, coverTintColor, showChoices, topItems, imageBox, bluePanel, enableBluePanel, blueBgOpacity, blueBgImage, cornerText, glassStyleId, glassLabel, glassOpacity, brushSize, brushShape, brushWidth, brushHeight, brushAngle, brushSoftness, brushFeatherRange, brushOffsetX, brushOffsetY, fadeDurationMs, wipeTool, toolSize]);
 
   React.useLayoutEffect(() => {
     const updateScale = () => {
@@ -1391,9 +1395,13 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                         key={clr}
                         type="button"
                         title={name}
-                        onClick={() => setBluePanel((p) => ({ ...p, color: clr }))}
+                        onClick={() => {
+                          setBluePanel((p) => ({ ...p, color: clr }));
+                          setBlueBgImage(null);
+                          removeLocalImage(STORAGE_BLUE_BG_IMG_KEY);
+                        }}
                         className={`w-5 h-5 rounded-full border cursor-pointer ${
-                          bluePanel.color.toLowerCase() === clr.toLowerCase() ? 'ring-2 ring-white border-white' : 'border-slate-600'
+                          !blueBgImage && bluePanel.color.toLowerCase() === clr.toLowerCase() ? 'ring-2 ring-white border-white' : 'border-slate-600'
                         }`}
                         style={{ backgroundColor: clr }}
                       />
@@ -1401,7 +1409,11 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                     <input
                       type="color"
                       value={bluePanel.color}
-                      onChange={(e) => setBluePanel((p) => ({ ...p, color: e.target.value }))}
+                      onChange={(e) => {
+                        setBluePanel((p) => ({ ...p, color: e.target.value }));
+                        setBlueBgImage(null);
+                        removeLocalImage(STORAGE_BLUE_BG_IMG_KEY);
+                      }}
                       className="w-6 h-6 rounded bg-transparent border border-slate-600 cursor-pointer"
                     />
                   </div>
@@ -1456,6 +1468,22 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
                     </button>
                   )}
                 </div>
+                {blueBgImage && (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex justify-between text-[11px] text-slate-300">
+                      <span>Độ mờ ảnh nền</span>
+                      <span className="font-mono text-sky-300">{blueBgOpacity}%</span>
+                    </div>
+                    <input type="range" min={0} max={100} value={blueBgOpacity} onChange={(e) => setBlueBgOpacity(Number(e.target.value))} className="accent-sky-400 cursor-pointer" />
+                  </div>
+                )}
+                <PanelBgPresetGrid
+                  selectedUrl={blueBgImage}
+                  onSelect={(url) => {
+                    setBlueBgImage(url);
+                    removeLocalImage(STORAGE_BLUE_BG_IMG_KEY);
+                  }}
+                />
                 <BluePanelCornerTextSettings value={cornerText} onChange={setCornerText} />
               </div>
             )}
@@ -1791,9 +1819,14 @@ export default function ScratchCardReveal({ is916Mode: propIs916Mode, setIs916Mo
             }}
           >
             {/* Blue Panel (clips reveal & cover images inside its bounds) */}
-            <div className="absolute overflow-hidden" style={{ ...boxToStyle(bluePanel), backgroundColor: enableBluePanel ? bluePanel.color : 'transparent' }}>
+            <div className="absolute overflow-hidden" style={{ ...boxToStyle(bluePanel), backgroundColor: enableBluePanel && !blueBgImage ? bluePanel.color : 'transparent' }}>
               {enableBluePanel && blueBgImage && (
-                <img src={blueBgImage} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" />
+                <img
+                  src={blueBgImage}
+                  alt=""
+                  className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+                  style={{ opacity: blueBgOpacity / 100 }}
+                />
               )}
               {(() => {
                 const relStyle = {

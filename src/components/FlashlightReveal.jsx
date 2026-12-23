@@ -10,6 +10,7 @@ import { saveFlashlightImage, loadFlashlightImage, clearFlashlightImage, getFlas
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 import { KINH_LUP_FRAMES, KHUNG_NGANG_FRAMES, BEAM_FRAME_CATEGORIES } from '../constants/beamFramePresets';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
+import { PanelBgPresetGrid } from './PanelBgPresetGrid';
 
 // Danh sách các hình dạng hỗ trợ cho Vệt Đèn và Lớp Phủ Màu
 export const SPOTLIGHT_SHAPES = [
@@ -523,7 +524,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
   const [customShadowColor, setCustomShadowColor] = useState(initialSettings.customShadowColor || '#000000');
   const [shadowOpacity, setShadowOpacity] = useState(initialSettings.shadowOpacity ?? 100);
   const [enableBluePanel, setEnableBluePanel] = useState(initialSettings.enableBluePanel ?? false);
-  const [blueBgImage, setBlueBgImage] = useState(null);
+  const [blueBgImage, setBlueBgImage] = useState(() => initialSettings.blueBgPreset || null);
+  const [blueBgOpacity, setBlueBgOpacity] = useState(initialSettings.blueBgOpacity ?? 100);
   const [bluePanel, setBluePanel] = useState(
     initialSettings.bluePanel || { color: '#0585ce', width: 410, height: 575, x: 0, y: 120 }
   );
@@ -805,6 +807,8 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
       shadowOpacity,
       enableBluePanel,
       bluePanel,
+      blueBgOpacity,
+      blueBgPreset: blueBgImage?.startsWith('data:') ? null : blueBgImage,
       gameMode,
       coverColor,
       coverOpacity,
@@ -859,7 +863,7 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
         console.error('Không thể lưu cài đặt vào localStorage:', err2);
       }
     }
-  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, enableBluePanel, bluePanel, cornerText, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, touchOffsetX, touchOffsetY, selectedBeamFrameCategory, selectedBeamFrameId, showChoices, topItems]);
+  }, [radius, spotlightType, beamShape, useBeamDimensions, beamWidth, beamHeight, beamAngle, coneSpread, beamStartWidth, handSize, pointerEmoji, pointerRotation, pointerOffsetX, pointerOffsetY, pointerAnchor, enablePointer, scale, offsetX, offsetY, imageSrc, beamBgColor, enableBeamBg, beamOpacity, enableQuestionMarks, questionMarks, qmColor, qmDefaultSize, qmRandomColor, qmRandomSize, qmMinSize, qmMaxSize, qmBgShape, qmBgColor, qmBgOpacity, qmBgScale, shadowStyle, shadowPattern, customShadowColor, shadowOpacity, enableBluePanel, bluePanel, blueBgOpacity, blueBgImage, cornerText, gameMode, coverColor, coverOpacity, coverShape, useCoverDimensions, coverWidth, coverHeight, coverBlendMode, coverOverlayScale, coverOverlayScaleX, coverOverlayScaleY, coverOverlayUseCustomDim, coverOverlayKeepAspect, coverOverlayOffsetX, coverOverlayOffsetY, beamBorderMode, beamBorderWidth, beamBorderColor, beamBorderStyle, beamBorderScale, beamBorderOffsetX, beamBorderOffsetY, beamFrameScale, useBeamFrameDimensions, beamFrameWidth, beamFrameHeight, beamFrameOffsetX, beamFrameOffsetY, beamFrameOpacity, beamFrameRotation, touchOffsetX, touchOffsetY, selectedBeamFrameCategory, selectedBeamFrameId, showChoices, topItems]);
 
   // Chọn khung PNG mẫu có sẵn (Kính Lúp hoặc Khung Ngang)
   const handleSelectBeamFramePreset = (preset) => {
@@ -5670,9 +5674,13 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                         <button
                           key={clr}
                           type="button"
-                          onClick={() => setBluePanel((p) => ({ ...p, color: clr }))}
+                          onClick={() => {
+                            setBluePanel((p) => ({ ...p, color: clr }));
+                            setBlueBgImage(null);
+                            removeLocalImage('flashlight_blue_bg_img');
+                          }}
                           className={`w-5 h-5 rounded-full border cursor-pointer ${
-                            bluePanel.color.toLowerCase() === clr ? 'ring-2 ring-white border-white' : 'border-slate-500'
+                            !blueBgImage && bluePanel.color.toLowerCase() === clr ? 'ring-2 ring-white border-white' : 'border-slate-500'
                           }`}
                           style={{ backgroundColor: clr }}
                         />
@@ -5680,7 +5688,11 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                       <input
                         type="color"
                         value={bluePanel.color}
-                        onChange={(e) => setBluePanel((p) => ({ ...p, color: e.target.value }))}
+                        onChange={(e) => {
+                          setBluePanel((p) => ({ ...p, color: e.target.value }));
+                          setBlueBgImage(null);
+                          removeLocalImage('flashlight_blue_bg_img');
+                        }}
                         className="w-6 h-6 rounded bg-transparent border border-slate-600 cursor-pointer"
                       />
                     </div>
@@ -5716,6 +5728,22 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                       </button>
                     )}
                   </div>
+                  {blueBgImage && (
+                    <div className="flex flex-col gap-1 text-slate-300">
+                      <div className="flex justify-between text-[11px]">
+                        <span>Độ mờ ảnh nền</span>
+                        <span className="font-mono text-sky-300">{blueBgOpacity}%</span>
+                      </div>
+                      <input type="range" min={0} max={100} value={blueBgOpacity} onChange={(e) => setBlueBgOpacity(Number(e.target.value))} className="accent-sky-400 cursor-pointer" />
+                    </div>
+                  )}
+                  <PanelBgPresetGrid
+                    selectedUrl={blueBgImage}
+                    onSelect={(url) => {
+                      setBlueBgImage(url);
+                      removeLocalImage('flashlight_blue_bg_img');
+                    }}
+                  />
                   <div className="grid grid-cols-2 gap-2">
                     <div className="flex flex-col gap-1 text-slate-300">
                       <div className="flex items-center justify-between gap-1">
@@ -6127,10 +6155,10 @@ export default function FlashlightReveal({ is916Mode: propIs916Mode, setIs916Mod
                     top: `${480 + bluePanel.y - bluePanel.height / 2}px`,
                     width: `${bluePanel.width}px`,
                     height: `${bluePanel.height}px`,
-                    backgroundColor: bluePanel.color
+                    backgroundColor: blueBgImage ? 'transparent' : bluePanel.color
                   }}
                 >
-                  {blueBgImage && <img src={blueBgImage} alt="" className="w-full h-full object-cover select-none" />}
+                  {blueBgImage && <img src={blueBgImage} alt="" className="w-full h-full object-cover select-none" style={{ opacity: blueBgOpacity / 100 }} />}
                 </div>
                 <div
                   className="pointer-events-none absolute z-20 overflow-hidden"
