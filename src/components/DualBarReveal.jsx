@@ -7,11 +7,6 @@ import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
-import realHandImg from '../assets/dual-bar/tay-that-cam-gay.webp';
-import rollerBarHandImg from '../assets/dual-bar/roller-bar-hand.webp';
-import rollerPaintImg from '../assets/dual-bar/roller-paint.webp';
-import rollerBarRealImg from '../assets/dual-bar/roller-bar-real.webp';
-import rollerPaintRealImg from '../assets/dual-bar/roller-paint-real.webp';
 
 const DEFAULT_BLUE = '#0585ce';
 const PANEL_COLORS = [
@@ -267,33 +262,73 @@ const DEMO_COVER_SVG = makeSvgUrl(`
   </svg>
 `);
 
-const dualBarRodModules = import.meta.glob('../assets/dual-bar/rod-*.webp', {
+const dualBarRodModules = import.meta.glob('../assets/dual-bar/rods/*.{webp,png,jpg,jpeg}', {
   eager: true,
   import: 'default',
 });
-const rodAsset = (id) => dualBarRodModules[`../assets/dual-bar/rod-${id}.webp`];
-
-const dualBarRollerModules = import.meta.glob('../assets/dual-bar/roller-*.webp', {
+const dualBarRollerModules = import.meta.glob('../assets/dual-bar/rollers/*.{webp,png,jpg,jpeg}', {
   eager: true,
   import: 'default',
 });
-const rollerAsset = (id) => dualBarRollerModules[`../assets/dual-bar/roller-${id}.webp`];
 
-const ROD_PRESETS = [
-  { id: 'katana-jade', group: '2d', label: 'Katana rồng ngọc bích', src: rodAsset('katana-jade'), width: 724, height: 2172, edge: 99 },
-  { id: 'katana-lava', group: '2d', label: 'Kiếm dung nham', src: rodAsset('katana-lava'), width: 724, height: 2172, edge: 82 },
-  { id: 'katana-mint', group: '2d', label: 'Katana kẹo bạc hà', src: rodAsset('katana-mint'), width: 724, height: 2172, edge: 101 },
-  { id: 'katana-galaxy', group: '2d', label: 'Kiếm thiên hà', src: rodAsset('katana-galaxy'), width: 724, height: 2172, edge: 91 },
-  { id: 'katana-vertical', group: '2d', label: 'Katana thẳng đứng', src: rodAsset('katana-vertical'), width: 724, height: 2172, edge: 110 },
-  { id: 'katana-thunder', group: '2d', label: 'Katana sấm sét', src: rodAsset('katana-thunder'), width: 724, height: 2172, edge: 111 },
-  { id: 'katana-ice', group: '2d', label: 'Katana băng giá', src: rodAsset('katana-ice'), width: 724, height: 2172, edge: 107 },
-  { id: 'katana-purple-candy', group: '2d', label: 'Katana tím sọc trắng', src: rodAsset('katana-purple-candy'), width: 724, height: 2172, edge: 101 },
-  { id: 'katana-teal-candy', group: '2d', label: 'Katana kẹo xanh sọc', src: rodAsset('katana-teal-candy'), width: 724, height: 2172, edge: 100 },
-  { id: 'katana-blue-candy', group: '2d', label: 'Katana xanh lam trắng', src: rodAsset('katana-blue-candy'), width: 724, height: 2172, edge: 100 },
-  { id: 'katana-red-candy', group: '2d', label: 'Katana kẹo Giáng sinh', src: rodAsset('katana-red-candy'), width: 724, height: 2172, edge: 100 },
+const ROD_CALIBRATION = {
+  'rod-katana-jade': { width: 724, height: 2172, edge: 99 },
+  'rod-katana-lava': { width: 724, height: 2172, edge: 82 },
+  'rod-katana-mint': { width: 724, height: 2172, edge: 101 },
+  'rod-katana-galaxy': { width: 724, height: 2172, edge: 91 },
+  'rod-katana-vertical': { width: 724, height: 2172, edge: 110 },
+  'rod-katana-thunder': { width: 724, height: 2172, edge: 111 },
+  'rod-katana-ice': { width: 724, height: 2172, edge: 107 },
+  'rod-katana-purple-candy': { width: 724, height: 2172, edge: 101 },
+  'rod-katana-teal-candy': { width: 724, height: 2172, edge: 100 },
+  'rod-katana-blue-candy': { width: 724, height: 2172, edge: 100 },
+  'rod-katana-red-candy': { width: 724, height: 2172, edge: 100 },
+  'rod-katana-xmas-gold': { width: 724, height: 2172, edge: 43 },
+  'rod-katana-obsidian': { width: 724, height: 2172, edge: 75 },
+  'rod-katana-emerald-gold': { width: 724, height: 2172, edge: 90 },
+  'rod-katana-lightning-hand': { width: 724, height: 2172, edge: 104 },
+  'rod-katana-vice-city': { width: 724, height: 2172, edge: 41 },
+  'tay-that-cam-gay': { width: 725, height: 2169, edge: 54 },
+};
 
-  { id: 'real_hand', group: 'real', label: 'Tay thật cầm que', src: realHandImg, width: 725, height: 2169, edge: 54 },
-];
+const ROLLER_CALIBRATION = {
+  'roller-bar-hand': { anchorPct: 5.55 },
+  'roller-paint': { anchorPct: 7.85 },
+  'roller-bar-real': { anchorPct: 5.48 },
+  'roller-paint-real': { anchorPct: 7.8 },
+  'roller-lava': { anchorPct: 4.42 },
+  'roller-ice': { anchorPct: 4.37 },
+  'roller-mint': { anchorPct: 4.47 },
+  'roller-lightning': { anchorPct: 4.37 },
+  'roller-jade': { anchorPct: 4.56 },
+  'roller-galaxy': { anchorPct: 4.38 },
+  'roller-xmas': { anchorPct: 4.01 },
+  'roller-candy-blue': { anchorPct: 4.37 },
+  'roller-candy-purple': { anchorPct: 4.42 },
+  'roller-candy-red': { anchorPct: 4.47 },
+  'roller-candy-teal': { anchorPct: 4.37 },
+  'roller-xmas-gold': { anchorPct: 3.87 },
+  'roller-emerald-gold': { anchorPct: 3.5 },
+  'roller-lightning-black': { anchorPct: 4.33 },
+  'roller-obsidian': { anchorPct: 4.28 },
+  'roller-vice-city': { anchorPct: 4.28 },
+};
+
+const ROD_PRESETS = Object.entries(dualBarRodModules)
+  .map(([filePath, src]) => {
+    const fileName = filePath.split('/').pop() || filePath;
+    const id = fileName.replace(/\.[^.]+$/, '');
+    const cal = ROD_CALIBRATION[id] || {};
+    return {
+      id,
+      fileName,
+      src,
+      width: cal.width ?? 724,
+      height: cal.height ?? 2172,
+      edge: cal.edge ?? 100,
+    };
+  })
+  .sort((a, b) => a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: 'base' }));
 
 function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg }) {
   const isRight = side === 'right';
@@ -398,23 +433,19 @@ function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg }
   );
 }
 
-const ROLLER_PRESETS = [
-  { id: 'bar_hand', label: 'Con lăn thanh ngang', src: rollerBarHandImg, anchorPct: 5.55 },
-  { id: 'paint_roller', label: 'Con lăn sơn 1 tay', src: rollerPaintImg, anchorPct: 7.85 },
-  { id: 'bar_real', label: 'Thanh ngang (Tay thật)', src: rollerBarRealImg, anchorPct: 5.48 },
-  { id: 'paint_real', label: 'Con lăn sơn (Tay thật)', src: rollerPaintRealImg, anchorPct: 7.8 },
-  { id: 'roller-lava', label: 'Con lăn dung nham đen', src: rollerAsset('lava'), anchorPct: 4.42 },
-  { id: 'roller-ice', label: 'Thanh băng tuyết', src: rollerAsset('ice'), anchorPct: 4.37 },
-  { id: 'roller-mint', label: 'Thanh lăn kẹo bạc hà', src: rollerAsset('mint'), anchorPct: 4.47 },
-  { id: 'roller-lightning', label: 'Con lăn sét vàng', src: rollerAsset('lightning'), anchorPct: 4.37 },
-  { id: 'roller-jade', label: 'Con lăn rồng ngọc bích', src: rollerAsset('jade'), anchorPct: 4.56 },
-  { id: 'roller-galaxy', label: 'Con lăn thiên hà tím', src: rollerAsset('galaxy'), anchorPct: 4.38 },
-  { id: 'roller-xmas', label: 'Con lăn Giáng sinh', src: rollerAsset('xmas'), anchorPct: 4.01 },
-  { id: 'roller-candy-blue', label: 'Con lăn kẹo xanh lam', src: rollerAsset('candy-blue'), anchorPct: 4.37 },
-  { id: 'roller-candy-purple', label: 'Con lăn kẹo tím', src: rollerAsset('candy-purple'), anchorPct: 4.42 },
-  { id: 'roller-candy-red', label: 'Con lăn kẹo đỏ trắng', src: rollerAsset('candy-red'), anchorPct: 4.47 },
-  { id: 'roller-candy-teal', label: 'Con lăn kẹo xanh ngọc', src: rollerAsset('candy-teal'), anchorPct: 4.37 },
-];
+const ROLLER_PRESETS = Object.entries(dualBarRollerModules)
+  .map(([filePath, src]) => {
+    const fileName = filePath.split('/').pop() || filePath;
+    const id = fileName.replace(/\.[^.]+$/, '');
+    const cal = ROLLER_CALIBRATION[id] || {};
+    return {
+      id,
+      fileName,
+      src,
+      anchorPct: cal.anchorPct ?? 4.5,
+    };
+  })
+  .sort((a, b) => a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: 'base' }));
 
 function RollerFrameGraphic({
   rollerLocalY,
@@ -585,14 +616,21 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     if (editBlue) setBlue(prev => ({ ...prev, ...offset }));
     else setImageOffset(offset);
   };
-  const [rodPreset, setRodPreset] = useState(
-    initialMeta?.rodPreset && initialMeta.rodPreset !== 'neon' && initialMeta.rodPreset !== 'wood' && initialMeta.rodPreset !== 'hand_katana'
-      ? initialMeta.rodPreset
-      : 'katana-jade'
-  );
+  const [rodPreset, setRodPreset] = useState(() => {
+    const savedId = initialMeta?.rodPreset;
+    if (savedId === 'real_hand') return 'tay-that-cam-gay';
+    if (ROD_PRESETS.some((p) => p.id === savedId)) return savedId;
+    if (ROD_PRESETS.some((p) => p.id === `rod-${savedId}`)) return `rod-${savedId}`;
+    return ROD_PRESETS[0]?.id || 'rod-katana-jade';
+  });
   const [rodPresetsExpanded, setRodPresetsExpanded] = useState(false);
   const [revealMode, setRevealMode] = useState(initialMeta?.revealMode ?? 'rods'); // 'rods' | 'roller'
-  const [rollerPreset, setRollerPreset] = useState(initialMeta?.rollerPreset ?? 'bar_hand');
+  const [rollerPreset, setRollerPreset] = useState(() => {
+    const legacy = { bar_hand: 'roller-bar-hand', paint_roller: 'roller-paint', bar_real: 'roller-bar-real', paint_real: 'roller-paint-real' };
+    const savedId = legacy[initialMeta?.rollerPreset] || initialMeta?.rollerPreset;
+    if (ROLLER_PRESETS.some((p) => p.id === savedId)) return savedId;
+    return ROLLER_PRESETS[0]?.id || 'roller-bar-hand';
+  });
   const [rollerPct, setRollerPct] = useState(0);
   const [rollerTeaseMaxPct, setRollerTeaseMaxPct] = useState(initialMeta?.rollerTeaseMaxPct ?? 8);
   const [rollerScalePct, setRollerScalePct] = useState(initialMeta?.rollerScalePct ?? 112);
@@ -1220,7 +1258,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const effectiveLeftPct = motion?.teasing ? Math.max(50 - maxGapHalfPct, rawLeftPct) : rawLeftPct;
   const effectiveRightPct = motion?.teasing ? Math.min(50 + maxGapHalfPct, rawRightPct) : rawRightPct;
   // Measure the inner edge relative to the center after object-contain scaling.
-  const hand = !customRodImage && ROD_PRESETS.find(p => p.id === rodPreset && p.src);
+  const hand = !customRodImage && (ROD_PRESETS.find(p => p.id === rodPreset && p.src) || ROD_PRESETS[0]);
   const rodHeight = rodFrame.height * rodBase.height / 100;
   const sizeFactor = rodSizePct / 100;
   const stretchX = sizeFactor * rodWidthPx / rodBase.width;
@@ -2155,19 +2193,19 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                 {revealMode === 'roller' ? (
                   <div className="grid gap-3 border-t border-slate-700 pt-3">
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[11px] font-semibold text-slate-400">Mẫu con lăn</span>
-                      <div className="grid grid-cols-2 gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-400">Mẫu con lăn ({ROLLER_PRESETS.length})</span>
+                      <div className="grid grid-cols-4 gap-1.5 max-h-60 overflow-y-auto pr-1">
                         {ROLLER_PRESETS.map((p) => (
                           <button
                             key={p.id}
                             type="button"
                             onClick={() => setRollerPreset(p.id)}
-                            className={`py-1.5 px-2 rounded-xl border text-[10px] font-semibold cursor-pointer ${rollerPreset === p.id
-                              ? 'bg-sky-500/20 border-sky-400 text-sky-200'
-                              : 'bg-slate-800 border-slate-700 text-slate-300'
+                            className={`aspect-square rounded-xl overflow-hidden border-2 cursor-pointer transition-all bg-slate-800/80 ${rollerPreset === p.id
+                              ? 'border-sky-400 ring-2 ring-sky-400/40 bg-sky-500/15'
+                              : 'border-slate-700 hover:border-slate-500'
                               }`}
                           >
-                            {p.label}
+                            <img src={p.src} alt="" className="w-full h-full object-cover object-top" loading="lazy" />
                           </button>
                         ))}
                       </div>
@@ -2273,18 +2311,16 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                           onClick={() => setRodPresetsExpanded(true)}
                           className="w-full py-1.5 px-2 rounded-xl border border-amber-400/60 bg-amber-500/15 text-amber-200 text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer hover:bg-amber-500/20"
                         >
-                          <span className="flex items-center gap-2 truncate">
+                          <span className="flex items-center gap-2">
                             {(() => {
-                              const current = ROD_PRESETS.find((p) => p.id === rodPreset);
+                              const current = ROD_PRESETS.find((p) => p.id === rodPreset) || ROD_PRESETS[0];
                               if (customRodImage) return 'Ảnh que riêng';
                               return (
                                 <>
                                   {current?.src && (
-                                    <img src={current.src} alt="" className="w-4 h-6 object-contain shrink-0" />
+                                    <img src={current.src} alt="" className="w-8 h-8 rounded-lg object-cover object-top bg-slate-900/70 shrink-0" />
                                   )}
-                                  <span className="truncate">
-                                    {current ? `${current.group === 'real' ? 'Tay thật' : 'Tay 2D'}: ${current.label}` : rodPreset}
-                                  </span>
+                                  <span>Đang chọn</span>
                                 </>
                               );
                             })()}
@@ -2292,42 +2328,26 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                           <span className="text-[10px] text-amber-300/80 shrink-0">Đổi mẫu</span>
                         </button>
                       ) : (
-                        <div className="flex flex-col gap-2.5 max-h-72 overflow-y-auto pr-1">
-                          {[
-                            { key: '2d', title: '🎨 Tay 2D' },
-                            { key: 'real', title: '🖐️ Tay thật' },
-                          ].map((section) => {
-                            const items = ROD_PRESETS.filter((p) => p.group === section.key);
-                            return (
-                              <div key={section.key} className="flex flex-col gap-1">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                  {section.title} ({items.length})
-                                </span>
-                                <div className="grid grid-cols-2 gap-1.5">
-                                  {items.map((p) => (
-                                    <button
-                                      key={p.id}
-                                      type="button"
-                                      onClick={() => {
-                                        setRodPreset(p.id);
-                                        setCustomRodImage(null);
-                                        removeLocalImage(STORAGE_ROD_IMG_KEY);
-                                      }}
-                                      className={`py-1 px-1.5 rounded-xl border text-[10px] font-semibold cursor-pointer flex items-center gap-1.5 text-left ${!customRodImage && rodPreset === p.id
-                                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                                        : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700/70'
-                                        }`}
-                                    >
-                                      {p.src && (
-                                        <img src={p.src} alt="" className="w-4 h-6 object-contain shrink-0" loading="lazy" />
-                                      )}
-                                      <span className="truncate">{p.label}</span>
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                            );
-                          })}
+                        <div className="grid grid-cols-4 gap-1.5 max-h-64 overflow-y-auto pr-1">
+                          {ROD_PRESETS.map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                setRodPreset(p.id);
+                                setCustomRodImage(null);
+                                removeLocalImage(STORAGE_ROD_IMG_KEY);
+                              }}
+                              className={`aspect-square rounded-xl overflow-hidden border-2 cursor-pointer transition-all bg-slate-800/80 ${!customRodImage && rodPreset === p.id
+                                ? 'border-amber-400 ring-2 ring-amber-400/40 bg-amber-500/15'
+                                : 'border-slate-700 hover:border-slate-500'
+                                }`}
+                            >
+                              {p.src && (
+                                <img src={p.src} alt="" className="w-full h-full object-cover object-top" loading="lazy" />
+                              )}
+                            </button>
+                          ))}
                         </div>
                       )}
 
