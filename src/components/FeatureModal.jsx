@@ -1,7 +1,6 @@
 import React from 'react';
-import { Rows2 } from 'lucide-react';
 import { Scissors } from 'lucide-react';
-import { Flashlight, Ghost, FileText, Puzzle, BookOpen, Columns2, Sparkles, Cable, X, ArrowRight } from 'lucide-react';
+import { Flashlight, Ghost, FileText, Puzzle, BookOpen, Columns2, Sparkles, Cable, Heart, Swords, X, ArrowRight } from 'lucide-react';
 
 export const GAME_FEATURES = [
   {
@@ -96,12 +95,32 @@ export const GAME_FEATURES = [
   },
   {
     id: 'string_item_fetch',
-    title: 'Nối Dây Lấy Vật Phẩm',
-    subtitle: 'String Item Fetch',
-    description: 'Kéo sợi dây qua mê cung hoặc sân khấu để lấy đúng vật phẩm mục tiêu.',
+    title: 'Nối Dây Biến Hình',
+    subtitle: 'String Item Transform',
+    description: 'Kéo sợi dây qua mê cung để lấy vật phẩm thưởng/phạt và biến hình nhân vật.',
     icon: Cable,
     color: 'from-emerald-500 via-teal-500 to-sky-500',
     badge: 'Chức năng 11 (Shorts)',
+    active: true
+  },
+  {
+    id: 'maze_rescue',
+    title: 'Giải Cứu Mê Cung',
+    subtitle: 'Maze Rescue (3 Hearts)',
+    description: 'Kéo dây tìm đường giải cứu nhân vật bị trói trong mê cung, tránh cạm bẫy trừ máu.',
+    icon: Heart,
+    color: 'from-rose-500 via-pink-500 to-orange-500',
+    badge: 'Chức năng 12 (Shorts)',
+    active: true
+  },
+  {
+    id: 'maze_boss_battle',
+    title: 'Nâng Cấp Đánh Boss',
+    subtitle: 'Maze Boss Battle',
+    description: 'Vẽ đường cho nhân vật nhỏ nhặt đủ 3 nâng cấp trong mê cung để hạ Boss chặn đường.',
+    icon: Swords,
+    color: 'from-purple-500 via-indigo-500 to-sky-500',
+    badge: 'Chức năng 13 (Shorts)',
     active: true
   },
   {
@@ -112,16 +131,6 @@ export const GAME_FEATURES = [
     icon: Sparkles,
     color: 'from-orange-500 to-rose-600',
     badge: 'Chức năng 9 (Shorts)',
-    active: true
-  },
-  {
-    id: 'compare_shorts',
-    title: 'Làm ẩu vs Đúng chuẩn',
-    subtitle: 'Mini game xếp bánh',
-    description: 'Canh và thả từng tầng bánh trong hai lượt chơi. So sánh kết quả trên màn hình dọc 9:16.',
-    icon: Rows2,
-    color: 'from-rose-500 to-teal-500',
-    badge: 'Chức năng 11 (Shorts)',
     active: true
   },
   {

@@ -15,11 +15,12 @@ import AccordionStoryStudio from './components/AccordionStoryStudio';
 import DualBarReveal from './components/DualBarReveal';
 import ScratchCardReveal from './components/ScratchCardReveal';
 import SkeletonPuzzle from './components/SkeletonPuzzle';
-import CompareShorts from './components/CompareShorts';
 import ToolChallenge from './components/ToolChallenge';
 import PaperPivot from './components/PaperPivot';
 import StringHalfMatch from './components/StringHalfMatch';
 import StringItemFetch from './components/StringItemFetch';
+import MazeRescue from './components/MazeRescue';
+import MazeBossBattle from './components/MazeBossBattle';
 import FeatureModal, { GAME_FEATURES } from './components/FeatureModal';
 import BackgroundSelectorModal from './components/BackgroundSelectorModal';
 import AuthGate from './components/AuthGate';
@@ -176,9 +177,6 @@ export default function App() {
           {activeTab === 'tool_challenge' && (
             <ToolChallenge is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
-          {activeTab === 'compare_shorts' && (
-            <CompareShorts is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
-          )}
           {activeTab === 'skeleton_puzzle' && (
             <SkeletonPuzzle is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
@@ -190,6 +188,12 @@ export default function App() {
           )}
           {activeTab === 'string_item_fetch' && (
             <StringItemFetch is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
+          )}
+          {activeTab === 'maze_rescue' && (
+            <MazeRescue is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
+          )}
+          {activeTab === 'maze_boss_battle' && (
+            <MazeBossBattle is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
         </main>
 
