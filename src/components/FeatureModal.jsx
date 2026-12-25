@@ -153,7 +153,7 @@ export default function FeatureModal({ isOpen, onClose, onSelectFeature }) {
         </div>
 
         {/* FEATURES GRID */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto pr-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 overflow-y-auto py-1.5 px-1">
           {GAME_FEATURES.map((feature) => {
             const Icon = feature.icon;
             return (
@@ -165,31 +165,31 @@ export default function FeatureModal({ isOpen, onClose, onSelectFeature }) {
                     onClose();
                   }
                 }}
-                className="group relative bg-slate-800/80 border border-slate-700/80 rounded-2xl p-5 transition-all duration-300 flex flex-col hover:border-sky-500/50 hover:shadow-xl hover:shadow-sky-500/10 hover:-translate-y-1 cursor-pointer"
+                className="group relative bg-slate-800/80 border border-slate-700/80 rounded-xl p-3.5 transition-all duration-200 flex flex-col hover:border-sky-500/50 hover:shadow-lg hover:shadow-sky-500/10 hover:-translate-y-0.5 cursor-pointer"
               >
                 {/* Badge Header */}
-                <div className="flex justify-between items-center mb-3">
-                  <div className={`p-2.5 rounded-xl bg-gradient-to-br ${feature.color} text-white shadow-md`}>
-                    <Icon size={20} />
+                <div className="flex justify-between items-center mb-2">
+                  <div className={`p-2 rounded-lg bg-gradient-to-br ${feature.color} text-white shadow-sm`}>
+                    <Icon size={16} />
                   </div>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-slate-700/80 text-sky-300 border-slate-600">
+                  <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full border bg-slate-700/80 text-sky-300 border-slate-600">
                     {feature.badge}
                   </span>
                 </div>
 
                 {/* Title & Description */}
-                <h3 className="text-base font-bold text-white mb-0.5 group-hover:text-sky-300 transition-colors">
+                <h3 className="text-sm font-bold text-white mb-0.5 group-hover:text-sky-300 transition-colors leading-tight">
                   {feature.title}
                 </h3>
-                <p className="text-[11px] font-medium text-slate-400 mb-2">{feature.subtitle}</p>
-                <p className="text-slate-300 text-xs leading-relaxed mb-4 line-clamp-3">
+                <p className="text-[10px] font-medium text-slate-400 mb-1.5 truncate">{feature.subtitle}</p>
+                <p className="text-slate-300 text-[11px] leading-snug mb-2.5 line-clamp-2">
                   {feature.description}
                 </p>
 
                 {/* Action Link */}
-                <div className="flex items-center text-xs font-semibold text-sky-400 group-hover:text-sky-300 gap-1 mt-auto">
+                <div className="flex items-center text-[11px] font-semibold text-sky-400 group-hover:text-sky-300 gap-1 mt-auto">
                   <span>Mở chức năng</span>
-                  <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight size={12} className="group-hover:translate-x-1 transition-transform" />
                 </div>
               </div>
             );
