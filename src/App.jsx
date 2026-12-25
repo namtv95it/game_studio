@@ -15,6 +15,8 @@ import AccordionStoryStudio from './components/AccordionStoryStudio';
 import DualBarReveal from './components/DualBarReveal';
 import ScratchCardReveal from './components/ScratchCardReveal';
 import SkeletonPuzzle from './components/SkeletonPuzzle';
+import CompareShorts from './components/CompareShorts';
+import ToolChallenge from './components/ToolChallenge';
 import PaperPivot from './components/PaperPivot';
 import StringHalfMatch from './components/StringHalfMatch';
 import StringItemFetch from './components/StringItemFetch';
@@ -170,6 +172,12 @@ export default function App() {
           )}
           {activeTab === 'paper_pivot' && (
             <PaperPivot is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
+          )}
+          {activeTab === 'tool_challenge' && (
+            <ToolChallenge is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
+          )}
+          {activeTab === 'compare_shorts' && (
+            <CompareShorts is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
           {activeTab === 'skeleton_puzzle' && (
             <SkeletonPuzzle is916Mode={is916Mode} setIs916Mode={setIs916Mode} />

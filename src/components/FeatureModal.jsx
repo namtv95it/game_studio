@@ -1,4 +1,6 @@
 import React from 'react';
+import { Rows2 } from 'lucide-react';
+import { Scissors } from 'lucide-react';
 import { Flashlight, Ghost, FileText, Puzzle, BookOpen, Columns2, Sparkles, Cable, X, ArrowRight } from 'lucide-react';
 
 export const GAME_FEATURES = [
@@ -110,6 +112,26 @@ export const GAME_FEATURES = [
     icon: Sparkles,
     color: 'from-orange-500 to-rose-600',
     badge: 'Chức năng 9 (Shorts)',
+    active: true
+  },
+  {
+    id: 'compare_shorts',
+    title: 'Làm ẩu vs Đúng chuẩn',
+    subtitle: 'Mini game xếp bánh',
+    description: 'Canh và thả từng tầng bánh trong hai lượt chơi. So sánh kết quả trên màn hình dọc 9:16.',
+    icon: Rows2,
+    color: 'from-rose-500 to-teal-500',
+    badge: 'Chức năng 11 (Shorts)',
+    active: true
+  },
+  {
+    id: 'tool_challenge',
+    title: 'Chọn sai dụng cụ',
+    subtitle: 'Combo làm đẹp',
+    description: 'Làm sạch bùn, gỡ tóc rối, cạo râu và đánh bóng giày cho Rumi.',
+    icon: Scissors,
+    color: 'from-fuchsia-500 to-orange-400',
+    badge: 'Chức năng 12 (Shorts)',
     active: true
   }
 ];
