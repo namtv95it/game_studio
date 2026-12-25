@@ -155,6 +155,285 @@ function pointsToSmoothSvgPath(pts) {
   return d;
 }
 
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function generateMazeData({ left, top, width, height, cols, rows, entrySide, pieceCount, seed }) {
+  const rng = mulberry32(seed);
+  const grid = Array.from({ length: rows }, () =>
+    Array.from({ length: cols }, () => ({ top: true, right: true, bottom: true, left: true, visited: false, isSide: false }))
+  );
+
+  const openWallBetween = (r1, c1, r2, c2) => {
+    if (r2 === r1 - 1 && c2 === c1) {
+      grid[r1][c1].top = false;
+      grid[r2][c2].bottom = false;
+    } else if (r2 === r1 + 1 && c2 === c1) {
+      grid[r1][c1].bottom = false;
+      grid[r2][c2].top = false;
+    } else if (c2 === c1 + 1 && r2 === r1) {
+      grid[r1][c1].right = false;
+      grid[r2][c2].left = false;
+    } else if (c2 === c1 - 1 && r2 === r1) {
+      grid[r1][c1].left = false;
+      grid[r2][c2].right = false;
+    }
+  };
+
+  // 1. Build a long, isolated side-entrance corridor for the last piece (not reachable from the front entrySide)
+  let sideTargetCell = null;
+  if (pieceCount >= 2 && cols >= 4 && rows >= 4) {
+    const candidates = [];
+    if (entrySide === 'bottom' || entrySide === 'top') {
+      if (left >= 14) candidates.push('left');
+      if (left + width <= 526) candidates.push('right');
+      if (candidates.length === 0) candidates.push(entrySide === 'bottom' ? 'top' : 'bottom');
+    } else {
+      if (top >= 14) candidates.push('top');
+      if (top + height <= 946) candidates.push('bottom');
+      if (candidates.length === 0) candidates.push(entrySide === 'left' ? 'right' : 'left');
+    }
+    const sideDir = candidates[Math.floor(rng() * candidates.length)];
+
+    let gateR = 0;
+    let gateC = 0;
+    if (sideDir === 'right') {
+      gateR = entrySide === 'top' ? Math.max(1, rows - 2) : Math.min(rows - 2, 1);
+      gateC = cols - 1;
+      grid[gateR][gateC].right = false;
+    } else if (sideDir === 'left') {
+      gateR = entrySide === 'top' ? Math.max(1, rows - 2) : Math.min(rows - 2, 1);
+      gateC = 0;
+      grid[gateR][gateC].left = false;
+    } else if (sideDir === 'top') {
+      gateR = 0;
+      gateC = entrySide === 'left' ? cols - 1 : entrySide === 'right' ? 0 : Math.floor(cols / 2);
+      grid[gateR][gateC].top = false;
+    } else {
+      gateR = rows - 1;
+      gateC = entrySide === 'left' ? cols - 1 : entrySide === 'right' ? 0 : Math.floor(cols / 2);
+      grid[gateR][gateC].bottom = false;
+    }
+
+    const isFrontRowOrCol = (r, c) => {
+      if (entrySide === 'bottom') return r === rows - 1;
+      if (entrySide === 'top') return r === 0;
+      if (entrySide === 'left') return c === 0;
+      return c === cols - 1;
+    };
+
+    const targetSideLen = Math.max(6, Math.min(12, Math.floor((cols * rows) / 4)));
+    const pocket = [[gateR, gateC]];
+    grid[gateR][gateC].visited = true;
+    grid[gateR][gateC].isSide = true;
+
+    let curR = gateR;
+    let curC = gateC;
+    while (pocket.length < targetSideLen) {
+      const dirs = [
+        [curR - 1, curC],
+        [curR + 1, curC],
+        [curR, curC - 1],
+        [curR, curC + 1],
+      ].filter(([nr, nc]) => nr >= 0 && nr < rows && nc >= 0 && nc < cols && !grid[nr][nc].visited && !isFrontRowOrCol(nr, nc));
+      if (dirs.length === 0) break;
+      const [nr, nc] = dirs[Math.floor(rng() * dirs.length)];
+      openWallBetween(curR, curC, nr, nc);
+      grid[nr][nc].visited = true;
+      grid[nr][nc].isSide = true;
+      pocket.push([nr, nc]);
+      curR = nr;
+      curC = nc;
+    }
+
+    const lastCell = pocket[pocket.length - 1];
+    sideTargetCell = { r: lastCell[0], c: lastCell[1] };
+  }
+
+  // 2. Randomized DFS spanning tree for the main maze (easy front-accessible area)
+  const startR = entrySide === 'bottom' ? rows - 1 : 0;
+  const startC = entrySide === 'right' ? cols - 1 : 0;
+  const stack = [[startR, startC]];
+  grid[startR][startC].visited = true;
+  while (stack.length > 0) {
+    const [r, c] = stack[stack.length - 1];
+    const neighbors = [];
+    if (r > 0 && !grid[r - 1][c].visited) neighbors.push([r - 1, c]);
+    if (c < cols - 1 && !grid[r][c + 1].visited) neighbors.push([r, c + 1]);
+    if (r < rows - 1 && !grid[r + 1][c].visited) neighbors.push([r + 1, c]);
+    if (c > 0 && !grid[r][c - 1].visited) neighbors.push([r, c - 1]);
+    if (neighbors.length === 0) {
+      stack.pop();
+    } else {
+      const [nr, nc] = neighbors[Math.floor(rng() * neighbors.length)];
+      openWallBetween(r, c, nr, nc);
+      grid[nr][nc].visited = true;
+      stack.push([nr, nc]);
+    }
+  }
+
+  // 3. Open 2-3 entrance gates on entrySide facing the character
+  const span = entrySide === 'top' || entrySide === 'bottom' ? cols : rows;
+  const gateCount = Math.max(2, Math.min(3, Math.floor(span / 2)));
+  for (let g = 0; g < gateCount; g += 1) {
+    const idx = Math.min(span - 1, Math.floor(((g + 0.5) * span) / gateCount));
+    if (entrySide === 'bottom' && !grid[rows - 1][idx].isSide) grid[rows - 1][idx].bottom = false;
+    else if (entrySide === 'top' && !grid[0][idx].isSide) grid[0][idx].top = false;
+    else if (entrySide === 'left' && !grid[idx][0].isSide) grid[idx][0].left = false;
+    else if (entrySide === 'right' && !grid[idx][cols - 1].isSide) grid[idx][cols - 1].right = false;
+  }
+
+  const cellW = width / cols;
+  const cellH = height / rows;
+  const wallSegments = [];
+  const pushNarrowGateH = (x0, x1, y) => {
+    const stub = (x1 - x0) * 0.24;
+    wallSegments.push({ x1: x0, y1: y, x2: x0 + stub, y2: y });
+    wallSegments.push({ x1: x1 - stub, y1: y, x2: x1, y2: y });
+  };
+  const pushNarrowGateV = (x, y0, y1) => {
+    const stub = (y1 - y0) * 0.24;
+    wallSegments.push({ x1: x, y1: y0, x2: x, y2: y0 + stub });
+    wallSegments.push({ x1: x, y1: y1 - stub, x2: x, y2: y1 });
+  };
+
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const x0 = left + c * cellW;
+      const x1 = x0 + cellW;
+      const y0 = top + r * cellH;
+      const y1 = y0 + cellH;
+      const cell = grid[r][c];
+      if (r === 0) {
+        if (cell.top) wallSegments.push({ x1: x0, y1: y0, x2: x1, y2: y0 });
+        else pushNarrowGateH(x0, x1, y0);
+      }
+      if (c === 0) {
+        if (cell.left) wallSegments.push({ x1: x0, y1: y0, x2: x0, y2: y1 });
+        else pushNarrowGateV(x0, y0, y1);
+      }
+      if (cell.bottom) wallSegments.push({ x1: x0, y1: y1, x2: x1, y2: y1 });
+      else if (r === rows - 1) pushNarrowGateH(x0, x1, y1);
+
+      if (cell.right) wallSegments.push({ x1: x1, y1: y0, x2: x1, y2: y1 });
+      else if (c === cols - 1) pushNarrowGateV(x1, y0, y1);
+    }
+  }
+
+  // 4. Place first (pieceCount - 1) pieces in easy front-half cells; place last piece in sideTargetCell
+  const mainCells = [];
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      if (grid[r][c].isSide) continue;
+      let distScore = 0;
+      if (entrySide === 'bottom') distScore = rows - 1 - r;
+      else if (entrySide === 'top') distScore = r;
+      else if (entrySide === 'left') distScore = c;
+      else distScore = cols - 1 - c;
+      mainCells.push({ r, c, distScore });
+    }
+  }
+
+  const easyNeeded = sideTargetCell ? Math.max(0, pieceCount - 1) : pieceCount;
+  const maxEasyDist = Math.max(1, Math.floor((entrySide === 'top' || entrySide === 'bottom' ? rows : cols) / 2));
+  const easyCells = mainCells.filter((cell) => cell.distScore <= maxEasyDist);
+  const pool = easyCells.length >= easyNeeded ? [...easyCells] : [...mainCells];
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const chosen = [];
+  while (chosen.length < easyNeeded && pool.length > 0) {
+    let bestIdx = 0;
+    let bestScore = -1e9;
+    for (let i = 0; i < pool.length; i += 1) {
+      const cand = pool[i];
+      const minDist =
+        chosen.length === 0
+          ? 2 - cand.distScore * 0.25
+          : Math.min(...chosen.map((ch) => Math.hypot(ch.c - cand.c, ch.r - cand.r))) - cand.distScore * 0.15;
+      if (minDist > bestScore) {
+        bestScore = minDist;
+        bestIdx = i;
+      }
+    }
+    chosen.push(pool.splice(bestIdx, 1)[0]);
+  }
+  if (sideTargetCell) {
+    chosen.push(sideTargetCell);
+  }
+
+  const pieceCells = chosen.map((cell) => ({
+    r: cell.r,
+    c: cell.c,
+    cx: left + (cell.c + 0.5) * cellW,
+    cy: top + (cell.r + 0.5) * cellH,
+  }));
+
+  return { left, top, width, height, cols, rows, cellW, cellH, wallSegments, pieceCells };
+}
+
+function pointToSegmentDistSq(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 0.0001) return (px - x1) * (px - x1) + (py - y1) * (py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  const projX = x1 + t * dx;
+  const projY = y1 + t * dy;
+  return (px - projX) * (px - projX) + (py - projY) * (py - projY);
+}
+
+function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+  const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) => (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+  return ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) && ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy);
+}
+
+function isStepBlocked(x0, y0, x1, y1, wallSegments, radius) {
+  const rSq = radius * radius;
+  for (let i = 0; i < wallSegments.length; i += 1) {
+    const s = wallSegments[i];
+    if (segmentsIntersect(x0, y0, x1, y1, s.x1, s.y1, s.x2, s.y2)) return true;
+    if (pointToSegmentDistSq(x1, y1, s.x1, s.y1, s.x2, s.y2) < rSq) return true;
+  }
+  return false;
+}
+
+function resolveMazeMove(x0, y0, tx, ty, wallSegments, radius) {
+  const dx = tx - x0;
+  const dy = ty - y0;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 0.01) return { x: x0, y: y0, hit: false };
+  const steps = Math.max(1, Math.ceil(dist / 4));
+  let curX = x0;
+  let curY = y0;
+  let hit = false;
+  for (let s = 1; s <= steps; s += 1) {
+    const nx = x0 + (dx * s) / steps;
+    const ny = y0 + (dy * s) / steps;
+    if (!isStepBlocked(curX, curY, nx, ny, wallSegments, radius)) {
+      curX = nx;
+      curY = ny;
+    } else {
+      hit = true;
+      if (Math.abs(nx - curX) > 0.05 && !isStepBlocked(curX, curY, nx, curY, wallSegments, radius)) {
+        curX = nx;
+      } else if (Math.abs(ny - curY) > 0.05 && !isStepBlocked(curX, curY, curX, ny, wallSegments, radius)) {
+        curY = ny;
+      }
+    }
+  }
+  return { x: curX, y: curY, hit };
+}
+
 function buildAutoSkeletonUrl(img, mode) {
   const maxDim = 520;
   const scale = Math.min(1, maxDim / Math.max(1, img.naturalWidth || img.width, img.naturalHeight || img.height));
@@ -355,7 +634,19 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
   const [bgMode, setBgMode] = useState(initialMeta.bgMode ?? 'stage'); // 'stage' | 'dark' | 'paper'
   const [enableBluePanel, setEnableBluePanel] = useState(initialMeta.enableBluePanel ?? true);
   const [bluePanel, setBluePanel] = useState(initialMeta.bluePanel ?? DEFAULT_BLUE_PANEL);
-  const [editingTarget, setEditingTarget] = useState(null); // null | 'left' | 'right' | 'blue'
+  const [enableMaze, setEnableMaze] = useState(initialMeta.enableMaze ?? false);
+  const [mazeBox, setMazeBox] = useState(initialMeta.mazeBox ?? { x: 0, y: -235, width: 460, height: 320 });
+  const [mazeDifficulty, setMazeDifficulty] = useState(initialMeta.mazeDifficulty ?? 'medium'); // 'easy' | 'medium' | 'hard'
+  const [mazeSeed, setMazeSeed] = useState(initialMeta.mazeSeed ?? 1);
+  const [mazeWallColor, setMazeWallColor] = useState(initialMeta.mazeWallColor ?? '#1e293b');
+  const [mazeWallWidth, setMazeWallWidth] = useState(initialMeta.mazeWallWidth ?? 6);
+  const [mazeCustomCells, setMazeCustomCells] = useState(initialMeta.mazeCustomCells ?? {});
+  const [mazeDragState, setMazeDragState] = useState(null); // { pieceIdx, x, y, targetCell: { r, c } | null }
+  const [pieceIntroStyle, setPieceIntroStyle] = useState(initialMeta.pieceIntroStyle ?? 'scatter'); // 'off' | 'scatter' | 'drop' | 'pop' | 'fade'
+  const [introAnim, setIntroAnim] = useState(null); // null | { elapsedMs }
+  const [introDone, setIntroDone] = useState(false);
+  const introAnimRef = useRef(0);
+  const [editingTarget, setEditingTarget] = useState(null); // null | 'left' | 'right' | 'blue' | 'custom' | 'maze'
   const [editBarPos, setEditBarPos] = useState(initialMeta.editBarPos ?? 'top'); // 'top' | 'bottom'
   const [wireColor, setWireColor] = useState(initialMeta.wireColor ?? '#dc2626');
   const [wireWidth, setWireWidth] = useState(initialMeta.wireWidth ?? 3);
@@ -395,7 +686,9 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
   });
 
   // Gameplay state
-  const [shuffledOrder, setShuffledOrder] = useState(() => shuffleAvoidAllSame([0, 1, 2, 3]));
+  const [shuffledOrder, setShuffledOrder] = useState(() =>
+    shuffleAvoidAllSame(Array.from({ length: initialMeta.pieceCount ?? 4 }, (_, i) => i))
+  );
   const [matchedIndices, setMatchedIndices] = useState([]); // indices of pieces correctly matched
   const [draggingWire, setDraggingWire] = useState(null); // { wireIdx, x, y }
   const [hoveredPieceIdx, setHoveredPieceIdx] = useState(null);
@@ -466,6 +759,14 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
           bgMode,
           enableBluePanel,
           bluePanel,
+          enableMaze,
+          mazeBox,
+          mazeDifficulty,
+          mazeSeed,
+          mazeWallColor,
+          mazeWallWidth,
+          mazeCustomCells,
+          pieceIntroStyle,
           editBarPos,
           wireColor,
           wireWidth,
@@ -505,6 +806,14 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     bgMode,
     enableBluePanel,
     bluePanel,
+    enableMaze,
+    mazeBox,
+    mazeDifficulty,
+    mazeSeed,
+    mazeWallColor,
+    mazeWallWidth,
+    mazeCustomCells,
+    pieceIntroStyle,
     editBarPos,
     wireColor,
     wireWidth,
@@ -618,6 +927,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     setCutRatios(makeEvenCuts(clamped));
     setMatchedIndices([]);
     setPullAnim(null);
+    setMazeCustomCells({});
     setShuffledOrder(shuffleAvoidAllSame(Array.from({ length: clamped }, (_, i) => i)));
   };
 
@@ -630,6 +940,39 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
       return next;
     });
   };
+
+  const mazeData = useMemo(() => {
+    if (!enableMaze) return null;
+    const dims =
+      mazeDifficulty === 'easy'
+        ? { cols: 7, rows: 5 }
+        : mazeDifficulty === 'hard'
+          ? { cols: 13, rows: 9 }
+          : { cols: 9, rows: 7 };
+    const left = 270 - mazeBox.width / 2 + mazeBox.x;
+    const top = 480 - mazeBox.height / 2 + mazeBox.y;
+    const mazeCx = left + mazeBox.width / 2;
+    const mazeCy = top + mazeBox.height / 2;
+    const charCx = 175 + leftOffsetX;
+    const charCy = 480 + leftOffsetY;
+    let entrySide = 'bottom';
+    if (mazeCy < charCy - mazeBox.height * 0.32) entrySide = 'bottom';
+    else if (mazeCy > charCy + mazeBox.height * 0.32) entrySide = 'top';
+    else if (mazeCx >= charCx) entrySide = 'left';
+    else entrySide = 'right';
+
+    return generateMazeData({
+      left,
+      top,
+      width: mazeBox.width,
+      height: mazeBox.height,
+      cols: dims.cols,
+      rows: dims.rows,
+      entrySide,
+      pieceCount: croppedData.pieces.length,
+      seed: mazeSeed,
+    });
+  }, [enableMaze, mazeBox, mazeDifficulty, mazeSeed, croppedData.pieces.length, leftOffsetX, leftOffsetY]);
 
   // Compute exact geometry of full image on 540x960 stage
   const stageLayout = useMemo(() => {
@@ -650,7 +993,46 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     const rScale = fitScale * (rightScalePct / 100);
     const orderedSlots = [];
 
-    if (pieceLayoutMode === 'top' || pieceLayoutMode === 'bottom') {
+    if (enableMaze && mazeData) {
+      const maxCellW = mazeData.cellW * 0.78;
+      const maxCellH = mazeData.cellH * 0.78;
+      const validOrder = shuffledOrder.filter((idx) => Boolean(pieces[idx]));
+      for (let i = 0; i < pieces.length; i += 1) {
+        if (!validOrder.includes(i)) validOrder.push(i);
+      }
+      validOrder.forEach((idx, cellIdx) => {
+        const p = pieces[idx];
+        const baseCell = mazeData.pieceCells[cellIdx];
+        if (!p || !baseCell) return;
+        const custom = mazeCustomCells[idx];
+        const useCustom =
+          custom &&
+          custom.r >= 0 &&
+          custom.r < mazeData.rows &&
+          custom.c >= 0 &&
+          custom.c < mazeData.cols;
+        const cellR = useCustom ? custom.r : baseCell.r;
+        const cellC = useCustom ? custom.c : baseCell.c;
+        const cx = mazeData.left + (cellC + 0.5) * mazeData.cellW;
+        const cy = mazeData.top + (cellR + 0.5) * mazeData.cellH;
+        const rawW = natW * cutRatioW * rScale;
+        const rawH = p.h * rScale;
+        const cellFit = Math.min(1, maxCellW / Math.max(1, rawW), maxCellH / Math.max(1, rawH));
+        const w = rawW * cellFit;
+        const h = rawH * cellFit;
+        orderedSlots.push({
+          pieceIdx: idx,
+          r: cellR,
+          c: cellC,
+          x: cx - w / 2,
+          y: cy - h / 2,
+          w,
+          h,
+          cx,
+          cy,
+        });
+      });
+    } else if (pieceLayoutMode === 'top' || pieceLayoutMode === 'bottom') {
       const rawSlotW = natW * cutRatioW * rScale;
       const rawTotalW = pieces.length * rawSlotW + Math.max(0, pieces.length - 1) * rightGap;
       const rowFit = rawTotalW > 500 ? 500 / rawTotalW : 1;
@@ -749,6 +1131,9 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     rowOffsetX,
     rowOffsetY,
     customPiecePositions,
+    enableMaze,
+    mazeData,
+    mazeCustomCells,
     shuffledOrder,
   ]);
 
@@ -911,6 +1296,50 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     [stageLayout, matchedIndices, pullDurationMs, soundEnabled, pieceCount, correctFx, wrongFx, cutSide]
   );
 
+  // Quickly retract wire when released without reaching any piece
+  const startRetractMissWire = useCallback(
+    (wireIdx, wirePoints, tipPt) => {
+      const target = stageLayout.targets[wireIdx];
+      const seamAnchor = { x: stageLayout.seamX, y: target ? target.wireY : tipPt.y };
+      const sampler = buildPathSampler(wirePoints.length >= 2 ? wirePoints : [seamAnchor, tipPt]);
+      if (wrongFx.icon) {
+        setFeedbackBadge({
+          kind: 'wrong',
+          x: tipPt.x,
+          y: tipPt.y,
+          key: Date.now(),
+        });
+      }
+      if (soundEnabled) playFeedbackTone('wrong');
+
+      const retractMs = 180;
+      const startedAt = performance.now();
+      const step = (now) => {
+        const elapsed = now - startedAt;
+        if (elapsed < retractMs) {
+          const t = elapsed / retractMs;
+          const ease = 1 - Math.pow(1 - t, 2);
+          setPullAnim({
+            wireIdx,
+            pieceIdx: null,
+            isCorrect: false,
+            phase: 'miss',
+            wireSlice: sampler.sliceTo(1 - ease),
+          });
+          animRef.current = requestAnimationFrame(step);
+          return;
+        }
+        setPullAnim(null);
+        setTimeout(() => {
+          setFeedbackBadge((fb) => (fb?.kind === 'wrong' ? null : fb));
+        }, 320);
+      };
+      cancelAnimationFrame(animRef.current);
+      animRef.current = requestAnimationFrame(step);
+    },
+    [stageLayout, wrongFx.icon, soundEnabled]
+  );
+
   // Wire pointer drag (records drawn thread path)
   const handleStartWireDrag = (e, wireIdx) => {
     if (pullAnim || editingCuts || matchedIndices.includes(wireIdx)) return;
@@ -923,9 +1352,15 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     setDraggingWire({ wireIdx, x: pt.x, y: pt.y, points: [...pointsRef] });
 
     const onMove = (ev) => {
-      const p = toStageCoords(ev.clientX, ev.clientY);
-      setCursorStage(p);
+      const rawP = toStageCoords(ev.clientX, ev.clientY);
       const last = pointsRef[pointsRef.length - 1];
+      let p = rawP;
+      if (enableMaze && mazeData && last) {
+        const hitRadius = Math.max(3, wireWidth / 2 + mazeWallWidth / 2 - 1);
+        const resolved = resolveMazeMove(last.x, last.y, rawP.x, rawP.y, mazeData.wallSegments, hitRadius);
+        p = { x: resolved.x, y: resolved.y };
+      }
+      setCursorStage(p);
       if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= 6) {
         pointsRef.push({ x: p.x, y: p.y });
       }
@@ -937,8 +1372,14 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     const onUp = (ev) => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      const p = toStageCoords(ev.clientX, ev.clientY);
+      const rawP = toStageCoords(ev.clientX, ev.clientY);
       const last = pointsRef[pointsRef.length - 1];
+      let p = rawP;
+      if (enableMaze && mazeData && last) {
+        const hitRadius = Math.max(3, wireWidth / 2 + mazeWallWidth / 2 - 1);
+        const resolved = resolveMazeMove(last.x, last.y, rawP.x, rawP.y, mazeData.wallSegments, hitRadius);
+        p = { x: resolved.x, y: resolved.y };
+      }
       if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= 2) {
         pointsRef.push({ x: p.x, y: p.y });
       }
@@ -947,7 +1388,74 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
       setHoveredPieceIdx(null);
       if (slot) {
         startPullPiece(wireIdx, slot, pointsRef);
+      } else if (Math.hypot(p.x - startAnchor.x, p.y - startAnchor.y) >= 18) {
+        startRetractMissWire(wireIdx, pointsRef, p);
       }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  // Dragging individual piece inside maze to move or swap cells
+  const handleDragMazePiece = (e, slot) => {
+    if (
+      is916Mode ||
+      !enableMaze ||
+      !mazeData ||
+      editingCuts ||
+      editingTarget === 'left' ||
+      editingTarget === 'blue' ||
+      editingTarget === 'maze'
+    ) {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    const getCellAtPoint = (pt) => {
+      if (
+        pt.x < mazeData.left ||
+        pt.x > mazeData.left + mazeData.width ||
+        pt.y < mazeData.top ||
+        pt.y > mazeData.top + mazeData.height
+      ) {
+        return null;
+      }
+      const c = Math.max(0, Math.min(mazeData.cols - 1, Math.floor((pt.x - mazeData.left) / mazeData.cellW)));
+      const r = Math.max(0, Math.min(mazeData.rows - 1, Math.floor((pt.y - mazeData.top) / mazeData.cellH)));
+      return { r, c };
+    };
+    const startPt = toStageCoords(e.clientX, e.clientY);
+    setMazeDragState({ pieceIdx: slot.pieceIdx, x: startPt.x, y: startPt.y, targetCell: { r: slot.r, c: slot.c } });
+
+    const onMove = (ev) => {
+      const pt = toStageCoords(ev.clientX, ev.clientY);
+      setMazeDragState({
+        pieceIdx: slot.pieceIdx,
+        x: pt.x,
+        y: pt.y,
+        targetCell: getCellAtPoint(pt),
+      });
+    };
+
+    const onUp = (ev) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      const pt = toStageCoords(ev.clientX, ev.clientY);
+      const targetCell = getCellAtPoint(pt);
+      setMazeDragState(null);
+      if (!targetCell) return;
+      if (targetCell.r === slot.r && targetCell.c === slot.c) return;
+      const occupant = stageLayout.orderedSlots.find(
+        (s) => s.pieceIdx !== slot.pieceIdx && s.r === targetCell.r && s.c === targetCell.c
+      );
+      setMazeCustomCells((prev) => {
+        const next = { ...prev, [slot.pieceIdx]: targetCell };
+        if (occupant) {
+          next[occupant.pieceIdx] = { r: slot.r, c: slot.c };
+        }
+        return next;
+      });
     };
 
     window.addEventListener('pointermove', onMove);
@@ -1019,16 +1527,63 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
     window.addEventListener('pointerup', onUp);
   };
 
+  const startPieceIntro = useCallback(() => {
+    if (pieceIntroStyle === 'off') {
+      setIntroAnim(null);
+      setIntroDone(true);
+      return;
+    }
+    cancelAnimationFrame(introAnimRef.current);
+    const totalCount = Math.max(1, stageLayout.orderedSlots.length);
+    const totalMs = totalCount * 780;
+    const startedAt = performance.now();
+    setIntroDone(false);
+    setIntroAnim({ elapsedMs: 0 });
+
+    const step = (now) => {
+      const elapsedMs = now - startedAt;
+      if (elapsedMs < totalMs) {
+        setIntroAnim({ elapsedMs });
+        introAnimRef.current = requestAnimationFrame(step);
+        return;
+      }
+      setIntroAnim(null);
+      setIntroDone(true);
+    };
+    introAnimRef.current = requestAnimationFrame(step);
+  }, [pieceIntroStyle, stageLayout.orderedSlots.length]);
+
+  useEffect(() => {
+    if (!is916Mode) {
+      cancelAnimationFrame(introAnimRef.current);
+      const id = requestAnimationFrame(() => {
+        setIntroAnim(null);
+        setIntroDone(false);
+      });
+      return () => cancelAnimationFrame(id);
+    }
+    return undefined;
+  }, [is916Mode]);
+
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && is916Mode) setIs916Mode(false);
       if (e.key.toLowerCase() === 'r' && is916Mode) resetGame(true);
+      if (e.code === 'Space' && is916Mode && pieceIntroStyle !== 'off') {
+        e.preventDefault();
+        startPieceIntro();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [is916Mode, setIs916Mode, resetGame]);
+  }, [is916Mode, setIs916Mode, resetGame, pieceIntroStyle, startPieceIntro]);
 
-  useEffect(() => () => cancelAnimationFrame(animRef.current), []);
+  useEffect(() => {
+    return () => {
+      cancelAnimationFrame(animRef.current);
+      cancelAnimationFrame(introAnimRef.current);
+    };
+  }, []);
 
   const handleUploadImage = async (file) => {
     if (!file || !file.type.startsWith('image/')) return;
@@ -1288,7 +1843,36 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
 
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[11px] text-slate-300">Chiều cắt ảnh dọc</span>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="flex flex-col gap-1.5 rounded-xl bg-slate-800/50 border border-slate-700/80 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-200">✨ Hiệu ứng mảnh xuất hiện</span>
+                    <span className="text-[9px] font-mono text-amber-300">Khởi chạy + Space</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[
+                      { id: 'off', label: 'Tắt' },
+                      { id: 'scatter', label: 'Tách từ ảnh' },
+                      { id: 'drop', label: 'Rơi & nảy' },
+                      { id: 'pop', label: 'Bật & xoay' },
+                      { id: 'fade', label: 'Hiện sáng' },
+                    ].map((fx) => (
+                      <button
+                        key={fx.id}
+                        type="button"
+                        onClick={() => setPieceIntroStyle(fx.id)}
+                        className={`py-1 px-1.5 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                          pieceIntroStyle === fx.id
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-slate-900/70 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {fx.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
                     {[
                       { id: 'right', label: 'Nguyên trái • Cắt phải' },
                       { id: 'left', label: 'Cắt trái • Nguyên phải' },
@@ -1356,8 +1940,163 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                   </button>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] text-slate-300">Vị trí hiển thị các mảnh</span>
+                <div className="flex flex-col gap-2 rounded-xl bg-slate-800/60 border border-slate-700/80 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-200">🧩 Chế độ Mê Cung</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEnableMaze((v) => {
+                          const next = !v;
+                          if (!next && editingTarget === 'maze') setEditingTarget(null);
+                          if (next && (editingTarget === 'right' || editingTarget === 'custom')) setEditingTarget(null);
+                          return next;
+                        });
+                      }}
+                      className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                        enableMaze
+                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                          : 'bg-slate-800 border-slate-600 text-slate-400'
+                      }`}
+                    >
+                      {enableMaze ? 'Đang bật' : 'Đang tắt'}
+                    </button>
+                  </div>
+                  {enableMaze && (
+                    <div className="flex flex-col gap-2 pt-1 border-t border-slate-700/70">
+                      <div className="grid grid-cols-3 gap-1">
+                        {[
+                          { id: 'easy', label: 'Dễ' },
+                          { id: 'medium', label: 'Vừa' },
+                          { id: 'hard', label: 'Khó' },
+                        ].map((d) => (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => {
+                              setMazeDifficulty(d.id);
+                              setMazeCustomCells({});
+                            }}
+                            className={`py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                              mazeDifficulty === d.id
+                                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                                : 'bg-slate-900/70 border-slate-700 text-slate-300'
+                            }`}
+                          >
+                            {d.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-col gap-1.5 rounded-xl bg-slate-800/50 border border-slate-700/80 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-200">✨ Hiệu ứng mảnh xuất hiện</span>
+                    <span className="text-[9px] font-mono text-amber-300">Khởi chạy + Space</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[
+                      { id: 'off', label: 'Tắt' },
+                      { id: 'scatter', label: 'Tách từ ảnh' },
+                      { id: 'drop', label: 'Rơi & nảy' },
+                      { id: 'pop', label: 'Bật & xoay' },
+                      { id: 'fade', label: 'Hiện sáng' },
+                    ].map((fx) => (
+                      <button
+                        key={fx.id}
+                        type="button"
+                        onClick={() => setPieceIntroStyle(fx.id)}
+                        className={`py-1 px-1.5 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                          pieceIntroStyle === fx.id
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-slate-900/70 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {fx.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCuts(false);
+                            setEditingTarget((t) => (t === 'maze' ? null : 'maze'));
+                          }}
+                          className={`py-1.5 px-2 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                            editingTarget === 'maze'
+                              ? 'bg-sky-500 text-slate-950 border-sky-400'
+                              : 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-500/35 text-sky-200'
+                          }`}
+                        >
+                          {editingTarget === 'maze' ? '✓ Xong mê cung' : '✋ Kéo & cỡ mê cung'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMazeSeed((s) => s + 1);
+                            setMazeCustomCells({});
+                          }}
+                          className="py-1.5 px-2 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-amber-300 cursor-pointer"
+                        >
+                          🎲 Đổi mê cung
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                        <span>Kéo thả mảnh trực tiếp trong mê cung để đổi ô</span>
+                        {Object.keys(mazeCustomCells).length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setMazeCustomCells({})}
+                            className="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold cursor-pointer shrink-0"
+                          >
+                            Đặt lại
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex justify-between text-[10px] text-slate-300">
+                          <span>Độ dày tường</span>
+                          <span className="font-mono text-sky-300">{mazeWallWidth}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={3}
+                          max={12}
+                          value={mazeWallWidth}
+                          onChange={(e) => setMazeWallWidth(Number(e.target.value))}
+                          className="accent-sky-400 cursor-pointer"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-slate-300">Màu tường</span>
+                        <div className="flex items-center gap-1.5">
+                          {['#1e293b', '#dc2626', '#2563eb', '#059669', '#ffffff'].map((hex) => (
+                            <button
+                              key={hex}
+                              type="button"
+                              onClick={() => setMazeWallColor(hex)}
+                              className={`w-4 h-4 rounded-full border cursor-pointer ${
+                                mazeWallColor === hex ? 'border-white ring-2 ring-sky-400' : 'border-slate-500'
+                              }`}
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                          <input
+                            type="color"
+                            value={mazeWallColor}
+                            onChange={(e) => setMazeWallColor(e.target.value)}
+                            className="w-5 h-5 rounded bg-transparent border border-slate-700 cursor-pointer"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {!enableMaze && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[11px] text-slate-300">Vị trí hiển thị các mảnh</span>
                   <div className="grid grid-cols-4 gap-1">
                     {[
                       { id: 'right', label: 'Bên phải' },
@@ -1391,6 +2130,36 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                         }`}
                       >
                         {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                )}
+
+                <div className="flex flex-col gap-1.5 rounded-xl bg-slate-800/50 border border-slate-700/80 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-200">✨ Hiệu ứng mảnh xuất hiện</span>
+                    <span className="text-[9px] font-mono text-amber-300">Khởi chạy + Space</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[
+                      { id: 'off', label: 'Tắt' },
+                      { id: 'scatter', label: 'Tách từ ảnh' },
+                      { id: 'drop', label: 'Rơi & nảy' },
+                      { id: 'pop', label: 'Bật & xoay' },
+                      { id: 'fade', label: 'Hiện sáng' },
+                    ].map((fx) => (
+                      <button
+                        key={fx.id}
+                        type="button"
+                        onClick={() => setPieceIntroStyle(fx.id)}
+                        className={`py-1 px-1.5 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                          pieceIntroStyle === fx.id
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-slate-900/70 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {fx.label}
                       </button>
                     ))}
                   </div>
@@ -1532,7 +2301,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                 {croppedData.pieces.length > 0 && (
                   <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
                     <span className="text-[11px] font-bold text-slate-200">
-                      Sắp xếp vị trí các mảnh bên phải (kéo thả)
+                      {enableMaze ? 'Sắp xếp vị trí mảnh trong mê cung (kéo thả)' : 'Sắp xếp vị trí các mảnh bên phải (kéo thả)'}
                     </span>
                     <div className="flex flex-col gap-1.5 max-h-56 overflow-y-auto pr-0.5">
                       {shuffledOrder.map((pieceIdx, posIdx) => {
@@ -1737,7 +2506,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
             })}
 
             {/* SHUFFLED PIECES */}
-            {stageLayout.orderedSlots.map((slot) => {
+            {stageLayout.orderedSlots.map((slot, orderIdx) => {
               const p = croppedData.pieces[slot.pieceIdx];
               if (!p) return null;
               if (matchedIndices.includes(slot.pieceIdx)) return null;
@@ -1746,30 +2515,141 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
               const canDragCustom =
                 !is916Mode &&
                 !editingCuts &&
+                !enableMaze &&
                 editingTarget !== 'left' &&
                 editingTarget !== 'blue' &&
+                editingTarget !== 'maze' &&
                 pieceLayoutMode === 'custom';
+              const canDragMaze =
+                !is916Mode &&
+                enableMaze &&
+                !editingCuts &&
+                editingTarget !== 'left' &&
+                editingTarget !== 'blue' &&
+                editingTarget !== 'maze';
               const isDraggingCustom = draggingCustomPieceIdx === slot.pieceIdx;
+              const isDraggingMaze = mazeDragState?.pieceIdx === slot.pieceIdx;
+
+              // Piece intro animation (after launch + Spacebar)
+              const waitingIntro = is916Mode && pieceIntroStyle !== 'off' && !introAnim && !introDone;
+              let introLeft = isDraggingMaze ? mazeDragState.x - slot.w / 2 : slot.x;
+              let introTop = isDraggingMaze ? mazeDragState.y - slot.h / 2 : slot.y;
+              let introW = slot.w;
+              let introH = slot.h;
+              let introOpacity = 1;
+              let introTransform = '';
+              let introFilter = '';
+              const target = stageLayout.targets[slot.pieceIdx];
+
+              if (waitingIntro) {
+                if (pieceIntroStyle === 'scatter' && target) {
+                  introLeft = target.x;
+                  introTop = target.y;
+                  introW = target.w;
+                  introH = target.h;
+                  introOpacity = 1;
+                } else {
+                  introOpacity = 0;
+                }
+              } else if (is916Mode && introAnim && pieceIntroStyle !== 'off') {
+                const perMs = 780;
+                const staggerMs = 780;
+                const rawT = Math.max(0, Math.min(1, (introAnim.elapsedMs - orderIdx * staggerMs) / perMs));
+                const splitT = 0.62;
+                const p1 = Math.min(1, rawT / splitT);
+                const p2 = rawT <= splitT ? 0 : Math.min(1, (rawT - splitT) / (1 - splitT));
+                const ease1InOut = p1 < 0.5 ? 2 * p1 * p1 : 1 - Math.pow(-2 * p1 + 2, 2) / 2;
+                const ease1Out = 1 - Math.pow(1 - p1, 3);
+                const c1 = 1.70158;
+                const ease1Back = 1 + (c1 + 1) * Math.pow(p1 - 1, 3) + c1 * Math.pow(p1 - 1, 2);
+                const shrinkEase = p2 < 0.5 ? 2 * p2 * p2 : 1 - Math.pow(-2 * p2 + 2, 2) / 2;
+
+                const origW = target ? target.w : slot.w;
+                const origH = target ? target.h : slot.h;
+                introW = origW + (slot.w - origW) * shrinkEase;
+                introH = origH + (slot.h - origH) * shrinkEase;
+
+                const centerX = enableMaze && mazeData ? mazeData.left + mazeData.width / 2 : 270;
+                const centerY = enableMaze && mazeData ? mazeData.top + mazeData.height / 2 : 480;
+                const curCx = centerX + (slot.cx - centerX) * shrinkEase;
+                const curCy = centerY + (slot.cy - centerY) * shrinkEase;
+
+                if (rawT <= 0.001) {
+                  if (pieceIntroStyle === 'scatter' && target) {
+                    introLeft = target.x;
+                    introTop = target.y;
+                    introW = target.w;
+                    introH = target.h;
+                    introOpacity = 1;
+                  } else {
+                    introOpacity = 0;
+                  }
+                } else if (pieceIntroStyle === 'scatter') {
+                  if (target) {
+                    const startCx = target.x + target.w / 2;
+                    const startCy = target.y + target.h / 2;
+                    const scatterCx = startCx + (slot.cx - startCx) * ease1InOut;
+                    const scatterCy = startCy + (slot.cy - startCy) * ease1InOut - Math.sin(Math.PI * p1) * 36;
+                    introLeft = scatterCx - introW / 2;
+                    introTop = scatterCy - introH / 2;
+                  }
+                  introOpacity = 1;
+                  introTransform = `rotate(${(Math.sin(Math.PI * p1) * (orderIdx % 2 === 0 ? -12 : 12)).toFixed(2)}deg)`;
+                } else if (pieceIntroStyle === 'drop') {
+                  introLeft = curCx - introW / 2;
+                  introTop = curCy - introH / 2 - (1 - ease1Back) * 90;
+                  introOpacity = Math.min(1, p1 * 2.5);
+                  const sc = 0.75 + 0.25 * ease1Back;
+                  introTransform = `scale(${sc.toFixed(3)})`;
+                } else if (pieceIntroStyle === 'pop') {
+                  introLeft = curCx - introW / 2;
+                  introTop = curCy - introH / 2;
+                  const sc = Math.max(0.05, ease1Back);
+                  introOpacity = Math.min(1, p1 * 3);
+                  introTransform = `scale(${sc.toFixed(3)}) rotate(${((1 - ease1Out) * (orderIdx % 2 === 0 ? -18 : 18)).toFixed(2)}deg)`;
+                } else if (pieceIntroStyle === 'fade') {
+                  introLeft = curCx - introW / 2;
+                  introTop = curCy - introH / 2;
+                  introOpacity = ease1Out;
+                  const glowAmt = Math.sin(Math.PI * p1);
+                  if (glowAmt > 0.05) {
+                    introFilter = `drop-shadow(0 0 ${(14 * glowAmt).toFixed(1)}px rgba(56,189,248,${(0.85 * glowAmt).toFixed(2)}))`;
+                  }
+                }
+              }
+
               return (
                 <div
                   key={`slot-${slot.pieceIdx}`}
-                  onPointerDown={canDragCustom ? (e) => handleDragCustomPiece(e, slot) : undefined}
-                  className={`absolute transition-transform duration-150 ${
-                    isDraggingCustom
-                      ? 'z-[35] cursor-grabbing touch-none ring-2 ring-dashed ring-sky-300 rounded-md'
+                  onPointerDown={
+                    canDragMaze
+                      ? (e) => handleDragMazePiece(e, slot)
                       : canDragCustom
-                        ? `z-30 cursor-grab active:cursor-grabbing touch-none ${
-                            editingTarget === 'custom' ? 'ring-2 ring-dashed ring-sky-400 rounded-md' : ''
-                          }`
-                        : isHovered
-                          ? 'z-[25]'
-                          : 'z-10'
+                        ? (e) => handleDragCustomPiece(e, slot)
+                        : undefined
+                  }
+                  className={`absolute transition-transform duration-150 ${
+                    isDraggingCustom || isDraggingMaze
+                      ? 'z-[35] cursor-grabbing touch-none ring-2 ring-dashed ring-sky-300 rounded-md'
+                      : introAnim
+                        ? 'z-[30]'
+                        : canDragCustom || canDragMaze
+                          ? `z-30 cursor-grab active:cursor-grabbing touch-none ${
+                              editingTarget === 'custom' ? 'ring-2 ring-dashed ring-sky-400 rounded-md' : ''
+                            }`
+                          : isHovered
+                            ? 'z-[25]'
+                            : 'z-10'
                   } ${isHovered ? 'scale-[1.04] ring-2 ring-sky-400 rounded-md' : ''}`}
                   style={{
-                    left: slot.x,
-                    top: slot.y,
-                    width: slot.w,
-                    height: slot.h,
+                    left: introLeft,
+                    top: introTop,
+                    width: introW,
+                    height: introH,
+                    opacity: introOpacity,
+                    transform: introTransform || undefined,
+                    filter: introFilter || undefined,
+                    pointerEvents: waitingIntro ? 'none' : undefined,
                   }}
                 >
                   <img src={p.url} alt="" draggable={false} className="w-full h-full object-fill pointer-events-none select-none drop-shadow-md" />
@@ -1936,6 +2816,48 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
               </div>
             )}
 
+            {/* MAZE OVERLAY (WALLS & CORRIDORS) */}
+            {enableMaze && mazeData && (
+              <svg
+                viewBox="0 0 540 960"
+                className="absolute inset-0 w-full h-full z-[15] pointer-events-none overflow-visible"
+              >
+                <rect
+                  x={mazeData.left}
+                  y={mazeData.top}
+                  width={mazeData.width}
+                  height={mazeData.height}
+                  rx={10}
+                  fill="rgba(255,255,255,0.06)"
+                />
+                {mazeDragState?.targetCell && (
+                  <rect
+                    x={mazeData.left + mazeDragState.targetCell.c * mazeData.cellW + 2}
+                    y={mazeData.top + mazeDragState.targetCell.r * mazeData.cellH + 2}
+                    width={Math.max(4, mazeData.cellW - 4)}
+                    height={Math.max(4, mazeData.cellH - 4)}
+                    rx={6}
+                    fill="rgba(56,189,248,0.22)"
+                    stroke="#38bdf8"
+                    strokeWidth={2}
+                    strokeDasharray="4 3"
+                  />
+                )}
+                {mazeData.wallSegments.map((s, idx) => (
+                  <line
+                    key={`mw-${idx}`}
+                    x1={s.x1}
+                    y1={s.y1}
+                    x2={s.x2}
+                    y2={s.y2}
+                    stroke={mazeWallColor}
+                    strokeWidth={mazeWallWidth}
+                    strokeLinecap="round"
+                  />
+                ))}
+              </svg>
+            )}
+
             {/* FEEDBACK BADGE: GREEN CHECK OR RED X */}
             {feedbackBadge &&
               ((feedbackBadge.kind === 'correct' && correctFx.icon) ||
@@ -1982,6 +2904,13 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                   width: bluePanel.width,
                   height: bluePanel.height,
                 };
+              } else if (editingTarget === 'maze' && enableMaze) {
+                box = {
+                  left: 270 - mazeBox.width / 2 + mazeBox.x,
+                  top: 480 - mazeBox.height / 2 + mazeBox.y,
+                  width: mazeBox.width,
+                  height: mazeBox.height,
+                };
               } else if (editingTarget === 'left') {
                 box = {
                   left: stageLayout.fullLeft,
@@ -2005,6 +2934,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                 const startClientX = e.clientX;
                 const startClientY = e.clientY;
                 const initBlue = { ...bluePanel };
+                const initMaze = { ...mazeBox };
                 const initLeft = { x: leftOffsetX, y: leftOffsetY, scale: leftScalePct };
                 const initRight = {
                   x: rightColX,
@@ -2033,6 +2963,20 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                         ...initBlue,
                         x: Math.max(-270, Math.min(270, Math.round(initBlue.x + dx))),
                         y: Math.max(-480, Math.min(480, Math.round(initBlue.y + dy))),
+                      });
+                    }
+                  } else if (target === 'maze') {
+                    if (isResize) {
+                      setMazeBox({
+                        ...initMaze,
+                        width: Math.max(140, Math.min(520, Math.round(initMaze.width + 2 * dx))),
+                        height: Math.max(120, Math.min(820, Math.round(initMaze.height + 2 * dy))),
+                      });
+                    } else {
+                      setMazeBox({
+                        ...initMaze,
+                        x: Math.max(-240, Math.min(240, Math.round(initMaze.x + dx))),
+                        y: Math.max(-420, Math.min(420, Math.round(initMaze.y + dy))),
                       });
                     }
                   } else if (target === 'left') {
@@ -2097,7 +3041,9 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                         ? '✋ Đang kéo cụm mảnh'
                         : editingTarget === 'custom'
                           ? '✋ Kéo thả từng mảnh'
-                          : '🟦 Đang chỉnh nền xanh'}
+                          : editingTarget === 'maze'
+                            ? '🧩 Đang chỉnh mê cung'
+                            : '🟦 Đang chỉnh nền xanh'}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
@@ -2431,6 +3377,35 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
 
               <div className="flex flex-col gap-2 pt-2 border-t border-slate-800">
                 <span className="text-[11px] font-bold text-slate-200">Tay cầm nhíp / Ngón trỏ giữ</span>
+                <div className="flex flex-col gap-1.5 rounded-xl bg-slate-800/50 border border-slate-700/80 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-200">✨ Hiệu ứng mảnh xuất hiện</span>
+                    <span className="text-[9px] font-mono text-amber-300">Khởi chạy + Space</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[
+                      { id: 'off', label: 'Tắt' },
+                      { id: 'scatter', label: 'Tách từ ảnh' },
+                      { id: 'drop', label: 'Rơi & nảy' },
+                      { id: 'pop', label: 'Bật & xoay' },
+                      { id: 'fade', label: 'Hiện sáng' },
+                    ].map((fx) => (
+                      <button
+                        key={fx.id}
+                        type="button"
+                        onClick={() => setPieceIntroStyle(fx.id)}
+                        className={`py-1 px-1.5 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                          pieceIntroStyle === fx.id
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-slate-900/70 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {fx.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
                     { id: 'finger', label: '👆 Ngón trỏ 2D' },
