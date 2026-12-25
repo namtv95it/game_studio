@@ -155,7 +155,7 @@ function mulberry32(seed) {
   };
 }
 
-function generateMazeData({ left, top, width, height, cols, rows, entrySide, itemCount, seed, connectSideToMain = false }) {
+function generateMazeData({ left, top, width, height, cols, rows, entrySide, itemCount, seed, connectSideToMain = false, singleWideFrontGate = false }) {
   const rng = mulberry32(seed);
   const grid = Array.from({ length: rows }, () =>
     Array.from({ length: cols }, () => ({ top: true, right: true, bottom: true, left: true, visited: false, isSide: false }))
@@ -295,13 +295,21 @@ function generateMazeData({ left, top, width, height, cols, rows, entrySide, ite
   }
 
   const span = entrySide === 'top' || entrySide === 'bottom' ? cols : rows;
-  const gateCount = Math.max(2, Math.min(3, Math.floor(span / 2)));
-  for (let g = 0; g < gateCount; g += 1) {
-    const idx = Math.min(span - 1, Math.floor(((g + 0.5) * span) / gateCount));
+  if (singleWideFrontGate) {
+    const idx = Math.floor(span / 2);
     if (entrySide === 'bottom' && !grid[rows - 1][idx].isSide) grid[rows - 1][idx].bottom = false;
     else if (entrySide === 'top' && !grid[0][idx].isSide) grid[0][idx].top = false;
     else if (entrySide === 'left' && !grid[idx][0].isSide) grid[idx][0].left = false;
     else if (entrySide === 'right' && !grid[idx][cols - 1].isSide) grid[idx][cols - 1].right = false;
+  } else {
+    const gateCount = Math.max(2, Math.min(3, Math.floor(span / 2)));
+    for (let g = 0; g < gateCount; g += 1) {
+      const idx = Math.min(span - 1, Math.floor(((g + 0.5) * span) / gateCount));
+      if (entrySide === 'bottom' && !grid[rows - 1][idx].isSide) grid[rows - 1][idx].bottom = false;
+      else if (entrySide === 'top' && !grid[0][idx].isSide) grid[0][idx].top = false;
+      else if (entrySide === 'left' && !grid[idx][0].isSide) grid[idx][0].left = false;
+      else if (entrySide === 'right' && !grid[idx][cols - 1].isSide) grid[idx][cols - 1].right = false;
+    }
   }
 
   const cellW = width / cols;
@@ -325,19 +333,20 @@ function generateMazeData({ left, top, width, height, cols, rows, entrySide, ite
       const y0 = top + r * cellH;
       const y1 = y0 + cellH;
       const cell = grid[r][c];
+      const keepNarrowStub = cell.isSide || !singleWideFrontGate;
       if (r === 0) {
         if (cell.top) wallSegments.push({ x1: x0, y1: y0, x2: x1, y2: y0 });
-        else pushNarrowGateH(x0, x1, y0);
+        else if (keepNarrowStub) pushNarrowGateH(x0, x1, y0);
       }
       if (c === 0) {
         if (cell.left) wallSegments.push({ x1: x0, y1: y0, x2: x0, y2: y1 });
-        else pushNarrowGateV(x0, y0, y1);
+        else if (keepNarrowStub) pushNarrowGateV(x0, y0, y1);
       }
       if (cell.bottom) wallSegments.push({ x1: x0, y1: y1, x2: x1, y2: y1 });
-      else if (r === rows - 1) pushNarrowGateH(x0, x1, y1);
+      else if (r === rows - 1 && keepNarrowStub) pushNarrowGateH(x0, x1, y1);
 
       if (cell.right) wallSegments.push({ x1: x1, y1: y0, x2: x1, y2: y1 });
-      else if (c === cols - 1) pushNarrowGateV(x1, y0, y1);
+      else if (c === cols - 1 && keepNarrowStub) pushNarrowGateV(x1, y0, y1);
     }
   }
 
@@ -675,7 +684,11 @@ export default function StringItemFetch({
   const [bgMode, setBgMode] = useState(initialMeta.bgMode ?? 'stage'); // 'stage' | 'dark' | 'paper'
   const [enableBluePanel, setEnableBluePanel] = useState(initialMeta.enableBluePanel ?? true);
   const [bluePanel, setBluePanel] = useState(initialMeta.bluePanel ?? DEFAULT_BLUE_PANEL);
-  const [editingTarget, setEditingTarget] = useState(null); // null | 'char' | 'items' | 'blue' | 'custom' | 'maze'
+  const [editingTarget, setEditingTarget] = useState(null); // null | 'char' | 'items' | 'blue' | 'custom' | 'maze' | 'hearts' | 'mini'
+  const [selectedSlotId, setSelectedSlotId] = useState(null);
+  const [stageArrangeMode, setStageArrangeMode] = useState(true);
+  const [heartScalePct, setHeartScalePct] = useState(initialMeta.heartScalePct ?? 100);
+  const [miniCharScalePct, setMiniCharScalePct] = useState(initialMeta.miniCharScalePct ?? 100);
   const [editBarPos, setEditBarPos] = useState(initialMeta.editBarPos ?? 'top');
   const [wireColor, setWireColor] = useState(initialMeta.wireColor ?? '#dc2626');
   const [wireWidth, setWireWidth] = useState(initialMeta.wireWidth ?? 3);
@@ -812,6 +825,8 @@ export default function StringItemFetch({
           correctFx,
           wrongFx,
           heartPos,
+          heartScalePct,
+          miniCharScalePct,
           handType,
           handSize,
           handTilt,
@@ -854,6 +869,8 @@ export default function StringItemFetch({
     correctFx,
     wrongFx,
     heartPos,
+    heartScalePct,
+    miniCharScalePct,
     handType,
     handSize,
     handTilt,
@@ -1011,6 +1028,7 @@ export default function StringItemFetch({
       itemCount: mazeSlotCount,
       seed: mazeSeed,
       connectSideToMain: gameMode === 'boss',
+      singleWideFrontGate: gameMode === 'rescue',
     });
   }, [enableMaze, mazeBox, mazeDifficulty, mazeSeed, items.length, gameMode, charOffsetX, charOffsetY]);
 
@@ -1544,15 +1562,20 @@ export default function StringItemFetch({
               animRef.current = requestAnimationFrame(step);
               return;
             }
+          } else if (hit.slotRole === 'trap' && !collectedInWalk.has(hit.item.id)) {
+            setBossWalkAnim(null);
+            setMiniBossPos(null);
+            triggerTrapHit(hit, walkedSlice, pt);
+            return;
           } else if (hit.slotRole === 'boss' && !bossDefeated) {
             setBossWalkAnim(null);
             startBossBattle(hit, walkedSlice, pt, Array.from(collectedInWalk));
             return;
-          } else if (hit.slotRole === 'rescue' && !bossDefeated) {
+          } else if (hit.slotRole === 'rescue' && gameMode === 'boss' && !bossDefeated) {
             setBossWalkAnim(null);
             startRetractMissWire(walkedSlice, pt);
             return;
-          } else if (hit.slotRole === 'rescue' && bossDefeated) {
+          } else if (hit.slotRole === 'rescue' && (gameMode === 'rescue' || bossDefeated)) {
             setBossWalkAnim(null);
             collectBossStepItem(hit);
             return;
@@ -1575,10 +1598,12 @@ export default function StringItemFetch({
       findSlotAtPoint,
       correctFx.icon,
       soundEnabled,
+      gameMode,
       bossDefeated,
       startBossBattle,
       startRetractMissWire,
       collectBossStepItem,
+      triggerTrapHit,
     ]
   );
 
@@ -1590,8 +1615,9 @@ export default function StringItemFetch({
       enableMaze && mazeData
         ? { x: mazeData.left + mazeData.width / 2, y: mazeData.top + mazeData.height + 10 }
         : stageLayout.wireAnchor;
-    const startAnchor = gameMode === 'boss' ? (miniBossPos || bossIdleAnchor) : stageLayout.wireAnchor;
-    const pt = gameMode === 'boss' ? startAnchor : toStageCoords(e.clientX, e.clientY);
+    const usesMiniMover = gameMode === 'boss' || gameMode === 'rescue';
+    const startAnchor = usesMiniMover ? (miniBossPos || bossIdleAnchor) : stageLayout.wireAnchor;
+    const pt = usesMiniMover ? startAnchor : toStageCoords(e.clientX, e.clientY);
     const pointsRef = [startAnchor, { x: pt.x, y: pt.y }];
     setDraggingWire({ x: pt.x, y: pt.y, points: [...pointsRef] });
 
@@ -1617,8 +1643,8 @@ export default function StringItemFetch({
       const hovered = findSlotAtPoint(p);
       setHoveredItemId(hovered ? hovered.item.id : null);
 
-      // In Boss mode, wait until path drawing finishes before moving mini character
-      if (gameMode === 'boss') return;
+      // In Boss/Rescue mini-mover modes, wait until path drawing finishes before moving mini character
+      if (usesMiniMover) return;
 
       // Immediate triggers on contact for traps (rescue mode)
       if (hovered?.slotRole === 'trap') {
@@ -1645,7 +1671,7 @@ export default function StringItemFetch({
       const slot = findSlotAtPoint(p);
       setDraggingWire(null);
       setHoveredItemId(null);
-      if (gameMode === 'boss') {
+      if (usesMiniMover) {
         startBossMoveAlongPath(pointsRef);
         return;
       }
@@ -1665,7 +1691,7 @@ export default function StringItemFetch({
   };
 
   const handleDragMazeItem = (e, slot) => {
-    if (is916Mode || !enableMaze || !mazeData || editingTarget) return;
+    if (is916Mode || !enableMaze || !mazeData || (editingTarget && editingTarget !== 'items')) return;
     e.preventDefault();
     e.stopPropagation();
     const getCellAtPoint = (pt) => {
@@ -1681,6 +1707,8 @@ export default function StringItemFetch({
       const r = Math.max(0, Math.min(mazeData.rows - 1, Math.floor((pt.y - mazeData.top) / mazeData.cellH)));
       return { r, c };
     };
+    setSelectedSlotId(slot.item.id);
+    setEditingTarget('items');
     const startPt = toStageCoords(e.clientX, e.clientY);
     setMazeDragState({ itemId: slot.item.id, x: startPt.x, y: startPt.y, targetCell: { r: slot.r, c: slot.c } });
 
@@ -1715,6 +1743,8 @@ export default function StringItemFetch({
     if (is916Mode || enableMaze || editingTarget === 'char' || editingTarget === 'blue' || itemLayoutMode !== 'custom') return;
     e.preventDefault();
     e.stopPropagation();
+    setSelectedSlotId(slot.item.id);
+    setEditingTarget('items');
     setDraggingCustomId(slot.item.id);
     const startPt = toStageCoords(e.clientX, e.clientY);
     const initCx = slot.cx;
@@ -1794,7 +1824,7 @@ export default function StringItemFetch({
   }, []);
 
   const handleDragHeartBar = (e) => {
-    if (is916Mode || editingTarget) return;
+    if (is916Mode || !stageArrangeMode) return;
     e.preventDefault();
     e.stopPropagation();
     const startPt = toStageCoords(e.clientX, e.clientY);
@@ -1981,8 +2011,8 @@ export default function StringItemFetch({
             </div>
 
             <div className="p-3.5 pt-1 flex flex-col gap-3 text-xs">
-              {/* Base Character (Left) & Moving Mini Character (Right in Boss mode) */}
-              <div className={`grid ${gameMode === 'boss' ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5`}>
+              {/* Base Character (Left) & Moving Mini Character (Right in Boss/Rescue mode) */}
+              <div className={`grid ${gameMode === 'boss' || gameMode === 'rescue' ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5`}>
                 <div
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
@@ -1995,7 +2025,7 @@ export default function StringItemFetch({
                   <div className="flex-1 min-w-0">
                     <div className="text-[10px] font-bold text-sky-300 leading-tight truncate">Nhân vật ban đầu</div>
                     <div className="text-[9px] text-slate-400 mt-0.5 truncate">
-                      {gameMode === 'boss' ? 'Ảnh lớn ở dưới' : 'Tải / kéo ảnh gốc'}
+                      {gameMode === 'boss' || gameMode === 'rescue' ? 'Ảnh lớn ở dưới' : 'Tải / kéo ảnh gốc'}
                     </div>
                   </div>
                   <input
@@ -2009,7 +2039,7 @@ export default function StringItemFetch({
                   />
                 </div>
 
-                {gameMode === 'boss' && (
+                {(gameMode === 'boss' || gameMode === 'rescue') && (
                   <div
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => {
@@ -2736,7 +2766,16 @@ export default function StringItemFetch({
 
             {enableBluePanel && (
               <div
-                className="absolute pointer-events-none z-[2]"
+                onPointerDown={
+                  !is916Mode && stageArrangeMode
+                    ? (e) => {
+                        e.stopPropagation();
+                        setSelectedSlotId(null);
+                        setEditingTarget('blue');
+                      }
+                    : undefined
+                }
+                className={`absolute z-[2] ${!is916Mode && stageArrangeMode ? 'cursor-pointer' : 'pointer-events-none'}`}
                 style={{
                   width: bluePanel.width,
                   height: bluePanel.height,
@@ -2752,7 +2791,16 @@ export default function StringItemFetch({
               src={activeCharSrc}
               alt="Character"
               draggable={false}
-              className={`absolute pointer-events-none select-none z-10 max-w-none max-h-none object-contain object-bottom transition-transform duration-200 ${
+              onPointerDown={
+                !is916Mode && stageArrangeMode
+                  ? (e) => {
+                      e.stopPropagation();
+                      setSelectedSlotId(null);
+                      setEditingTarget('char');
+                    }
+                  : undefined
+              }
+              className={`absolute select-none z-10 max-w-none max-h-none object-contain object-bottom transition-transform duration-200 ${!is916Mode && stageArrangeMode ? 'cursor-pointer' : 'pointer-events-none'} ${
                 charPopState === 'reward' && correctFx.anim ? 'scale-[1.06]' : ''
               }`}
               style={{
@@ -2778,24 +2826,31 @@ export default function StringItemFetch({
             {/* HEARTS HEALTH BAR (RESCUE & BOSS MODES) */}
             {(gameMode === 'rescue' || gameMode === 'boss') && (
               <div
-                onPointerDown={handleDragHeartBar}
+                onPointerDown={(e) => {
+                  if (!is916Mode && stageArrangeMode) {
+                    setSelectedSlotId(null);
+                    setEditingTarget('hearts');
+                  }
+                  handleDragHeartBar(e);
+                }}
                 title={!is916Mode ? 'Kéo để đổi vị trí thanh máu' : undefined}
                 className={`absolute z-30 flex items-center gap-2 ${
-                  !is916Mode && !editingTarget
-                    ? 'cursor-grab active:cursor-grabbing touch-none hover:scale-105 transition-transform'
+                  !is916Mode && stageArrangeMode
+                    ? 'cursor-grab active:cursor-grabbing touch-none'
                     : 'pointer-events-none'
                 }`}
                 style={{
                   left: heartPos.x,
                   top: heartPos.y,
                   transform: (() => {
+                    const hs = heartScalePct / 100;
                     if (shatterHeart && shatterHeart.progress < 0.7) {
                       const d = 1 - shatterHeart.progress / 0.7;
                       const hx = Math.sin(shatterHeart.progress * Math.PI * 16) * 7 * d;
                       const hy = Math.cos(shatterHeart.progress * Math.PI * 12) * 4 * d;
-                      return `translate(calc(-50% + ${hx.toFixed(1)}px), calc(-50% + ${hy.toFixed(1)}px)) scale(${(1 + 0.14 * d).toFixed(3)})`;
+                      return `translate(calc(-50% + ${hx.toFixed(1)}px), calc(-50% + ${hy.toFixed(1)}px)) scale(${((1 + 0.14 * d) * hs).toFixed(3)})`;
                     }
-                    return 'translate(-50%, -50%)';
+                    return `translate(-50%, -50%) scale(${hs.toFixed(3)})`;
                   })(),
                 }}
               >
@@ -2943,9 +2998,9 @@ export default function StringItemFetch({
               if (slot.slotRole === 'boss' && (bossDefeated || battleAnim)) return null;
               if (pullAnim && pullAnim.itemId === it.id) return null;
               const isHovered = hoveredItemId === it.id;
-              const canDragMaze = !is916Mode && enableMaze && !editingTarget;
+              const canDragMaze = !is916Mode && enableMaze && stageArrangeMode && (!editingTarget || editingTarget === 'items');
               const canDragCustom =
-                !is916Mode && !enableMaze && itemLayoutMode === 'custom' && editingTarget !== 'char' && editingTarget !== 'blue';
+                !is916Mode && !enableMaze && stageArrangeMode && itemLayoutMode === 'custom' && editingTarget !== 'char' && editingTarget !== 'blue';
               const isDraggingMaze = mazeDragState?.itemId === it.id;
               const isDraggingCustom = draggingCustomId === it.id;
 
@@ -3029,7 +3084,13 @@ export default function StringItemFetch({
                       ? (e) => handleDragMazeItem(e, slot)
                       : canDragCustom
                         ? (e) => handleDragCustomItem(e, slot)
-                        : undefined
+                        : !is916Mode && stageArrangeMode
+                          ? (e) => {
+                              e.stopPropagation();
+                              setSelectedSlotId(it.id);
+                              setEditingTarget('items');
+                            }
+                          : undefined
                   }
                   className={`absolute transition-transform duration-150 ${
                     isDraggingCustom || isDraggingMaze
@@ -3173,20 +3234,37 @@ export default function StringItemFetch({
               })()}
             </svg>
 
-            {/* MINI MOVING CHARACTER AT MAZE ENTRANCE (BOSS MODE) */}
-            {gameMode === 'boss' && !battleAnim && !gameOutcome && (() => {
+            {/* MINI MOVING CHARACTER AT MAZE ENTRANCE (BOSS & RESCUE MODES) */}
+            {(gameMode === 'boss' || gameMode === 'rescue') && !battleAnim && !gameOutcome && (() => {
               const idleX = enableMaze && mazeData ? mazeData.left + mazeData.width / 2 : stageLayout.wireAnchor.x;
               const idleY = enableMaze && mazeData ? mazeData.top + mazeData.height + 10 : stageLayout.wireAnchor.y;
               const sliceLast = pullAnim?.wireSlice?.length ? pullAnim.wireSlice[pullAnim.wireSlice.length - 1] : null;
               const basePos = miniBossPos || { x: idleX, y: idleY };
               const mx = bossWalkAnim ? bossWalkAnim.x : sliceLast ? sliceLast.x : basePos.x;
               const my = bossWalkAnim ? bossWalkAnim.y : sliceLast ? sliceLast.y : basePos.y;
-              const miniSize = enableMaze && mazeData ? Math.min(50, Math.max(32, mazeData.cellW * 0.85)) : 46;
+              const baseMiniSize = enableMaze && mazeData ? Math.min(50, Math.max(32, mazeData.cellW * 0.85)) : 46;
+              const miniSize = Math.round(baseMiniSize * (miniCharScalePct / 100));
+              const canPlayDrag = (is916Mode || !stageArrangeMode) && !editingTarget && !draggingWire && !bossWalkAnim && !pullAnim;
+              const canArrangeMini = !is916Mode && stageArrangeMode;
               return (
                 <div
-                  onPointerDown={!editingTarget && !draggingWire && !bossWalkAnim && !pullAnim ? handleStartWireDrag : undefined}
+                  onPointerDown={
+                    canPlayDrag
+                      ? handleStartWireDrag
+                      : canArrangeMini
+                        ? (e) => {
+                            e.stopPropagation();
+                            setSelectedSlotId(null);
+                            setEditingTarget('mini');
+                          }
+                        : undefined
+                  }
                   className={`absolute z-[32] -translate-x-1/2 -translate-y-1/2 select-none ${
-                    !editingTarget && !draggingWire && !bossWalkAnim && !pullAnim ? 'cursor-grab active:cursor-grabbing touch-none' : 'pointer-events-none'
+                    canPlayDrag
+                      ? 'cursor-grab active:cursor-grabbing touch-none'
+                      : canArrangeMini
+                        ? 'cursor-pointer touch-none'
+                        : 'pointer-events-none'
                   }`}
                   style={{
                     left: mx,
@@ -3205,8 +3283,8 @@ export default function StringItemFetch({
               );
             })()}
 
-            {/* INTERACTIVE WIRE HANDLE FIXED ABOVE CHARACTER (NON-BOSS MODES) */}
-            {gameMode !== 'boss' && !editingTarget && (gameMode === 'transform' ? collectedIds.length < items.length : !gameOutcome) && (
+            {/* INTERACTIVE WIRE HANDLE FIXED ABOVE CHARACTER (TRANSFORM MODE) */}
+            {gameMode !== 'boss' && gameMode !== 'rescue' && (is916Mode || !stageArrangeMode) && !editingTarget && (gameMode === 'transform' ? collectedIds.length < items.length : !gameOutcome) && (
               <div
                 onPointerDown={handleStartWireDrag}
                 title={!is916Mode ? 'Kéo sợi dây này để lấy vật phẩm' : undefined}
@@ -3235,6 +3313,16 @@ export default function StringItemFetch({
                   height={mazeData.height}
                   rx={10}
                   fill="rgba(255,255,255,0.06)"
+                  style={{ pointerEvents: !is916Mode && stageArrangeMode ? 'auto' : 'none', cursor: !is916Mode && stageArrangeMode ? 'pointer' : 'default' }}
+                  onPointerDown={
+                    !is916Mode && stageArrangeMode
+                      ? (e) => {
+                          e.stopPropagation();
+                          setSelectedSlotId(null);
+                          setEditingTarget('maze');
+                        }
+                      : undefined
+                  }
                 />
                 {mazeDragState?.targetCell && (
                   <rect
@@ -3368,6 +3456,7 @@ export default function StringItemFetch({
             {/* STAGE DRAG & RESIZE OVERLAY */}
             {editingTarget && !is916Mode && (() => {
               let box = null;
+              let selectedItemSlot = null;
               if (editingTarget === 'blue' && enableBluePanel) {
                 box = {
                   left: (540 - bluePanel.width) / 2 + bluePanel.x,
@@ -3389,6 +3478,32 @@ export default function StringItemFetch({
                   width: stageLayout.charW,
                   height: stageLayout.charH,
                 };
+              } else if (editingTarget === 'hearts' && (gameMode === 'rescue' || gameMode === 'boss')) {
+                const hw = 126 * (heartScalePct / 100);
+                const hh = 42 * (heartScalePct / 100);
+                box = {
+                  left: heartPos.x - hw / 2,
+                  top: heartPos.y - hh / 2,
+                  width: hw,
+                  height: hh,
+                };
+              } else if (editingTarget === 'mini' && (gameMode === 'rescue' || gameMode === 'boss')) {
+                const idleX = enableMaze && mazeData ? mazeData.left + mazeData.width / 2 : stageLayout.wireAnchor.x;
+                const idleY = enableMaze && mazeData ? mazeData.top + mazeData.height + 10 : stageLayout.wireAnchor.y;
+                const basePos = miniBossPos || { x: idleX, y: idleY };
+                const baseMiniSize = enableMaze && mazeData ? Math.min(50, Math.max(32, mazeData.cellW * 0.85)) : 46;
+                const ms = Math.round(baseMiniSize * (miniCharScalePct / 100));
+                box = {
+                  left: basePos.x - ms / 2,
+                  top: basePos.y - ms / 2,
+                  width: ms,
+                  height: ms,
+                };
+              } else if (editingTarget === 'items') {
+                selectedItemSlot = stageLayout.itemSlots.find((s) => s.item.id === selectedSlotId) || stageLayout.itemSlots[0];
+                if (selectedItemSlot) {
+                  box = { left: selectedItemSlot.x, top: selectedItemSlot.y, width: selectedItemSlot.w, height: selectedItemSlot.h };
+                }
               }
               if (!box) return null;
 
@@ -3400,6 +3515,12 @@ export default function StringItemFetch({
                 const initBlue = { ...bluePanel };
                 const initMaze = { ...mazeBox };
                 const initChar = { x: charOffsetX, y: charOffsetY, scale: charScalePct };
+                const initHeart = { x: heartPos.x, y: heartPos.y, scale: heartScalePct };
+                const idleX = enableMaze && mazeData ? mazeData.left + mazeData.width / 2 : stageLayout.wireAnchor.x;
+                const idleY = enableMaze && mazeData ? mazeData.top + mazeData.height + 10 : stageLayout.wireAnchor.y;
+                const initMini = { ...(miniBossPos || { x: idleX, y: idleY }), scale: miniCharScalePct };
+                const initItemScale = itemScalePct;
+                const initRow = { x: rowOffsetX, y: rowOffsetY };
                 const target = editingTarget;
 
                 const onMove = (ev) => {
@@ -3444,6 +3565,34 @@ export default function StringItemFetch({
                       setCharOffsetX(Math.max(-220, Math.min(220, Math.round(initChar.x + dx))));
                       setCharOffsetY(Math.max(-360, Math.min(360, Math.round(initChar.y + dy))));
                     }
+                  } else if (target === 'hearts') {
+                    if (isResize) {
+                      const deltaScale = (200 * (dx * box.width + dy * box.height)) / Math.max(1, box.width * box.width + box.height * box.height);
+                      setHeartScalePct(Math.max(40, Math.min(250, Math.round(initHeart.scale + deltaScale * (initHeart.scale / 100)))));
+                    } else {
+                      setHeartPos({
+                        x: Math.max(20, Math.min(520, Math.round(initHeart.x + dx))),
+                        y: Math.max(15, Math.min(945, Math.round(initHeart.y + dy))),
+                      });
+                    }
+                  } else if (target === 'mini') {
+                    if (isResize) {
+                      const deltaScale = (200 * (dx * box.width + dy * box.height)) / Math.max(1, box.width * box.width + box.height * box.height);
+                      setMiniCharScalePct(Math.max(40, Math.min(250, Math.round(initMini.scale + deltaScale * (initMini.scale / 100)))));
+                    } else {
+                      setMiniBossPos({
+                        x: Math.max(20, Math.min(520, Math.round(initMini.x + dx))),
+                        y: Math.max(20, Math.min(940, Math.round(initMini.y + dy))),
+                      });
+                    }
+                  } else if (target === 'items') {
+                    if (isResize) {
+                      const deltaScale = (200 * (dx * box.width + dy * box.height)) / Math.max(1, box.width * box.width + box.height * box.height);
+                      setItemScalePct(Math.max(30, Math.min(250, Math.round(initItemScale + deltaScale * (initItemScale / 100)))));
+                    } else if (!enableMaze && itemLayoutMode === 'row') {
+                      setRowOffsetX(Math.max(-220, Math.min(220, Math.round(initRow.x + dx))));
+                      setRowOffsetY(Math.max(-360, Math.min(360, Math.round(initRow.y + dy))));
+                    }
                   }
                 };
                 const onUp = () => {
@@ -3456,7 +3605,19 @@ export default function StringItemFetch({
 
               return (
                 <div
-                  onPointerDown={(e) => startDragBox(e, false)}
+                  onPointerDown={(e) => {
+                    if (editingTarget === 'items' && selectedItemSlot) {
+                      if (enableMaze) {
+                        handleDragMazeItem(e, selectedItemSlot);
+                        return;
+                      }
+                      if (itemLayoutMode === 'custom') {
+                        handleDragCustomItem(e, selectedItemSlot);
+                        return;
+                      }
+                    }
+                    startDragBox(e, false);
+                  }}
                   className="absolute z-30 border-2 border-dashed border-sky-300 cursor-move touch-none"
                   style={box}
                 >
@@ -3470,6 +3631,37 @@ export default function StringItemFetch({
               );
             })()}
 
+            {/* FLOATING ARRANGE / TEST-PLAY MODE PILL */}
+            {!is916Mode && !editingTarget && (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                className="absolute top-3 right-3 z-50 flex items-center gap-1 p-1 rounded-xl bg-slate-900/90 backdrop-blur-md border border-slate-700/90 shadow-xl"
+              >
+                <button
+                  type="button"
+                  onClick={() => setStageArrangeMode(true)}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-all ${
+                    stageArrangeMode ? 'bg-sky-600 text-white shadow' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  ✋ Sắp xếp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStageArrangeMode(false);
+                    setEditingTarget(null);
+                    setSelectedSlotId(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-all ${
+                    !stageArrangeMode ? 'bg-emerald-600 text-white shadow' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  🎮 Chơi thử
+                </button>
+              </div>
+            )}
+
             {/* FLOATING EDIT HEADER BAR */}
             {!is916Mode && editingTarget && (
               <div
@@ -3480,12 +3672,18 @@ export default function StringItemFetch({
               >
                 <span className="text-[11px] font-bold text-slate-100 truncate">
                   {editingTarget === 'char'
-                    ? '✋ Đang kéo nhân vật'
+                    ? '✋ Đang chỉnh nhân vật'
                     : editingTarget === 'maze'
                       ? '🧩 Đang chỉnh mê cung'
-                      : editingTarget === 'custom'
-                        ? '✋ Kéo thả từng vật phẩm'
-                        : '🟦 Đang chỉnh nền xanh'}
+                      : editingTarget === 'hearts'
+                        ? '❤️ Đang chỉnh thanh máu'
+                        : editingTarget === 'mini'
+                          ? '🏃 Đang chỉnh nhân vật nhỏ'
+                          : editingTarget === 'items'
+                            ? '🎁 Đang chỉnh vật phẩm (kéo ô / góc ↘ đổi cỡ)'
+                            : editingTarget === 'custom'
+                              ? '✋ Kéo thả từng vật phẩm'
+                              : '🟦 Đang chỉnh nền xanh'}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
