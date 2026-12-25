@@ -2395,7 +2395,13 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                           ))}
                       </div>
 
-                      <label className="mt-0.5 py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-dashed border-slate-600 text-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                      <label
+                        {...makeImageDropProps('rod', handleUploadRod)}
+                        className={`mt-0.5 py-1.5 px-2.5 rounded-xl border border-dashed text-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${dragUploadZone === 'rod'
+                          ? 'bg-sky-500/20 border-sky-400 ring-1 ring-sky-400/50'
+                          : 'bg-slate-800 hover:bg-slate-700 border-slate-600'
+                          }`}
+                      >
                         <Upload size={12} /> Tải ảnh que riêng (tự lật đối xứng 2 bên)
                         <input
                           type="file"

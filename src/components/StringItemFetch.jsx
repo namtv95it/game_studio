@@ -5,9 +5,83 @@ import {
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { drawGrip } from './skeletonPlay';
-import { saveLocalImage, loadLocalImage } from '../utils/localImageStorage';
+import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 import heroImg from '../assets/hero.png';
+import applePencilCursor from '../assets/apple-pencil-cursor.png';
+const mazeRescueModules = import.meta.glob('../assets/maze-rescue/*.{webp,png,jpg,jpeg}', { eager: true, import: 'default' });
+const mazeRescueByName = Object.fromEntries(
+  Object.entries(mazeRescueModules).map(([fp, url]) => [fp.split('/').pop().replace(/\.[^.]+$/, ''), url])
+);
+
+const mrHeroBase = mazeRescueByName['baseCharImg'] || heroImg;
+const mrHeroMini = mazeRescueByName['miniCharImg_lv0'] || null;
+const mrHeroDefeated = mazeRescueByName['defeatedCharImg'] || null;
+const mrRescueBunny = mazeRescueByName['rescueTargetImg'] || null;
+const mrBossOgre = mazeRescueByName['bossImg_ogre'] || null;
+const mrOutcomeWin = mazeRescueByName['winImg'] || null;
+const mrOutcomeLose = mazeRescueByName['loseImg'] || null;
+const mrYouWinBanner = mazeRescueByName['YouWin'] || null;
+const mrYouLoseBanner = mazeRescueByName['YouLose'] || null;
+
+const DEFAULT_RESCUE_ITEMS = [
+  { id: 'mr_trap_1', label: 'Bẫy trừ máu', kind: 'penalty', trapEffect: 'hp' },
+  { id: 'mr_trap_2', label: 'Bẫy trừ Lv', kind: 'penalty', trapEffect: 'lv' },
+  { id: 'mr_boss_1', label: 'Quái vật', kind: 'boss', requiredLv: 3 },
+  { id: 'mr_boss_2', label: 'Rồng đỏ', kind: 'boss', requiredLv: 5 },
+  { id: 'mr_reward_1', label: 'Tăng Lv', kind: 'reward', rewardEffect: 'lv' },
+  { id: 'mr_reward_2', label: 'Hồi máu', kind: 'reward', rewardEffect: 'hp' },
+];
+
+const DEFAULT_RESCUE_ITEM_IMGS = Object.fromEntries(
+  [
+    ['mr_trap_1', mazeRescueByName['trap_healthDown']],
+    ['mr_trap_2', mazeRescueByName['trap_levelDown']],
+    ['mr_boss_1', mazeRescueByName['bossImg_ogre']],
+    ['mr_boss_2', mazeRescueByName['bossImg_dragon']],
+    ['mr_reward_1', mazeRescueByName['reward_levelUp']],
+    ['mr_reward_2', mazeRescueByName['reward_healthUp']],
+  ].filter(([, url]) => Boolean(url))
+);
+
+const DEFAULT_RESCUE_LV_IMGS = Object.fromEntries(
+  [
+    ['lv1', mazeRescueByName['lvCharSlots_lv1_woodenSword']],
+    ['lv2', mazeRescueByName['lvCharSlots_lv2_silverKnight']],
+    ['lv3', mazeRescueByName['lvCharSlots_lv3_goldenKnight']],
+    ['lv4', mazeRescueByName['lvCharSlots_lv4_iceKnight']],
+    ['lv5', mazeRescueByName['lvCharSlots_lv5_phoenixKnight']],
+  ].filter(([, url]) => Boolean(url))
+);
+
+const MAZE_RESCUE_PRESETS = Object.entries(mazeRescueByName)
+  .map(([id, url]) => ({ id, url, label: id }))
+  .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true, sensitivity: 'base' }));
+
+const RESCUE_TRAP_PRESETS = ['trap_healthDown', 'trap_levelDown'].map((k) => mazeRescueByName[k]).filter(Boolean);
+const RESCUE_BOSS_PRESETS = ['bossImg_ogre', 'bossImg_dragon'].map((k) => mazeRescueByName[k]).filter(Boolean);
+const RESCUE_REWARD_PRESETS = ['reward_levelUp', 'reward_healthUp'].map((k) => mazeRescueByName[k]).filter(Boolean);
+const DEFAULT_SUBTYPE_PRESET_IDS = {
+  trap_hp: 'trap_healthDown',
+  trap_lv: 'trap_levelDown',
+  reward_lv: 'reward_levelUp',
+  reward_hp: 'reward_healthUp',
+};
+
+const DEFAULT_SUBTYPE_IMGS = {
+  trap_hp: mazeRescueByName['trap_healthDown'] || null,
+  trap_lv: mazeRescueByName['trap_levelDown'] || null,
+  reward_lv: mazeRescueByName['reward_levelUp'] || null,
+  reward_hp: mazeRescueByName['reward_healthUp'] || null,
+};
+
+const RESCUE_LV_PRESETS = [
+  'lvCharSlots_lv1_woodenSword',
+  'lvCharSlots_lv2_silverKnight',
+  'lvCharSlots_lv3_goldenKnight',
+  'lvCharSlots_lv4_iceKnight',
+  'lvCharSlots_lv5_phoenixKnight',
+].map((k) => mazeRescueByName[k]).filter(Boolean);
 import correctSoundUrl from '../assets/sound/pivot-correct.mp3';
 import incorrectSoundUrl from '../assets/sound/pivot-incorrect.mp3';
 
@@ -155,7 +229,7 @@ function mulberry32(seed) {
   };
 }
 
-function generateMazeData({ left, top, width, height, cols, rows, entrySide, itemCount, seed, connectSideToMain = false, singleWideFrontGate = false }) {
+function generateMazeData({ left, top, width, height, cols, rows, entrySide, itemCount, seed, connectSideToMain = false, singleWideFrontGate = false, mazeStyle = 'side_gate' }) {
   const rng = mulberry32(seed);
   const grid = Array.from({ length: rows }, () =>
     Array.from({ length: cols }, () => ({ top: true, right: true, bottom: true, left: true, visited: false, isSide: false }))
@@ -181,7 +255,7 @@ function generateMazeData({ left, top, width, height, cols, rows, entrySide, ite
   let sideTargetCell = null;
   let sideGuardCell = null;
   let sidePocket = [];
-  if (itemCount >= 2 && cols >= 4 && rows >= 4) {
+  if (mazeStyle === 'side_gate' && itemCount >= 2 && cols >= 4 && rows >= 4) {
     const candidates = [];
     if (entrySide === 'bottom' || entrySide === 'top') {
       if (left >= 14) candidates.push('left');
@@ -254,49 +328,114 @@ function generateMazeData({ left, top, width, height, cols, rows, entrySide, ite
     }
   }
 
-  const startR = entrySide === 'bottom' ? rows - 1 : 0;
-  const startC = entrySide === 'right' ? cols - 1 : 0;
-  const stack = [[startR, startC]];
-  grid[startR][startC].visited = true;
-  while (stack.length > 0) {
-    const [r, c] = stack[stack.length - 1];
-    const neighbors = [];
-    if (r > 0 && !grid[r - 1][c].visited) neighbors.push([r - 1, c]);
-    if (c < cols - 1 && !grid[r][c + 1].visited) neighbors.push([r, c + 1]);
-    if (r < rows - 1 && !grid[r + 1][c].visited) neighbors.push([r + 1, c]);
-    if (c > 0 && !grid[r][c - 1].visited) neighbors.push([r, c - 1]);
-    if (neighbors.length === 0) {
-      stack.pop();
+  let spiralGateIdx = 0;
+  if (mazeStyle === 'spiral_multi') {
+    // Diagonal opposite: entrance at one corner (e.g. bottom-right), goal at opposite corner (top-left) and vice versa
+    const diagA = rng() < 0.5;
+    let cornerR = 0;
+    let cornerC = 0;
+    if (entrySide === 'bottom') {
+      spiralGateIdx = diagA ? cols - 1 : 0;
+      cornerR = 0;
+      cornerC = diagA ? 0 : cols - 1;
+    } else if (entrySide === 'top') {
+      spiralGateIdx = diagA ? cols - 1 : 0;
+      cornerR = rows - 1;
+      cornerC = diagA ? 0 : cols - 1;
+    } else if (entrySide === 'left') {
+      spiralGateIdx = diagA ? rows - 1 : 0;
+      cornerR = diagA ? 0 : rows - 1;
+      cornerC = cols - 1;
     } else {
-      const [nr, nc] = neighbors[Math.floor(rng() * neighbors.length)];
-      openWallBetween(r, c, nr, nc);
-      grid[nr][nc].visited = true;
-      stack.push([nr, nc]);
+      spiralGateIdx = diagA ? rows - 1 : 0;
+      cornerR = diagA ? 0 : rows - 1;
+      cornerC = 0;
     }
-  }
+    sideTargetCell = { r: cornerR, c: cornerC };
+    const guardR = cornerR;
+    const guardC = cols >= 2 ? (cornerC === 0 ? 1 : cornerC - 1) : cornerC;
+    sideGuardCell = { r: guardR, c: guardC };
 
-  // In Boss mode, connect the dead-end corridor's entry to the main maze so the mini character can walk in from the bottom entrance while keeping Rescue in a dead-end behind Boss
-  if (connectSideToMain && sidePocket.length >= 2) {
-    let connected = false;
-    for (let i = 0; i < sidePocket.length - 1 && !connected; i += 1) {
-      const [pr, pc] = sidePocket[i];
-      const mainAdj = [
-        [pr - 1, pc],
-        [pr + 1, pc],
-        [pr, pc - 1],
-        [pr, pc + 1],
-      ].filter(([nr, nc]) => nr >= 0 && nr < rows && nc >= 0 && nc < cols && !grid[nr][nc].isSide);
-      if (mainAdj.length > 0) {
-        const [nr, nc] = mainAdj[Math.floor(rng() * mainAdj.length)];
-        openWallBetween(pr, pc, nr, nc);
-        connected = true;
+    // Seal corner goal so the ONLY way into it is through the Boss guard cell
+    grid[cornerR][cornerC].visited = true;
+    grid[cornerR][cornerC].isSide = true;
+    openWallBetween(cornerR, cornerC, guardR, guardC);
+
+    const startR = entrySide === 'bottom' ? rows - 1 : 0;
+    const startC = entrySide === 'right' ? cols - 1 : 0;
+    const stack = [[startR, startC]];
+    grid[startR][startC].visited = true;
+    while (stack.length > 0) {
+      const [r, c] = stack[stack.length - 1];
+      const neighbors = [];
+      if (r > 0 && !grid[r - 1][c].visited) neighbors.push([r - 1, c]);
+      if (c < cols - 1 && !grid[r][c + 1].visited) neighbors.push([r, c + 1]);
+      if (r < rows - 1 && !grid[r + 1][c].visited) neighbors.push([r + 1, c]);
+      if (c > 0 && !grid[r][c - 1].visited) neighbors.push([r, c - 1]);
+      if (neighbors.length === 0) {
+        stack.pop();
+      } else {
+        const [nr, nc] = neighbors[Math.floor(rng() * neighbors.length)];
+        openWallBetween(r, c, nr, nc);
+        grid[nr][nc].visited = true;
+        stack.push([nr, nc]);
+      }
+    }
+
+    // Add strategic loop openings (~14% of walls) outside the sealed goal corner so multiple routes lead up to the Boss guard cell
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        if (grid[r][c].isSide) continue;
+      if (sideGuardCell && r === sideGuardCell.r && c === sideGuardCell.c) continue;
+        if (r + 1 < rows && !grid[r + 1][c].isSide && grid[r][c].bottom && rng() < 0.14) openWallBetween(r, c, r + 1, c);
+        if (c + 1 < cols && !grid[r][c + 1].isSide && grid[r][c].right && rng() < 0.14) openWallBetween(r, c, r, c + 1);
+      }
+    }
+  } else {
+    const startR = entrySide === 'bottom' ? rows - 1 : 0;
+    const startC = entrySide === 'right' ? cols - 1 : 0;
+    const stack = [[startR, startC]];
+    grid[startR][startC].visited = true;
+    while (stack.length > 0) {
+      const [r, c] = stack[stack.length - 1];
+      const neighbors = [];
+      if (r > 0 && !grid[r - 1][c].visited) neighbors.push([r - 1, c]);
+      if (c < cols - 1 && !grid[r][c + 1].visited) neighbors.push([r, c + 1]);
+      if (r < rows - 1 && !grid[r + 1][c].visited) neighbors.push([r + 1, c]);
+      if (c > 0 && !grid[r][c - 1].visited) neighbors.push([r, c - 1]);
+      if (neighbors.length === 0) {
+        stack.pop();
+      } else {
+        const [nr, nc] = neighbors[Math.floor(rng() * neighbors.length)];
+        openWallBetween(r, c, nr, nc);
+        grid[nr][nc].visited = true;
+        stack.push([nr, nc]);
+      }
+    }
+
+    // In Boss mode, connect the dead-end corridor's entry to the main maze so the mini character can walk in from the bottom entrance while keeping Rescue in a dead-end behind Boss
+    if (connectSideToMain && sidePocket.length >= 2) {
+      let connected = false;
+      for (let i = 0; i < sidePocket.length - 1 && !connected; i += 1) {
+        const [pr, pc] = sidePocket[i];
+        const mainAdj = [
+          [pr - 1, pc],
+          [pr + 1, pc],
+          [pr, pc - 1],
+          [pr, pc + 1],
+        ].filter(([nr, nc]) => nr >= 0 && nr < rows && nc >= 0 && nc < cols && !grid[nr][nc].isSide);
+        if (mainAdj.length > 0) {
+          const [nr, nc] = mainAdj[Math.floor(rng() * mainAdj.length)];
+          openWallBetween(pr, pc, nr, nc);
+          connected = true;
+        }
       }
     }
   }
 
   const span = entrySide === 'top' || entrySide === 'bottom' ? cols : rows;
-  if (singleWideFrontGate) {
-    const idx = Math.floor(span / 2);
+  if (mazeStyle === 'spiral_multi' || singleWideFrontGate) {
+    const idx = mazeStyle === 'spiral_multi' ? spiralGateIdx : Math.floor(span / 2);
     if (entrySide === 'bottom' && !grid[rows - 1][idx].isSide) grid[rows - 1][idx].bottom = false;
     else if (entrySide === 'top' && !grid[0][idx].isSide) grid[0][idx].top = false;
     else if (entrySide === 'left' && !grid[idx][0].isSide) grid[idx][0].left = false;
@@ -408,7 +547,16 @@ function generateMazeData({ left, top, width, height, cols, rows, entrySide, ite
       }
     : null;
 
-  return { left, top, width, height, cols, rows, cellW, cellH, wallSegments, itemCells, bossCell };
+  let entrancePoint = { x: left + width / 2, y: top + height + 10 };
+  if (mazeStyle === 'spiral_multi' || singleWideFrontGate) {
+    const idx = mazeStyle === 'spiral_multi' ? spiralGateIdx : Math.floor(span / 2);
+    if (entrySide === 'bottom') entrancePoint = { x: left + (idx + 0.5) * cellW, y: top + height + 14 };
+    else if (entrySide === 'top') entrancePoint = { x: left + (idx + 0.5) * cellW, y: top - 14 };
+    else if (entrySide === 'left') entrancePoint = { x: left - 14, y: top + (idx + 0.5) * cellH };
+    else entrancePoint = { x: left + width + 14, y: top + (idx + 0.5) * cellH };
+  }
+
+  return { left, top, width, height, cols, rows, cellW, cellH, wallSegments, itemCells, bossCell, entrancePoint };
 }
 
 function pointToSegmentDistSq(px, py, x1, y1, x2, y2) {
@@ -441,27 +589,34 @@ function resolveMazeMove(x0, y0, tx, ty, wallSegments, radius) {
   const dx = tx - x0;
   const dy = ty - y0;
   const dist = Math.hypot(dx, dy);
-  if (dist < 0.01) return { x: x0, y: y0, hit: false };
-  const steps = Math.max(1, Math.ceil(dist / 4));
+  if (dist < 0.01) return { x: x0, y: y0, hit: false, trail: [] };
+  const steps = Math.max(1, Math.ceil(dist / 2));
+  const stepX = dx / steps;
+  const stepY = dy / steps;
   let curX = x0;
   let curY = y0;
   let hit = false;
+  const trail = [];
   for (let s = 1; s <= steps; s += 1) {
-    const nx = x0 + (dx * s) / steps;
-    const ny = y0 + (dy * s) / steps;
+    const nx = curX + stepX;
+    const ny = curY + stepY;
     if (!isStepBlocked(curX, curY, nx, ny, wallSegments, radius)) {
       curX = nx;
       curY = ny;
     } else {
       hit = true;
-      if (Math.abs(nx - curX) > 0.05 && !isStepBlocked(curX, curY, nx, curY, wallSegments, radius)) {
+      if (Math.abs(stepX) > 0.05 && !isStepBlocked(curX, curY, nx, curY, wallSegments, radius)) {
         curX = nx;
-      } else if (Math.abs(ny - curY) > 0.05 && !isStepBlocked(curX, curY, curX, ny, wallSegments, radius)) {
+      } else if (Math.abs(stepY) > 0.05 && !isStepBlocked(curX, curY, curX, ny, wallSegments, radius)) {
         curY = ny;
       }
     }
+    const prev = trail[trail.length - 1];
+    if (!prev || Math.hypot(curX - prev.x, curY - prev.y) >= 3) {
+      trail.push({ x: curX, y: curY });
+    }
   }
-  return { x: curX, y: curY, hit };
+  return { x: curX, y: curY, hit, trail };
 }
 
 const DEFAULT_ITEMS = [
@@ -606,9 +761,9 @@ async function playMarioDeathSound() {
 export default function StringItemFetch({
   is916Mode,
   setIs916Mode,
-  fixedMode = 'transform',
+  fixedMode = 'rescue',
   featureTitle = 'Nối Dây Biến Hình',
-  featureSubtitle = 'Kéo dây qua mê cung để lấy vật phẩm & biến hình',
+  featureSubtitle = 'Kéo dây tìm đường cứu nhân vật, né cạm bẫy (3 máu)',
   storageNamespace = 'string_item_fetch',
 }) {
   const storageKeys = useMemo(
@@ -640,18 +795,49 @@ export default function StringItemFetch({
   const gameMode = fixedMode;
 
   // Base character, special assets & items
-  const [baseCharImg, setBaseCharImg] = useState(heroImg);
-  const [miniCharImg, setMiniCharImg] = useState(null);
-  const [defeatedCharImg, setDefeatedCharImg] = useState(null);
-  const [rescueTargetImg, setRescueTargetImg] = useState(null);
-  const [bossImg, setBossImg] = useState(null);
-  const [winImg, setWinImg] = useState(null);
-  const [loseImg, setLoseImg] = useState(null);
+  const isRescueDefaults = gameMode === 'rescue';
+  const [singlePresetIds, setSinglePresetIds] = useState(() => initialMeta.singlePresetIds ?? {});
+  const [baseCharImg, setBaseCharImg] = useState(() => {
+    const pid = initialMeta.singlePresetIds?.base_char;
+    if (pid && mazeRescueByName[pid]) return mazeRescueByName[pid];
+    return isRescueDefaults ? mrHeroBase : heroImg;
+  });
+  const [miniCharImg, setMiniCharImg] = useState(() => {
+    const pid = initialMeta.singlePresetIds?.mini_char;
+    if (pid && mazeRescueByName[pid]) return mazeRescueByName[pid];
+    return isRescueDefaults ? mrHeroMini : null;
+  });
+  const [defeatedCharImg, setDefeatedCharImg] = useState(() => {
+    const pid = initialMeta.singlePresetIds?.defeated_char;
+    if (pid && mazeRescueByName[pid]) return mazeRescueByName[pid];
+    return isRescueDefaults ? mrHeroDefeated : null;
+  });
+  const [rescueTargetImg, setRescueTargetImg] = useState(() => {
+    const pid = initialMeta.singlePresetIds?.rescue_target;
+    if (pid && mazeRescueByName[pid]) return mazeRescueByName[pid];
+    return isRescueDefaults ? mrRescueBunny : null;
+  });
+  const [bossImg, setBossImg] = useState(isRescueDefaults ? mrBossOgre : null);
+  const [winImg, setWinImg] = useState(() => {
+    const pid = initialMeta.singlePresetIds?.win_img;
+    if (pid && mazeRescueByName[pid]) return mazeRescueByName[pid];
+    return isRescueDefaults ? mrOutcomeWin : null;
+  });
+  const [loseImg, setLoseImg] = useState(isRescueDefaults ? mrOutcomeLose : null);
   const [baseCharSize, setBaseCharSize] = useState({ w: 600, h: 900 });
-  const [items, setItems] = useState(() =>
-    Array.isArray(initialMeta.items) && initialMeta.items.length >= 2 ? initialMeta.items : DEFAULT_ITEMS
-  );
-  const [itemImgUrls, setItemImgUrls] = useState({}); // { [id]: url }
+  const [items, setItems] = useState(() => {
+    if (Array.isArray(initialMeta.items) && initialMeta.items.length >= 1) return initialMeta.items;
+    return isRescueDefaults ? DEFAULT_RESCUE_ITEMS : DEFAULT_ITEMS;
+  });
+  const [itemImgUrls, setItemImgUrls] = useState(() => {
+    if (!isRescueDefaults) return {};
+    const out = { ...DEFAULT_RESCUE_ITEM_IMGS };
+    const savedItemPresets = initialMeta.itemPresetIds ?? {};
+    Object.entries(savedItemPresets).forEach(([id, pid]) => {
+      if (pid && mazeRescueByName[pid]) out[id] = mazeRescueByName[pid];
+    });
+    return out;
+  }); // { [id]: url }
   const [resultCharUrls, setResultCharUrls] = useState({}); // { [id]: url }
   const [activeResultItemId, setActiveResultItemId] = useState(null);
 
@@ -670,6 +856,7 @@ export default function StringItemFetch({
   const [enableMaze, setEnableMaze] = useState(initialMeta.enableMaze ?? true);
   const [mazeBox, setMazeBox] = useState(initialMeta.mazeBox ?? DEFAULT_MAZE_BOX);
   const [mazeDifficulty, setMazeDifficulty] = useState(initialMeta.mazeDifficulty ?? 'medium'); // 'easy' | 'medium' | 'hard'
+  const [mazeStyle, setMazeStyle] = useState(initialMeta.mazeStyle ?? 'side_gate'); // 'normal' | 'side_gate' | 'spiral_multi'
   const [mazeSeed, setMazeSeed] = useState(initialMeta.mazeSeed ?? 1);
   const [mazeWallColor, setMazeWallColor] = useState(initialMeta.mazeWallColor ?? '#1e293b');
   const [mazeWallWidth, setMazeWallWidth] = useState(initialMeta.mazeWallWidth ?? 6);
@@ -689,6 +876,8 @@ export default function StringItemFetch({
   const [stageArrangeMode, setStageArrangeMode] = useState(true);
   const [heartScalePct, setHeartScalePct] = useState(initialMeta.heartScalePct ?? 100);
   const [miniCharScalePct, setMiniCharScalePct] = useState(initialMeta.miniCharScalePct ?? 100);
+  const [outcomePos, setOutcomePos] = useState(initialMeta.outcomePos ?? null);
+  const [outcomeScalePct, setOutcomeScalePct] = useState(initialMeta.outcomeScalePct ?? 100);
   const [editBarPos, setEditBarPos] = useState(initialMeta.editBarPos ?? 'top');
   const [wireColor, setWireColor] = useState(initialMeta.wireColor ?? '#dc2626');
   const [wireWidth, setWireWidth] = useState(initialMeta.wireWidth ?? 3);
@@ -704,6 +893,18 @@ export default function StringItemFetch({
   const [handType, setHandType] = useState(initialMeta.handType ?? 'finger');
   const [handSize, setHandSize] = useState(initialMeta.handSize ?? 75);
   const [handTilt, setHandTilt] = useState(initialMeta.handTilt ?? 0);
+  const [pencilCursorEnabled, setPencilCursorEnabled] = useState(initialMeta.pencilCursorEnabled ?? true);
+  const [pencilSize, setPencilSize] = useState(initialMeta.pencilSize ?? 64);
+  const [pencilAngle, setPencilAngle] = useState(initialMeta.pencilAngle ?? 0);
+  const [previewPencilVisible, setPreviewPencilVisible] = useState(false);
+  const pencilPreviewTimerRef = useRef(null);
+  const triggerPencilPreview = useCallback(() => {
+    setPreviewPencilVisible(true);
+    if (pencilPreviewTimerRef.current) clearTimeout(pencilPreviewTimerRef.current);
+    pencilPreviewTimerRef.current = setTimeout(() => {
+      setPreviewPencilVisible(false);
+    }, 3000);
+  }, []);
   const [tipX] = useState(initialMeta.tipX ?? 0);
   const [tipY] = useState(initialMeta.tipY ?? 50);
   const [customHandUrl, setCustomHandUrl] = useState(null);
@@ -723,12 +924,46 @@ export default function StringItemFetch({
     if (handPreviewTimerRef.current) clearTimeout(handPreviewTimerRef.current);
   }, []);
 
+  useEffect(() => {
+    if (is916Mode) {
+      setEditingTarget(null);
+      setSelectedSlotId(null);
+    }
+  }, [is916Mode]);
+
   // Gameplay state
   const [collectedIds, setCollectedIds] = useState([]);
   const [hearts, setHearts] = useState(3);
+  const [showRescueTarget, setShowRescueTarget] = useState(initialMeta.showRescueTarget ?? true);
   const [playerLv, setPlayerLv] = useState(0);
-  const [lvCharSlots, setLvCharSlots] = useState(() => initialMeta.lvCharSlots ?? ['lv1', 'lv2', 'lv3']);
-  const [lvCharUrls, setLvCharUrls] = useState({});
+  const [lvCharSlots, setLvCharSlots] = useState(() => initialMeta.lvCharSlots ?? ['lv1', 'lv2', 'lv3', 'lv4', 'lv5']);
+  const [lvCharPresetIds, setLvCharPresetIds] = useState(() => initialMeta.lvCharPresetIds ?? {});
+  const [itemPresetIds, setItemPresetIds] = useState(() => initialMeta.itemPresetIds ?? {});
+  const [lvCharUrls, setLvCharUrls] = useState(() => {
+    if (gameMode !== 'rescue') return {};
+    const out = { ...DEFAULT_RESCUE_LV_IMGS };
+    const savedSlots = initialMeta.lvCharSlots ?? ['lv1', 'lv2', 'lv3', 'lv4', 'lv5'];
+    const savedPresets = initialMeta.lvCharPresetIds ?? {};
+    savedSlots.forEach((lvId, idx) => {
+      const pid = savedPresets[lvId];
+      if (pid && mazeRescueByName[pid]) out[lvId] = mazeRescueByName[pid];
+      else if (!out[lvId] && RESCUE_LV_PRESETS[idx]) out[lvId] = RESCUE_LV_PRESETS[idx];
+    });
+    return out;
+  });
+  const [presetPickerTarget, setPresetPickerTarget] = useState(null); // null | { scope: 'item' | 'lv', id: string, top: number, left: number }
+  const openPresetPicker = (e, scope, id) => {
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const popW = 240;
+    const popH = 260;
+    const left = Math.max(8, Math.min(window.innerWidth - popW - 8, rect.left));
+    const top = rect.bottom + 6 + popH > window.innerHeight ? Math.max(8, rect.top - popH - 6) : rect.bottom + 6;
+    setPresetPickerTarget((cur) =>
+      cur?.scope === scope && cur?.id === id ? null : { scope, id, top, left }
+    );
+  };
+  const [syncSameTypeImages, setSyncSameTypeImages] = useState(initialMeta.syncSameTypeImages ?? true);
   const [heartPos, setHeartPos] = useState(initialMeta.heartPos ?? { x: 86, y: 30 });
   const [miniBossPos, setMiniBossPos] = useState(null); // null -> maze entrance in boss mode
   const [bossWalkAnim, setBossWalkAnim] = useState(null); // null | { x, y, wireSlice }
@@ -744,12 +979,14 @@ export default function StringItemFetch({
   const [feedbackBadge, setFeedbackBadge] = useState(null); // { kind: 'correct' | 'wrong', x, y, key }
   const [cursorStage, setCursorStage] = useState(null);
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta.pcStageRotation ?? 0);
+  const [isPortraitStage, setIsPortraitStage] = useState(true);
   const [mobileTab, setMobileTab] = useState('play');
 
   const stageWrapRef = useRef(null);
   const stageBoardRef = useRef(null);
   const handCanvasRef = useRef(null);
   const animRef = useRef(0);
+  const drawCancelRef = useRef(null);
   const [stageScale, setStageScale] = useState(1);
 
   // Load persisted images from IndexedDB
@@ -817,6 +1054,8 @@ export default function StringItemFetch({
           enableMaze,
           mazeBox,
           mazeDifficulty,
+    mazeStyle,
+          mazeStyle,
           mazeSeed,
           mazeWallColor,
           mazeWallWidth,
@@ -835,12 +1074,26 @@ export default function StringItemFetch({
           heartPos,
           heartScalePct,
           miniCharScalePct,
+          outcomePos,
+          outcomeScalePct,
           lvCharSlots,
+    lvCharPresetIds,
+    itemPresetIds,
+          lvCharPresetIds,
+          itemPresetIds,
+          singlePresetIds,
+    showRescueTarget,
+    syncSameTypeImages,
+          showRescueTarget,
+          syncSameTypeImages,
           handType,
           handSize,
           handTilt,
           tipX,
           tipY,
+          pencilCursorEnabled,
+          pencilSize,
+          pencilAngle,
           pcStageRotation,
         })
       );
@@ -859,6 +1112,8 @@ export default function StringItemFetch({
     rowOffsetY,
     itemGap,
     customItemPositions,
+    singlePresetIds,
+    showRescueTarget,
     enableMaze,
     mazeBox,
     mazeDifficulty,
@@ -880,12 +1135,17 @@ export default function StringItemFetch({
     heartPos,
     heartScalePct,
     miniCharScalePct,
+    outcomePos,
+    outcomeScalePct,
     lvCharSlots,
     handType,
     handSize,
     handTilt,
     tipX,
     tipY,
+    pencilCursorEnabled,
+    pencilSize,
+    pencilAngle,
     pcStageRotation,
     storageKeys.meta,
   ]);
@@ -913,12 +1173,15 @@ export default function StringItemFetch({
     return null;
   }, [gameMode, playerLv, lvCharSlots, lvCharUrls]);
 
+  const isArrangingAll = !is916Mode && stageArrangeMode;
   const activeCharSrc =
-    gameOutcome === 'lose' && defeatedCharImg
-      ? defeatedCharImg
-      : (gameMode === 'rescue' && activeLvCharUrl)
-        ? activeLvCharUrl
-        : (activeResultItemId && resultCharUrls[activeResultItemId]) || baseCharImg;
+    !isArrangingAll && gameOutcome === 'win' && winImg
+      ? winImg
+      : !isArrangingAll && gameOutcome === 'lose' && defeatedCharImg
+        ? defeatedCharImg
+        : !isArrangingAll && gameMode === 'rescue' && activeLvCharUrl
+          ? activeLvCharUrl
+          : (!isArrangingAll && activeResultItemId && resultCharUrls[activeResultItemId]) || baseCharImg;
   useEffect(() => {
     let cancelled = false;
     const img = new Image();
@@ -940,10 +1203,11 @@ export default function StringItemFetch({
     const updateScale = () => {
       if (!stageWrapRef.current) return;
       const rect = stageWrapRef.current.getBoundingClientRect();
-      const rawW = rect.width || window.innerWidth;
-      const rawH = rect.height || window.innerHeight;
+      const rawW = is916Mode ? (window.visualViewport?.width || window.innerWidth || rect.width) : (rect.width || window.innerWidth);
+      const rawH = is916Mode ? (window.visualViewport?.height || window.innerHeight || rect.height) : (rect.height || window.innerHeight);
       const pad = is916Mode ? 12 : 28;
-      const portraitMode = pcStageRotation === 0 || pcStageRotation === 180;
+      const portraitMode = is916Mode ? rawH > rawW : (pcStageRotation === 0 || pcStageRotation === 180);
+      setIsPortraitStage(portraitMode);
       const baseW = portraitMode ? 540 : 960;
       const baseH = portraitMode ? 960 : 540;
       const scale = Math.min((rawW - pad) / baseW, (rawH - pad) / baseH);
@@ -972,6 +1236,7 @@ export default function StringItemFetch({
   }, []);
 
   const resetGame = useCallback(() => {
+    drawCancelRef.current?.();
     cancelAnimationFrame(animRef.current);
     cancelAnimationFrame(shatterAnimRef.current);
     setPullAnim(null);
@@ -991,15 +1256,75 @@ export default function StringItemFetch({
     setCharPopState(null);
   }, []);
 
+  const resetImagesToDefault = useCallback(() => {
+    const keysToClear = [
+      storageKeys.baseChar,
+      storageKeys.miniChar,
+      storageKeys.defeatedChar,
+      storageKeys.rescue,
+      storageKeys.boss,
+      storageKeys.win,
+      storageKeys.lose,
+    ];
+    items.forEach((it) => {
+      keysToClear.push(storageKeys.itemImg(it.id), storageKeys.resultChar(it.id));
+    });
+    lvCharSlots.forEach((lvId) => {
+      keysToClear.push(`${storageNamespace || 'string_item_fetch'}_lv_char_${lvId}`);
+    });
+    keysToClear.forEach((k) => removeLocalImage(k));
+
+    if (gameMode === 'rescue') {
+      setBaseCharImg(mrHeroBase);
+      setMiniCharImg(mrHeroMini);
+      setDefeatedCharImg(mrHeroDefeated);
+      setRescueTargetImg(mrRescueBunny);
+      setBossImg(mrBossOgre);
+      setWinImg(mrOutcomeWin);
+      setLoseImg(mrOutcomeLose);
+      setItems(DEFAULT_RESCUE_ITEMS);
+      setItemImgUrls({ ...DEFAULT_RESCUE_ITEM_IMGS });
+      setLvCharSlots(['lv1', 'lv2', 'lv3', 'lv4', 'lv5']);
+      setLvCharPresetIds({});
+      setItemPresetIds({});
+      setLvCharUrls({ ...DEFAULT_RESCUE_LV_IMGS });
+    } else {
+      setBaseCharImg(heroImg);
+      setMiniCharImg(null);
+      setDefeatedCharImg(null);
+      setRescueTargetImg(null);
+      setBossImg(null);
+      setWinImg(null);
+      setLoseImg(null);
+      setItemImgUrls({});
+      setResultCharUrls({});
+    }
+    setActiveResultItemId(null);
+  }, [gameMode, items, lvCharSlots, storageKeys, storageNamespace]);
+
   const handleUploadLvChar = async (lvId, file) => {
     if (!file) return;
     const url = await saveLocalImage(`${storageNamespace || 'string_item_fetch'}_lv_char_${lvId}`, file);
-    if (url) setLvCharUrls((prev) => ({ ...prev, [lvId]: url }));
+    if (url) {
+      setLvCharPresetIds((prev) => {
+        const next = { ...prev };
+        delete next[lvId];
+        return next;
+      });
+      setLvCharUrls((prev) => ({ ...prev, [lvId]: url }));
+    }
   };
 
   const handleAddLvCharSlot = () => {
     const newId = `lv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setLvCharSlots((prev) => [...prev, newId]);
+    setLvCharSlots((prev) => {
+      const idx = prev.length;
+      if (gameMode === 'rescue') {
+        const presetUrl = RESCUE_LV_PRESETS[idx % RESCUE_LV_PRESETS.length];
+        setLvCharUrls((u) => ({ ...u, [newId]: presetUrl }));
+      }
+      return [...prev, newId];
+    });
   };
 
   const handleRemoveLvCharSlot = (lvId) => {
@@ -1013,10 +1338,31 @@ export default function StringItemFetch({
   };
 
   const handleAddItem = (kindOverride) => {
+    const newId = `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const kind = kindOverride || (gameMode === 'rescue' ? 'penalty' : 'reward');
     setItems((prev) => {
       const nextNum = prev.length + 1;
-      const newId = `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const kind = kindOverride || (gameMode === 'rescue' ? 'penalty' : 'reward');
+      const sameKindCount = prev.filter((x) => (kind === 'penalty' ? x.kind !== 'boss' && x.kind !== 'reward' : x.kind === kind)).length;
+      if (gameMode === 'rescue') {
+        const presetPool =
+          kind === 'boss'
+            ? RESCUE_BOSS_PRESETS
+            : kind === 'reward'
+              ? RESCUE_REWARD_PRESETS
+              : RESCUE_TRAP_PRESETS;
+        const newSubType = kind === 'boss' ? null : kind === 'reward' ? 'reward_lv' : 'trap_hp';
+        const existingPeer = newSubType
+          ? prev.find((x) => getRescueSubType(x) === newSubType && itemImgUrls[x.id])
+          : null;
+        const presetUrl = existingPeer
+          ? itemImgUrls[existingPeer.id]
+          : (newSubType && DEFAULT_SUBTYPE_IMGS[newSubType]) || presetPool[sameKindCount % presetPool.length];
+        if (presetUrl) setItemImgUrls((u) => ({ ...u, [newId]: presetUrl }));
+        const nextPid = existingPeer
+          ? itemPresetIds[existingPeer.id]
+          : (newSubType ? DEFAULT_SUBTYPE_PRESET_IDS[newSubType] : null);
+        if (nextPid) setItemPresetIds((u) => ({ ...u, [newId]: nextPid }));
+      }
       const label =
         kind === 'boss'
           ? `Boss ${nextNum}`
@@ -1025,7 +1371,7 @@ export default function StringItemFetch({
             : gameMode === 'boss'
               ? `Nâng cấp ${nextNum}`
               : `Vật phẩm ${nextNum}`;
-      return [...prev, { id: newId, label, kind, ...(kind === 'boss' ? { requiredLv: 1 } : {}) }];
+      return [...prev, { id: newId, label, kind, ...(kind === 'boss' ? { requiredLv: 3 } : {}) }];
     });
   };
 
@@ -1076,7 +1422,7 @@ export default function StringItemFetch({
 
     const mazeSlotCount =
       gameMode === 'rescue' || gameMode === 'boss'
-        ? items.length + 1
+        ? items.length + (showRescueTarget ? 1 : 0)
         : items.length;
 
     return generateMazeData({
@@ -1091,8 +1437,9 @@ export default function StringItemFetch({
       seed: mazeSeed,
       connectSideToMain: gameMode === 'boss',
       singleWideFrontGate: gameMode === 'rescue',
+      mazeStyle,
     });
-  }, [enableMaze, mazeBox, mazeDifficulty, mazeSeed, items.length, gameMode, charOffsetX, charOffsetY]);
+  }, [enableMaze, mazeBox, mazeDifficulty, mazeStyle, mazeSeed, items.length, showRescueTarget, gameMode, charOffsetX, charOffsetY]);
 
   const stageLayout = useMemo(() => {
     const fitScale = Math.min(280 / Math.max(1, baseCharSize.w), 340 / Math.max(1, baseCharSize.h)) * (charScalePct / 100);
@@ -1114,12 +1461,7 @@ export default function StringItemFetch({
       item: it,
       slotRole: gameMode === 'rescue' ? (it.kind === 'boss' ? 'boss' : it.kind === 'reward' ? 'reward' : 'trap') : gameMode === 'boss' ? 'upgrade' : 'transform',
     }));
-    if (gameMode === 'rescue') {
-      displayEntries.push({
-        item: { id: '__rescue__', label: 'Rescue', kind: 'rescue' },
-        slotRole: 'rescue',
-      });
-    } else if (gameMode === 'boss') {
+    if ((gameMode === 'rescue' || gameMode === 'boss') && showRescueTarget) {
       displayEntries.push({
         item: { id: '__rescue__', label: 'Rescue', kind: 'rescue' },
         slotRole: 'rescue',
@@ -1127,24 +1469,64 @@ export default function StringItemFetch({
     }
 
     if (enableMaze && mazeData) {
-      const maxCell = Math.min(mazeData.cellW, mazeData.cellH) * 0.78;
-      const size = Math.min(baseItemSize, maxCell);
+      const cellFit = Math.min(mazeData.cellW, mazeData.cellH) * 0.94;
+      const size = Math.max(18, cellFit * (itemScalePct / 100));
+      const occupied = new Set();
+      const cellKey = (r, c) => `${r},${c}`;
+      const isValidCell = (cell) =>
+        cell && cell.r >= 0 && cell.r < mazeData.rows && cell.c >= 0 && cell.c < mazeData.cols;
+
+      const resolvedCells = new Array(displayEntries.length).fill(null);
+      // 1. Reserve all explicitly positioned custom cells first
       displayEntries.forEach((entry, idx) => {
-        const it = entry.item;
-        const baseCell =
+        const custom = mazeCustomCells[entry.item.id];
+        if (isValidCell(custom)) {
+          resolvedCells[idx] = { r: custom.r, c: custom.c };
+          occupied.add(cellKey(custom.r, custom.c));
+        }
+      });
+
+      const pickFreeCell = (preferred) => {
+        if (isValidCell(preferred) && !occupied.has(cellKey(preferred.r, preferred.c))) {
+          return { r: preferred.r, c: preferred.c };
+        }
+        for (const cand of mazeData.itemCells) {
+          if (isValidCell(cand) && !occupied.has(cellKey(cand.r, cand.c))) {
+            return { r: cand.r, c: cand.c };
+          }
+        }
+        for (let rr = 0; rr < mazeData.rows; rr += 1) {
+          for (let cc = 0; cc < mazeData.cols; cc += 1) {
+            if (!occupied.has(cellKey(rr, cc))) {
+              return { r: rr, c: cc };
+            }
+          }
+        }
+        return preferred || mazeData.itemCells[0] || { r: 0, c: 0 };
+      };
+
+      // 2. Place remaining entries without overlapping any custom or already-placed cell
+      let placedRescueBoss = false;
+      displayEntries.forEach((entry, idx) => {
+        if (resolvedCells[idx]) return;
+        let preferred =
           entry.slotRole === 'rescue'
             ? mazeData.itemCells[mazeData.itemCells.length - 1]
             : mazeData.itemCells[idx];
-        if (!baseCell) return;
-        const custom = mazeCustomCells[it.id];
-        const useCustom =
-          custom &&
-          custom.r >= 0 &&
-          custom.r < mazeData.rows &&
-          custom.c >= 0 &&
-          custom.c < mazeData.cols;
-        const r = useCustom ? custom.r : baseCell.r;
-        const c = useCustom ? custom.c : baseCell.c;
+        if (gameMode === 'rescue' && entry.slotRole === 'boss' && !placedRescueBoss && mazeData.bossCell) {
+          preferred = mazeData.bossCell;
+          placedRescueBoss = true;
+        }
+        const chosen = pickFreeCell(preferred);
+        resolvedCells[idx] = chosen;
+        occupied.add(cellKey(chosen.r, chosen.c));
+      });
+
+      displayEntries.forEach((entry, idx) => {
+        const it = entry.item;
+        const pos = resolvedCells[idx];
+        if (!pos) return;
+        const { r, c } = pos;
         const cx = mazeData.left + (c + 0.5) * mazeData.cellW;
         const cy = mazeData.top + (r + 0.5) * mazeData.cellH;
         itemSlots.push({
@@ -1296,8 +1678,6 @@ export default function StringItemFetch({
     gameMode,
   ]);
 
-  const isPortraitStage = pcStageRotation === 0 || pcStageRotation === 180;
-
   const toStageCoords = useCallback(
     (clientX, clientY) => {
       const rect = stageBoardRef.current?.getBoundingClientRect();
@@ -1315,16 +1695,18 @@ export default function StringItemFetch({
   const findSlotAtPoint = useCallback(
     (pt) => {
       const inMaze = Boolean(enableMaze && mazeData);
-      const padX = inMaze ? 4 : 14;
-      const padY = inMaze ? 4 : 12;
+      const padX = inMaze ? 0 : 14;
+      const padY = inMaze ? 0 : 12;
+      const mazeHitR = inMaze ? Math.min(mazeData.cellW, mazeData.cellH) * 0.3 : 0;
       const matches = stageLayout.itemSlots.filter((s) => {
         if (s.slotRole === 'boss' && bossDefeated) return false;
         if (collectedIds.includes(s.item.id)) return false;
-        const inBox =
-          pt.x >= s.x - padX &&
-          pt.x <= s.x + s.w + padX &&
-          pt.y >= s.y - padY &&
-          pt.y <= s.y + s.h + padY;
+        const inBox = inMaze
+          ? Math.hypot(pt.x - s.cx, pt.y - s.cy) <= mazeHitR
+          : pt.x >= s.x - padX &&
+            pt.x <= s.x + s.w + padX &&
+            pt.y >= s.y - padY &&
+            pt.y <= s.y + s.h + padY;
         if (!inBox) return false;
         if (inMaze) {
           const blockedByWall = mazeData.wallSegments.some((w) =>
@@ -1441,7 +1823,7 @@ export default function StringItemFetch({
     (bossSlot, wirePoints, tipPt, extraCollectedIds = [], walkLvDelta = 0) => {
       const allCollected = new Set([...collectedIds, ...extraCollectedIds]);
       const upgradeCount = Array.from(allCollected).filter((id) => id !== '__boss__' && id !== '__rescue__').length;
-      const reqLv = Math.max(0, Number(bossSlot.item?.requiredLv ?? 1));
+      const reqLv = Math.max(0, Number(bossSlot.item?.requiredLv ?? 3));
       const effectiveLv = playerLv + walkLvDelta;
       const canWin =
         gameMode === 'boss'
@@ -1477,6 +1859,9 @@ export default function StringItemFetch({
         } else {
           const nextHearts = Math.max(0, hearts - 1);
           setHearts(nextHearts);
+          setCollectedIds([]);
+          setBossDefeated(false);
+          setPlayerLv(0);
           triggerHeartShatter(nextHearts);
           setCharPopState('penalty');
           if (wrongFx.icon) {
@@ -1532,18 +1917,26 @@ export default function StringItemFetch({
           return;
         }
         setBattleAnim(null);
-        setMiniBossPos(null);
-        setPlayerLv((lv) => Math.max(0, lv - 1));
-        const nextHearts = Math.max(0, hearts - 1);
-        setHearts(nextHearts);
-        triggerHeartShatter(nextHearts);
+        const eff = trapSlot.item?.trapEffect || 'hp';
+        let nextHearts = hearts;
+        if (eff === 'lv') {
+          setPlayerLv((lv) => Math.max(0, lv - 1));
+          if (soundEnabled) playFeedbackTone('wrong');
+        } else {
+          setMiniBossPos(null);
+          setCollectedIds([]);
+          setPlayerLv(0);
+          nextHearts = Math.max(0, hearts - 1);
+          setHearts(nextHearts);
+          triggerHeartShatter(nextHearts);
+          if (soundEnabled) {
+            if (nextHearts <= 0) playMarioDeathSound();
+            else playFeedbackTone('wrong');
+          }
+        }
         setCharPopState('penalty');
         if (wrongFx.icon) {
           setFeedbackBadge({ kind: 'wrong', x: trapSlot.cx, y: trapSlot.cy, key: Date.now() });
-        }
-        if (soundEnabled) {
-          if (nextHearts <= 0) playMarioDeathSound();
-          else playFeedbackTone('wrong');
         }
         const retractStart = performance.now();
         const retractStep = (rNow) => {
@@ -1555,7 +1948,7 @@ export default function StringItemFetch({
           }
           setPullAnim(null);
           setCharPopState(null);
-          if (nextHearts <= 0) {
+          if (eff !== 'lv' && nextHearts <= 0) {
             setTimeout(() => setGameOutcome('lose'), 420);
           }
           setTimeout(() => {
@@ -1610,16 +2003,160 @@ export default function StringItemFetch({
       const sampler = buildPathSampler(wirePoints);
       if (sampler.totalLen < 6) return;
       const pathLenFactor = Math.max(40, sampler.totalLen) / 260;
-      const walkMs = Math.max(140, Math.round(pullDurationMs * pathLenFactor));
+      const walkMs = Math.max(280, Math.round(pullDurationMs * pathLenFactor * 1.9));
       let lastNow = performance.now();
       let walkedMs = 0;
       let pausedUntil = 0;
       let walkLvDelta = 0;
+      let currentHearts = hearts;
+      let trapExplosion = null;
+      let bossFight = null;
+      let bossBeatenInWalk = false;
       const collectedInWalk = new Set();
 
       const step = (now) => {
         const dt = Math.max(0, Math.min(50, now - lastNow));
         lastNow = now;
+        if (trapExplosion) {
+          const el = now - trapExplosion.start;
+          if (el < trapExplosion.dur) {
+            setBattleAnim({
+              x: trapExplosion.slot.cx,
+              y: trapExplosion.slot.cy,
+              progress: el / trapExplosion.dur,
+              type: 'explosion',
+            });
+            animRef.current = requestAnimationFrame(step);
+            return;
+          }
+          const hitSlot = trapExplosion.slot;
+          const eff = hitSlot.item?.trapEffect || 'hp';
+          trapExplosion = null;
+          setBattleAnim(null);
+          if (eff === 'lv') {
+            walkLvDelta = Math.max(-playerLv, walkLvDelta - 1);
+            setPlayerLv((lv) => Math.max(0, lv - 1));
+            if (soundEnabled) playFeedbackTone('wrong');
+          } else {
+            currentHearts = Math.max(0, currentHearts - 1);
+            setHearts(currentHearts);
+            triggerHeartShatter(currentHearts);
+            if (soundEnabled) {
+              if (currentHearts <= 0) playMarioDeathSound();
+              else playFeedbackTone('wrong');
+            }
+          }
+          setCharPopState('penalty');
+          if (wrongFx.icon) {
+            setFeedbackBadge({ kind: 'wrong', x: hitSlot.cx, y: hitSlot.cy, key: Date.now() });
+          }
+          setTimeout(() => {
+            setCharPopState(null);
+            setFeedbackBadge((fb) => (fb?.kind === 'wrong' ? null : fb));
+          }, 550);
+          if (eff !== 'lv' && currentHearts <= 0) {
+            setBossWalkAnim(null);
+            setMiniBossPos(null);
+            setCollectedIds([]);
+            setPlayerLv(0);
+            setTimeout(() => setGameOutcome('lose'), 420);
+            return;
+          }
+        }
+        if (bossFight) {
+          const el = now - bossFight.start;
+          if (el < bossFight.dur) {
+            setBattleAnim({
+              x: bossFight.slot.cx,
+              y: bossFight.slot.cy,
+              progress: el / bossFight.dur,
+              type: 'boss',
+            });
+            animRef.current = requestAnimationFrame(step);
+            return;
+          }
+          const bSlot = bossFight.slot;
+          const bSlice = bossFight.walkedSlice;
+          const bPt = bossFight.pt;
+          const bRawT = bossFight.rawT;
+          bossFight = null;
+          setBattleAnim(null);
+
+          const allCollected = new Set([...collectedIds, ...Array.from(collectedInWalk)]);
+          const upgradeCount = Array.from(allCollected).filter((id) => id !== '__boss__' && id !== '__rescue__').length;
+          const reqLv = Math.max(0, Number(bSlot.item?.requiredLv ?? 3));
+          const effectiveLv = playerLv + walkLvDelta;
+          const canWin =
+            gameMode === 'boss'
+              ? upgradeCount >= Math.max(1, items.length)
+              : gameMode === 'rescue'
+                ? effectiveLv >= reqLv
+                : false;
+
+          if (canWin) {
+            bossBeatenInWalk = true;
+            if (gameMode === 'boss') {
+              setBossDefeated(true);
+            } else if (bSlot.item?.id) {
+              setCollectedIds((prev) => (prev.includes(bSlot.item.id) ? prev : [...prev, bSlot.item.id]));
+            }
+            if (correctFx.icon) {
+              setFeedbackBadge({ kind: 'correct', x: bSlot.cx, y: bSlot.cy, key: Date.now() });
+            }
+            if (soundEnabled) playFeedbackTone('correct');
+            setTimeout(() => {
+              setFeedbackBadge((fb) => (fb?.kind === 'correct' ? null : fb));
+            }, 700);
+            if (bRawT >= 0.995) {
+              setBossWalkAnim(null);
+              setMiniBossPos({ x: bSlot.cx, y: bSlot.cy });
+              return;
+            }
+            // Pause briefly after defeating Boss before continuing along remaining path
+            pausedUntil = now + 520;
+            animRef.current = requestAnimationFrame(step);
+            return;
+          } else {
+            // Lost to Boss: deduct 1 heart, reset gifts/lv, retract
+            setBossWalkAnim(null);
+            if (gameMode === 'rescue') setMiniBossPos(null);
+            const nextHearts = Math.max(0, currentHearts - 1);
+            setHearts(nextHearts);
+            setCollectedIds([]);
+            setBossDefeated(false);
+            setPlayerLv(0);
+            triggerHeartShatter(nextHearts);
+            setCharPopState('penalty');
+            if (wrongFx.icon) {
+              setFeedbackBadge({ kind: 'wrong', x: bSlot.cx, y: bSlot.cy, key: Date.now() });
+            }
+            if (soundEnabled) {
+              if (nextHearts <= 0) playMarioDeathSound();
+              else playFeedbackTone('wrong');
+            }
+            const anchor = wirePoints[0] || stageLayout.wireAnchor;
+            const bSampler = buildPathSampler(bSlice.length >= 2 ? bSlice : [anchor, bPt]);
+            const retractStart = performance.now();
+            const retractStep = (rNow) => {
+              const rEl = rNow - retractStart;
+              if (rEl < 200) {
+                setPullAnim({ itemId: null, wireSlice: bSampler.sliceTo(1 - rEl / 200) });
+                animRef.current = requestAnimationFrame(retractStep);
+                return;
+              }
+              setPullAnim(null);
+              setCharPopState(null);
+              if (nextHearts <= 0) {
+                setTimeout(() => setGameOutcome('lose'), 420);
+              }
+            };
+            animRef.current = requestAnimationFrame(retractStep);
+            setTimeout(() => {
+              setFeedbackBadge((fb) => (fb?.kind === 'wrong' ? null : fb));
+            }, 600);
+            return;
+          }
+        }
         if (pausedUntil > now) {
           animRef.current = requestAnimationFrame(step);
           return;
@@ -1637,39 +2174,52 @@ export default function StringItemFetch({
             setCollectedIds((prev) => (prev.includes(hit.item.id) ? prev : [...prev, hit.item.id]));
             if (hit.slotRole === 'upgrade') setActiveResultItemId(hit.item.id);
             if (hit.slotRole === 'reward' && gameMode === 'rescue') {
-              walkLvDelta += 1;
-              setPlayerLv((lv) => lv + 1);
-              setHearts((h) => Math.min(3, h + 1));
+              const rEff = hit.item?.rewardEffect || 'lv';
+              if (rEff === 'hp') {
+                setHearts((h) => Math.min(3, h + 1));
+              } else {
+                walkLvDelta += 1;
+                setPlayerLv((lv) => lv + 1);
+              }
             }
             setCharPopState('reward');
             if (correctFx.icon) {
               setFeedbackBadge({ kind: 'correct', x: hit.cx, y: hit.cy, key: Date.now() });
             }
             if (soundEnabled) playFeedbackTone('correct');
-            pausedUntil = now + 580;
+            pausedUntil = now + 1050;
             setBossWalkAnim({ x: hit.cx, y: hit.cy, wireSlice: walkedSlice });
             setTimeout(() => {
               setCharPopState(null);
               setFeedbackBadge((fb) => (fb?.kind === 'correct' ? null : fb));
-            }, 550);
+            }, 1000);
             if (rawT < 1) {
               animRef.current = requestAnimationFrame(step);
               return;
             }
           } else if (hit.slotRole === 'trap' && !collectedInWalk.has(hit.item.id)) {
+            collectedInWalk.add(hit.item.id);
+            if (rawT < 0.995) {
+              trapExplosion = { start: now, dur: 680, slot: hit };
+              setBossWalkAnim({ x: hit.cx, y: hit.cy, wireSlice: walkedSlice });
+              animRef.current = requestAnimationFrame(step);
+              return;
+            }
             setBossWalkAnim(null);
             setMiniBossPos(null);
             triggerTrapHit(hit, walkedSlice, pt);
             return;
-          } else if (hit.slotRole === 'boss' && (gameMode === 'boss' ? !bossDefeated : !collectedIds.includes(hit.item.id))) {
-            setBossWalkAnim(null);
-            startBossBattle(hit, walkedSlice, pt, Array.from(collectedInWalk), walkLvDelta);
+          } else if (hit.slotRole === 'boss' && !collectedInWalk.has(hit.item.id) && (gameMode === 'boss' ? (!bossDefeated && !bossBeatenInWalk) : !collectedIds.includes(hit.item.id))) {
+            collectedInWalk.add(hit.item.id);
+            bossFight = { start: now, dur: 920, slot: hit, walkedSlice, pt, rawT };
+            setBossWalkAnim({ x: hit.cx, y: hit.cy, wireSlice: walkedSlice });
+            animRef.current = requestAnimationFrame(step);
             return;
-          } else if (hit.slotRole === 'rescue' && gameMode === 'boss' && !bossDefeated) {
+          } else if (hit.slotRole === 'rescue' && gameMode === 'boss' && !bossDefeated && !bossBeatenInWalk) {
             setBossWalkAnim(null);
             startRetractMissWire(walkedSlice, pt);
             return;
-          } else if (hit.slotRole === 'rescue' && (gameMode === 'rescue' || bossDefeated)) {
+          } else if (hit.slotRole === 'rescue' && (gameMode === 'rescue' || bossDefeated || bossBeatenInWalk)) {
             setBossWalkAnim(null);
             collectBossStepItem(hit);
             return;
@@ -1691,8 +2241,15 @@ export default function StringItemFetch({
       pullDurationMs,
       findSlotAtPoint,
       correctFx.icon,
+      wrongFx.icon,
       soundEnabled,
       gameMode,
+      hearts,
+      playerLv,
+      triggerHeartShatter,
+      collectedIds,
+      items.length,
+      stageLayout.wireAnchor,
       bossDefeated,
       startBossBattle,
       startRetractMissWire,
@@ -1702,16 +2259,179 @@ export default function StringItemFetch({
   );
 
   const handleStartWireDrag = (e) => {
-    if (pullAnim || bossWalkAnim || battleAnim || editingTarget || gameOutcome) return;
+    if (pullAnim || bossWalkAnim || battleAnim || (editingTarget && !is916Mode) || gameOutcome) return;
     e.preventDefault();
     e.stopPropagation();
+    if (drawCancelRef.current) {
+      drawCancelRef.current();
+      return;
+    }
     const bossIdleAnchor =
       enableMaze && mazeData
-        ? { x: mazeData.left + mazeData.width / 2, y: mazeData.top + mazeData.height + 10 }
+        ? (mazeData.entrancePoint || { x: mazeData.left + mazeData.width / 2, y: mazeData.top + mazeData.height + 10 })
         : stageLayout.wireAnchor;
     const usesMiniMover = gameMode === 'boss' || gameMode === 'rescue';
     const startAnchor = usesMiniMover ? (miniBossPos || bossIdleAnchor) : stageLayout.wireAnchor;
-    const pt = usesMiniMover ? startAnchor : toStageCoords(e.clientX, e.clientY);
+
+    if (usesMiniMover) {
+      const downClient = { x: e.clientX, y: e.clientY };
+      let hasDraggedHold = false;
+      let curPos = { ...startAnchor };
+      const localCollected = new Set(collectedIds);
+      const localTraps = new Set();
+
+      const cleanupHold = () => {
+        window.removeEventListener('pointermove', onHoldMove);
+        window.removeEventListener('pointerup', onHoldUp);
+      };
+
+      const onHoldMove = (ev) => {
+        if (!hasDraggedHold && Math.hypot(ev.clientX - downClient.x, ev.clientY - downClient.y) <= 6) {
+          return;
+        }
+        hasDraggedHold = true;
+        const rawP = toStageCoords(ev.clientX, ev.clientY);
+        let p = rawP;
+        if (enableMaze && mazeData) {
+          const hitRadius = Math.max(6, wireWidth / 2 + mazeWallWidth / 2 + 4);
+          const resolved = resolveMazeMove(curPos.x, curPos.y, rawP.x, rawP.y, mazeData.wallSegments, hitRadius);
+          p = { x: resolved.x, y: resolved.y };
+        }
+        curPos = p;
+        setCursorStage(p);
+        setMiniBossPos(p);
+
+        const hit = findSlotAtPoint(p);
+        if (!hit) return;
+
+        if ((hit.slotRole === 'upgrade' || hit.slotRole === 'reward') && !localCollected.has(hit.item.id)) {
+          localCollected.add(hit.item.id);
+          setCollectedIds((prev) => (prev.includes(hit.item.id) ? prev : [...prev, hit.item.id]));
+          if (hit.slotRole === 'upgrade') setActiveResultItemId(hit.item.id);
+          if (hit.slotRole === 'reward' && gameMode === 'rescue') {
+            const rEff = hit.item?.rewardEffect || 'lv';
+            if (rEff === 'hp') {
+              setHearts((h) => Math.min(3, h + 1));
+            } else {
+              setPlayerLv((lv) => lv + 1);
+            }
+          }
+          setCharPopState('reward');
+          if (correctFx.icon) {
+            setFeedbackBadge({ kind: 'correct', x: hit.cx, y: hit.cy, key: Date.now() });
+          }
+          if (soundEnabled) playFeedbackTone('correct');
+          setTimeout(() => {
+            setCharPopState(null);
+            setFeedbackBadge((fb) => (fb?.kind === 'correct' ? null : fb));
+          }, 650);
+        } else if (hit.slotRole === 'trap' && !localTraps.has(hit.item.id)) {
+          localTraps.add(hit.item.id);
+          const eff = hit.item?.trapEffect || 'hp';
+          if (eff === 'lv') {
+            setPlayerLv((lv) => Math.max(0, lv - 1));
+            setCharPopState('penalty');
+            if (wrongFx.icon) {
+              setFeedbackBadge({ kind: 'wrong', x: hit.cx, y: hit.cy, key: Date.now() });
+            }
+            if (soundEnabled) playFeedbackTone('wrong');
+            setTimeout(() => {
+              setCharPopState(null);
+              setFeedbackBadge((fb) => (fb?.kind === 'wrong' ? null : fb));
+            }, 550);
+          } else {
+            cleanupHold();
+            triggerTrapHit(hit, [startAnchor, p], p);
+          }
+        } else if (
+          hit.slotRole === 'boss' &&
+          !localCollected.has(hit.item.id) &&
+          (gameMode === 'boss' ? !bossDefeated : !collectedIds.includes(hit.item.id))
+        ) {
+          localCollected.add(hit.item.id);
+          cleanupHold();
+          startBossBattle(hit, [startAnchor, p], p);
+        } else if (hit.slotRole === 'rescue' && (gameMode === 'rescue' || bossDefeated)) {
+          cleanupHold();
+          collectBossStepItem(hit);
+        }
+      };
+
+      const onHoldUp = () => {
+        cleanupHold();
+        if (hasDraggedHold) return;
+
+        // Clicked mini character without holding: enter toggleable Draw Mode
+        const pointsRef = [startAnchor, { ...startAnchor }];
+        setDraggingWire({ x: startAnchor.x, y: startAnchor.y, points: [...pointsRef] });
+
+        const cleanupDraw = () => {
+          window.removeEventListener('pointermove', onDrawMove);
+          window.removeEventListener('pointerdown', onDrawDown);
+          drawCancelRef.current = null;
+        };
+
+        const onDrawMove = (ev) => {
+          const rawP = toStageCoords(ev.clientX, ev.clientY);
+          const last = pointsRef[pointsRef.length - 1];
+          let p = rawP;
+          let resolvedTrail = null;
+          if (enableMaze && mazeData && last) {
+            const hitRadius = Math.max(6, wireWidth / 2 + mazeWallWidth / 2 + 4);
+            const resolved = resolveMazeMove(last.x, last.y, rawP.x, rawP.y, mazeData.wallSegments, hitRadius);
+            p = { x: resolved.x, y: resolved.y };
+            resolvedTrail = resolved.trail;
+          }
+          setCursorStage(p);
+          if (resolvedTrail && resolvedTrail.length > 0) {
+            resolvedTrail.forEach((tp) => {
+              const curLast = pointsRef[pointsRef.length - 1];
+              if (!curLast || Math.hypot(tp.x - curLast.x, tp.y - curLast.y) >= 3) {
+                pointsRef.push(tp);
+              }
+            });
+          } else if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= 4) {
+            pointsRef.push({ x: p.x, y: p.y });
+          }
+          setDraggingWire({ x: p.x, y: p.y, points: [...pointsRef] });
+          const hovered = findSlotAtPoint(p);
+          setHoveredItemId(hovered ? hovered.item.id : null);
+        };
+
+        const onDrawDown = (ev) => {
+          cleanupDraw();
+          const rawP = toStageCoords(ev.clientX, ev.clientY);
+          const last = pointsRef[pointsRef.length - 1];
+          let p = rawP;
+          if (enableMaze && mazeData && last) {
+            const hitRadius = Math.max(6, wireWidth / 2 + mazeWallWidth / 2 + 4);
+            const resolved = resolveMazeMove(last.x, last.y, rawP.x, rawP.y, mazeData.wallSegments, hitRadius);
+            p = { x: resolved.x, y: resolved.y };
+          }
+          if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= 2) {
+            pointsRef.push({ x: p.x, y: p.y });
+          }
+          setDraggingWire(null);
+          setHoveredItemId(null);
+          startBossMoveAlongPath(pointsRef);
+        };
+
+        drawCancelRef.current = () => {
+          cleanupDraw();
+          setDraggingWire(null);
+          setHoveredItemId(null);
+        };
+
+        window.addEventListener('pointermove', onDrawMove);
+        window.addEventListener('pointerdown', onDrawDown);
+      };
+
+      window.addEventListener('pointermove', onHoldMove);
+      window.addEventListener('pointerup', onHoldUp);
+      return;
+    }
+
+    const pt = toStageCoords(e.clientX, e.clientY);
     const pointsRef = [startAnchor, { x: pt.x, y: pt.y }];
     setDraggingWire({ x: pt.x, y: pt.y, points: [...pointsRef] });
 
@@ -1724,13 +2444,22 @@ export default function StringItemFetch({
       const rawP = toStageCoords(ev.clientX, ev.clientY);
       const last = pointsRef[pointsRef.length - 1];
       let p = rawP;
+      let resolvedTrail = null;
       if (enableMaze && mazeData && last) {
-        const hitRadius = Math.max(3, wireWidth / 2 + mazeWallWidth / 2 - 1);
+        const hitRadius = Math.max(6, wireWidth / 2 + mazeWallWidth / 2 + 4);
         const resolved = resolveMazeMove(last.x, last.y, rawP.x, rawP.y, mazeData.wallSegments, hitRadius);
         p = { x: resolved.x, y: resolved.y };
+        resolvedTrail = resolved.trail;
       }
       setCursorStage(p);
-      if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= 6) {
+      if (resolvedTrail && resolvedTrail.length > 0) {
+        resolvedTrail.forEach((tp) => {
+          const curLast = pointsRef[pointsRef.length - 1];
+          if (!curLast || Math.hypot(tp.x - curLast.x, tp.y - curLast.y) >= 3) {
+            pointsRef.push(tp);
+          }
+        });
+      } else if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= 4) {
         pointsRef.push({ x: p.x, y: p.y });
       }
       setDraggingWire({ x: p.x, y: p.y, points: [...pointsRef] });
@@ -1755,7 +2484,7 @@ export default function StringItemFetch({
       const last = pointsRef[pointsRef.length - 1];
       let p = rawP;
       if (enableMaze && mazeData && last) {
-        const hitRadius = Math.max(3, wireWidth / 2 + mazeWallWidth / 2 - 1);
+        const hitRadius = Math.max(6, wireWidth / 2 + mazeWallWidth / 2 + 4);
         const resolved = resolveMazeMove(last.x, last.y, rawP.x, rawP.y, mazeData.wallSegments, hitRadius);
         p = { x: resolved.x, y: resolved.y };
       }
@@ -1939,6 +2668,40 @@ export default function StringItemFetch({
     window.addEventListener('pointerup', onUp);
   };
 
+  const [dragUploadZone, setDragUploadZone] = useState(null);
+
+  const makeImageDropProps = (zoneId, onFile) => ({
+    onDragEnter: (e) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault();
+        if (dragUploadZone !== zoneId) setDragUploadZone(zoneId);
+      }
+    },
+    onDragOver: (e) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        if (dragUploadZone !== zoneId) setDragUploadZone(zoneId);
+      }
+    },
+    onDragLeave: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget) && dragUploadZone === zoneId) {
+        setDragUploadZone(null);
+      }
+    },
+    onDrop: (e) => {
+      const file = Array.from(e.dataTransfer?.files || []).find((f) => f.type.startsWith('image/'));
+      if (file) {
+        e.preventDefault();
+        e.stopPropagation();
+        setDragUploadZone(null);
+        onFile(file);
+      } else {
+        setDragUploadZone(null);
+      }
+    },
+  });
+
   const handleUploadBaseChar = async (file) => {
     if (!file || !file.type.startsWith('image/')) return;
     const url = await saveLocalImage(storageKeys.baseChar, file);
@@ -1982,10 +2745,60 @@ export default function StringItemFetch({
     setLoseImg(url);
   };
 
+  const getRescueSubType = (it) => {
+    if (!it || it.kind === 'boss') return null;
+    if (it.kind === 'reward') return `reward_${it.rewardEffect || 'lv'}`;
+    return `trap_${it.trapEffect || 'hp'}`;
+  };
+
+  const getRescueDefaultItemImg = (it) => {
+    if (!it) return null;
+    if (it.kind === 'boss') {
+      const bossList = items.filter((x) => x.kind === 'boss');
+      const bIdx = Math.max(0, bossList.findIndex((x) => x.id === it.id));
+      return RESCUE_BOSS_PRESETS[bIdx % Math.max(1, RESCUE_BOSS_PRESETS.length)] || bossImg;
+    }
+    const sub = getRescueSubType(it);
+    return (sub && DEFAULT_SUBTYPE_IMGS[sub]) || null;
+  };
+
+  const applyItemImageWithSync = (id, url, fileToSave = null, presetId = null) => {
+    const targetItem = items.find((x) => x.id === id);
+    const subType = gameMode === 'rescue' ? getRescueSubType(targetItem) : null;
+    const matchingIds = subType
+      ? items.filter((x) => getRescueSubType(x) === subType).map((x) => x.id)
+      : [id];
+
+    setItemImgUrls((prev) => {
+      const next = { ...prev };
+      matchingIds.forEach((mid) => {
+        next[mid] = url;
+      });
+      return next;
+    });
+
+    setItemPresetIds((prev) => {
+      const next = { ...prev };
+      matchingIds.forEach((mid) => {
+        if (presetId) next[mid] = presetId;
+        else delete next[mid];
+      });
+      return next;
+    });
+
+    matchingIds.forEach((mid) => {
+      if (fileToSave) {
+        saveLocalImage(storageKeys.itemImg(mid), fileToSave);
+      } else {
+        removeLocalImage(storageKeys.itemImg(mid));
+      }
+    });
+  };
+
   const handleUploadItemImg = async (id, file) => {
     if (!file || !file.type.startsWith('image/')) return;
     const url = await saveLocalImage(storageKeys.itemImg(id), file);
-    setItemImgUrls((prev) => ({ ...prev, [id]: url }));
+    applyItemImageWithSync(id, url, file);
   };
 
   const handleUploadResultCharImg = async (id, file) => {
@@ -2001,29 +2814,6 @@ export default function StringItemFetch({
     setHandType('custom');
     triggerHandPreview();
   };
-
-  // Draw tweezers / finger overlay
-  useEffect(() => {
-    const canvas = handCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (handType === 'off') return;
-    if (!is916Mode && !previewHandVisible) return;
-    const pos = is916Mode ? (cursorStage || { x: 270, y: 480 }) : { x: 270, y: 480 };
-    const gripPx = 540;
-    const isGripping = Boolean(draggingWire);
-    drawGrip(
-      ctx,
-      pos.x * 2,
-      pos.y * 2,
-      isGripping ? -0.15 : 0,
-      isGripping ? 0.55 : 0,
-      gripPx,
-      { hand: handType, handSize, tilt: handTilt, tipX, tipY },
-      customHandImgRef.current
-    );
-  }, [handType, handSize, handTilt, tipX, tipY, cursorStage, draggingWire, is916Mode, previewHandVisible]);
 
   const moveItemOrder = (idx, dir) => {
     const targetIdx = idx + dir;
@@ -2089,13 +2879,23 @@ export default function StringItemFetch({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={resetGame}
-            className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-300 flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <RotateCcw size={13} /> Chơi lại
-          </button>
+          <div className="grid grid-cols-2 gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={resetImagesToDefault}
+              title="Đặt lại toàn bộ hình ảnh về mặc định ban đầu"
+              className="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-amber-300 flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ImageIcon size={13} /> Đặt lại ảnh
+            </button>
+            <button
+              type="button"
+              onClick={resetGame}
+              className="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-300 flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <RotateCcw size={13} /> Chơi lại
+            </button>
+          </div>
 
           <div className="bg-slate-900/60 border border-slate-700/80 rounded-2xl overflow-hidden shrink-0">
             <div className="p-3.5 pb-2 flex items-center justify-between">
@@ -2108,12 +2908,12 @@ export default function StringItemFetch({
               {/* Base Character (Left) & Moving Mini Character (Right in Boss/Rescue mode) */}
               <div className={`grid ${gameMode === 'boss' || gameMode === 'rescue' ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5`}>
                 <div
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    handleUploadBaseChar(e.dataTransfer.files?.[0]);
-                  }}
-                  className="relative flex items-center gap-1.5 rounded-xl bg-slate-800/80 border border-dashed border-slate-600 hover:border-sky-400 p-2 transition-colors cursor-pointer"
+                  {...makeImageDropProps('base_char', handleUploadBaseChar)}
+                  className={`relative flex items-center gap-1.5 rounded-xl border border-dashed p-2 transition-colors cursor-pointer ${
+                    dragUploadZone === 'base_char'
+                      ? 'bg-sky-500/20 border-sky-400 ring-2 ring-sky-400/50'
+                      : 'bg-slate-800/80 border-slate-600 hover:border-sky-400'
+                  }`}
                 >
                   <img src={baseCharImg} alt="Nhân vật gốc" className="w-10 h-10 rounded-lg object-contain bg-slate-950/60 border border-slate-700 shrink-0" />
                   <div className="flex-1 min-w-0">
@@ -2131,16 +2931,25 @@ export default function StringItemFetch({
                       e.target.value = '';
                     }}
                   />
+                  <button
+                    type="button"
+                    onClick={(e) => openPresetPicker(e, 'single', 'base_char')}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    title="Chọn từ ảnh mẫu có sẵn"
+                    className="relative z-10 px-1.5 py-1 rounded-md bg-slate-950/90 hover:bg-sky-600 text-sky-300 hover:text-white text-[10px] font-bold cursor-pointer border border-slate-600 shrink-0"
+                  >
+                    Mẫu
+                  </button>
                 </div>
 
                 {(gameMode === 'boss' || gameMode === 'rescue') && (
                   <div
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      handleUploadMiniChar(e.dataTransfer.files?.[0]);
-                    }}
-                    className="relative flex items-center gap-1.5 rounded-xl bg-slate-800/80 border border-dashed border-slate-600 hover:border-emerald-400 p-2 transition-colors cursor-pointer"
+                    {...makeImageDropProps('mini_char', handleUploadMiniChar)}
+                    className={`relative flex items-center gap-1.5 rounded-xl border border-dashed p-2 transition-colors cursor-pointer ${
+                      dragUploadZone === 'mini_char'
+                        ? 'bg-emerald-500/20 border-emerald-400 ring-2 ring-emerald-400/50'
+                        : 'bg-slate-800/80 border-slate-600 hover:border-emerald-400'
+                    }`}
                   >
                     {miniCharImg ? (
                       <img src={miniCharImg} alt="Nhân vật di chuyển" className="w-10 h-10 rounded-lg object-contain bg-slate-950/60 border border-slate-700 shrink-0" />
@@ -2162,6 +2971,15 @@ export default function StringItemFetch({
                         e.target.value = '';
                       }}
                     />
+                    <button
+                      type="button"
+                      onClick={(e) => openPresetPicker(e, 'single', 'mini_char')}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      title="Chọn từ ảnh mẫu có sẵn"
+                      className="relative z-10 px-1.5 py-1 rounded-md bg-slate-950/90 hover:bg-sky-600 text-sky-300 hover:text-white text-[10px] font-bold cursor-pointer border border-slate-600 shrink-0"
+                    >
+                      Mẫu
+                    </button>
                   </div>
                 )}
               </div>
@@ -2186,12 +3004,12 @@ export default function StringItemFetch({
                       return (
                         <div
                           key={lvId}
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            handleUploadLvChar(lvId, e.dataTransfer.files?.[0]);
-                          }}
-                          className="relative aspect-square rounded-xl bg-slate-800/80 border border-dashed border-amber-500/40 hover:border-amber-400 flex items-center justify-center overflow-hidden cursor-pointer"
+                          {...makeImageDropProps(`lv_${lvId}`, (file) => handleUploadLvChar(lvId, file))}
+                          className={`relative aspect-square rounded-xl border border-dashed flex items-center justify-center overflow-hidden cursor-pointer transition-colors ${
+                            dragUploadZone === `lv_${lvId}`
+                              ? 'bg-amber-500/20 border-amber-400 ring-2 ring-amber-400/50'
+                              : 'bg-slate-800/80 border-amber-500/40 hover:border-amber-400'
+                          }`}
                           title={`Ảnh khi đạt Lv ${idx + 1}`}
                         >
                           {url ? (
@@ -2202,6 +3020,14 @@ export default function StringItemFetch({
                           <span className="absolute top-1 left-1 px-1 rounded bg-slate-950/80 text-[9px] font-bold text-amber-300 pointer-events-none">
                             Lv {idx + 1}
                           </span>
+                          <button
+                            type="button"
+                            onClick={(e) => openPresetPicker(e, 'lv', lvId)}
+                            title="Chọn từ ảnh mẫu có sẵn"
+                            className="absolute bottom-1 inset-x-1 z-10 py-1 rounded-md bg-slate-950/90 hover:bg-sky-600 text-sky-300 hover:text-white text-[11px] leading-tight font-bold cursor-pointer border border-slate-600 shadow text-center"
+                          >
+                            Mẫu
+                          </button>
                           <button
                             type="button"
                             onClick={(e) => {
@@ -2280,25 +3106,38 @@ export default function StringItemFetch({
               {/* Special Assets for Rescue & Boss Modes */}
               {(gameMode === 'rescue' || gameMode === 'boss') && (
                 <div className="flex flex-col gap-2 rounded-xl bg-slate-800/60 border border-slate-700/80 p-2.5">
-                  <span className="text-[11px] font-bold text-amber-300">
-                    {gameMode === 'boss' ? '🆘 Nhân vật cứu, Boss & Kết quả' : '🆘 Nhân vật cần cứu & Kết quả'}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-amber-300">
+                      {gameMode === 'boss' ? '🆘 Nhân vật cứu, Boss & Kết quả' : '🆘 Nhân vật cần cứu & Kết quả'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowRescueTarget((v) => !v)}
+                      className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer shrink-0 ${
+                        showRescueTarget
+                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                          : 'bg-slate-800 border-slate-600 text-slate-400'
+                      }`}
+                    >
+                      {showRescueTarget ? 'Đang bật' : 'Đang tắt'}
+                    </button>
+                  </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {/* Rescue Target */}
                     <div
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        handleUploadRescueImg(e.dataTransfer.files?.[0]);
-                      }}
-                      className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-emerald-400 p-1.5 cursor-pointer"
+                      {...makeImageDropProps('rescue_target', handleUploadRescueImg)}
+                      className={`col-span-2 relative flex items-center justify-center gap-2 rounded-lg border border-dashed p-1.5 cursor-pointer transition-colors ${
+                        dragUploadZone === 'rescue_target'
+                          ? 'bg-emerald-500/20 border-emerald-400 ring-2 ring-emerald-400/50'
+                          : 'bg-slate-900/80 border-slate-600 hover:border-emerald-400'
+                      }`}
                     >
                       {rescueTargetImg ? (
                         <img src={rescueTargetImg} alt="Cần cứu" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
                       ) : (
                         <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-sm shrink-0">🆘</div>
                       )}
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 text-center">
                         <div className="text-[10px] font-bold text-emerald-300 truncate">Người cần cứu</div>
                         <div className="text-[9px] text-slate-400 truncate">{rescueTargetImg ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
                       </div>
@@ -2311,16 +3150,63 @@ export default function StringItemFetch({
                           e.target.value = '';
                         }}
                       />
+                      <button
+                        type="button"
+                        onClick={(e) => openPresetPicker(e, 'single', 'rescue_target')}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        title="Chọn từ ảnh mẫu có sẵn"
+                        className="relative z-10 px-2 py-1 rounded-md bg-slate-950/90 hover:bg-sky-600 text-sky-300 hover:text-white text-[10px] font-bold cursor-pointer border border-slate-600 shrink-0"
+                      >
+                        Mẫu
+                      </button>
                     </div>
 
-                    {/* Defeated Character Image */}
+                    {/* Win Image (Left) */}
                     <div
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        handleUploadDefeatedChar(e.dataTransfer.files?.[0]);
-                      }}
-                      className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-rose-400 p-1.5 cursor-pointer"
+                      {...makeImageDropProps('win_img', handleUploadWinImg)}
+                      className={`relative flex items-center gap-1.5 rounded-lg border border-dashed p-1.5 cursor-pointer transition-colors ${
+                        dragUploadZone === 'win_img'
+                          ? 'bg-sky-500/20 border-sky-400 ring-2 ring-sky-400/50'
+                          : 'bg-slate-900/80 border-slate-600 hover:border-sky-400'
+                      }`}
+                    >
+                      {winImg ? (
+                        <img src={winImg} alt="Thắng" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
+                      ) : (
+                        <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-sm shrink-0">🏆</div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-bold text-sky-300 truncate">Ảnh nhân vật thắng</div>
+                        <div className="text-[9px] text-slate-400 truncate">{winImg ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="absolute inset-0 opacity-0 cursor-pointer"
+                        onChange={(e) => {
+                          handleUploadWinImg(e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={(e) => openPresetPicker(e, 'single', 'win_img')}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        title="Chọn từ ảnh mẫu có sẵn"
+                        className="relative z-10 px-1.5 py-1 rounded-md bg-slate-950/90 hover:bg-sky-600 text-sky-300 hover:text-white text-[10px] font-bold cursor-pointer border border-slate-600 shrink-0"
+                      >
+                        Mẫu
+                      </button>
+                    </div>
+
+                    {/* Defeated Character Image (Right) */}
+                    <div
+                      {...makeImageDropProps('defeated_char', handleUploadDefeatedChar)}
+                      className={`relative flex items-center gap-1.5 rounded-lg border border-dashed p-1.5 cursor-pointer transition-colors ${
+                        dragUploadZone === 'defeated_char'
+                          ? 'bg-rose-500/20 border-rose-400 ring-2 ring-rose-400/50'
+                          : 'bg-slate-900/80 border-slate-600 hover:border-rose-400'
+                      }`}
                     >
                       {defeatedCharImg ? (
                         <img src={defeatedCharImg} alt="Bị thua" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
@@ -2328,7 +3214,7 @@ export default function StringItemFetch({
                         <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-sm shrink-0">😵</div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-bold text-rose-300 truncate">Nhân vật bị thua</div>
+                        <div className="text-[10px] font-bold text-rose-300 truncate">Ảnh nhân vật thua</div>
                         <div className="text-[9px] text-slate-400 truncate">{defeatedCharImg ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
                       </div>
                       <input
@@ -2340,17 +3226,26 @@ export default function StringItemFetch({
                           e.target.value = '';
                         }}
                       />
+                      <button
+                        type="button"
+                        onClick={(e) => openPresetPicker(e, 'single', 'defeated_char')}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        title="Chọn từ ảnh mẫu có sẵn"
+                        className="relative z-10 px-1.5 py-1 rounded-md bg-slate-950/90 hover:bg-sky-600 text-sky-300 hover:text-white text-[10px] font-bold cursor-pointer border border-slate-600 shrink-0"
+                      >
+                        Mẫu
+                      </button>
                     </div>
 
                     {/* Boss Asset (Boss mode only) */}
                     {gameMode === 'boss' && (
                       <div
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          handleUploadBossImg(e.dataTransfer.files?.[0]);
-                        }}
-                        className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-rose-400 p-1.5 cursor-pointer"
+                        {...makeImageDropProps('boss_img', handleUploadBossImg)}
+                        className={`relative flex items-center gap-1.5 rounded-lg border border-dashed p-1.5 cursor-pointer transition-colors ${
+                          dragUploadZone === 'boss_img'
+                            ? 'bg-rose-500/20 border-rose-400 ring-2 ring-rose-400/50'
+                            : 'bg-slate-900/80 border-slate-600 hover:border-rose-400'
+                        }`}
                       >
                         {bossImg ? (
                           <img src={bossImg} alt="Boss" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
@@ -2373,63 +3268,6 @@ export default function StringItemFetch({
                       </div>
                     )}
 
-                    {/* Win Image */}
-                    <div
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        handleUploadWinImg(e.dataTransfer.files?.[0]);
-                      }}
-                      className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-sky-400 p-1.5 cursor-pointer"
-                    >
-                      {winImg ? (
-                        <img src={winImg} alt="Thắng" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
-                      ) : (
-                        <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-sm shrink-0">🏆</div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-bold text-sky-300 truncate">Ảnh Thắng</div>
-                        <div className="text-[9px] text-slate-400 truncate">{winImg ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
-                      </div>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="absolute inset-0 opacity-0 cursor-pointer"
-                        onChange={(e) => {
-                          handleUploadWinImg(e.target.files?.[0]);
-                          e.target.value = '';
-                        }}
-                      />
-                    </div>
-
-                    {/* Lose Image */}
-                    <div
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        handleUploadLoseImg(e.dataTransfer.files?.[0]);
-                      }}
-                      className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-rose-400 p-1.5 cursor-pointer"
-                    >
-                      {loseImg ? (
-                        <img src={loseImg} alt="Thua" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
-                      ) : (
-                        <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-sm shrink-0">💀</div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-bold text-rose-300 truncate">Ảnh Thua</div>
-                        <div className="text-[9px] text-slate-400 truncate">{loseImg ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
-                      </div>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="absolute inset-0 opacity-0 cursor-pointer"
-                        onChange={(e) => {
-                          handleUploadLoseImg(e.target.files?.[0]);
-                          e.target.value = '';
-                        }}
-                      />
-                    </div>
                   </div>
 
                   {/* Heart Bar Position Presets */}
@@ -2468,6 +3306,15 @@ export default function StringItemFetch({
 
               {gameMode === 'rescue' ? (
                 <div className="flex flex-col gap-2.5 pt-2 border-t border-slate-800">
+                  <label className="flex items-center gap-2 text-[11px] font-semibold text-sky-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={syncSameTypeImages}
+                      onChange={(e) => setSyncSameTypeImages(e.target.checked)}
+                      className="accent-sky-400 cursor-pointer"
+                    />
+                    <span>🔄 Đồng bộ ảnh theo từng loại bẫy / thưởng</span>
+                  </label>
                   {[
                     { kind: 'penalty', title: '💣 Cạm bẫy (Nổ)', icon: '💣', accent: 'border-rose-500/40 hover:border-rose-400', list: items.filter((x) => x.kind !== 'boss' && x.kind !== 'reward') },
                     { kind: 'boss', title: '👹 Boss (Đánh khói)', icon: '👹', accent: 'border-amber-500/40 hover:border-amber-400', list: items.filter((x) => x.kind === 'boss') },
@@ -2491,26 +3338,36 @@ export default function StringItemFetch({
                       ) : (
                         <div className="grid grid-cols-3 gap-1.5">
                           {group.list.map((it, gIdx) => {
-                            const itemUrl = itemImgUrls[it.id] || (group.kind === 'boss' ? bossImg : null);
+                            const itemUrl = itemImgUrls[it.id] || getRescueDefaultItemImg(it);
                             return (
                               <div
                                 key={it.id}
-                                onDragOver={(e) => e.preventDefault()}
-                                onDrop={(e) => {
-                                  e.preventDefault();
-                                  handleUploadItemImg(it.id, e.dataTransfer.files?.[0]);
-                                }}
-                                className={`relative aspect-square rounded-xl bg-slate-800/80 border border-dashed ${group.accent} flex items-center justify-center overflow-hidden cursor-pointer`}
+                                {...makeImageDropProps(`group_item_${it.id}`, (file) => handleUploadItemImg(it.id, file))}
+                                className={`relative aspect-square rounded-xl border border-dashed flex items-center justify-center overflow-hidden cursor-pointer transition-colors ${
+                                  dragUploadZone === `group_item_${it.id}`
+                                    ? 'bg-sky-500/20 border-sky-400 ring-2 ring-sky-400/50'
+                                    : `bg-slate-800/80 ${group.accent}`
+                                }`}
                                 title="Bấm hoặc kéo thả ảnh"
                               >
                                 {itemUrl ? (
-                                  <img src={itemUrl} alt="" className="w-full h-full object-contain p-1.5" />
+                                  <img src={itemUrl} alt="" className="w-full h-full object-contain p-1.5 pb-8" />
                                 ) : (
-                                  <span className="text-xl">{group.icon}</span>
+                                  <span className="text-xl pb-4">{group.icon}</span>
                                 )}
                                 <span className="absolute top-1 left-1 px-1 rounded bg-slate-950/80 text-[9px] font-bold text-slate-300 pointer-events-none">
                                   #{gIdx + 1}
                                 </span>
+                                {group.kind === 'boss' && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => openPresetPicker(e, 'item', it.id)}
+                                    title="Chọn từ ảnh mẫu có sẵn"
+                                    className="absolute top-1 right-6 z-10 px-1 rounded bg-slate-950/85 hover:bg-sky-600 text-sky-300 hover:text-white text-[8px] font-bold cursor-pointer border border-slate-700"
+                                  >
+                                    Mẫu
+                                  </button>
+                                )}
                                 {items.length > 1 && (
                                   <button
                                     type="button"
@@ -2533,6 +3390,94 @@ export default function StringItemFetch({
                                     e.target.value = '';
                                   }}
                                 />
+                                {group.kind === 'penalty' && (
+                                  <div className="absolute inset-x-1 bottom-1 z-10 grid grid-cols-2 gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        const nextEff = (it.trapEffect || 'hp') === 'hp' ? 'lv' : 'hp';
+                                        const targetKey = `trap_${nextEff}`;
+                                        const peer = items.find((x) => x.id !== it.id && getRescueSubType(x) === targetKey && itemImgUrls[x.id]);
+                                        const nextUrl = peer ? itemImgUrls[peer.id] : DEFAULT_SUBTYPE_IMGS[targetKey];
+                                        const nextPid = peer ? itemPresetIds[peer.id] : DEFAULT_SUBTYPE_PRESET_IDS[targetKey];
+                                        if (nextUrl) {
+                                          setItemImgUrls((u) => ({ ...u, [it.id]: nextUrl }));
+                                        }
+                                        removeLocalImage(storageKeys.itemImg(it.id));
+                                        setItemPresetIds((u) => {
+                                          const n = { ...u };
+                                          if (nextPid) n[it.id] = nextPid;
+                                          else delete n[it.id];
+                                          return n;
+                                        });
+                                        setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, trapEffect: nextEff } : x)));
+                                      }}
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                      title="Bấm để đổi tác dụng bẫy: Trừ 1 máu hoặc Trừ 1 Lv"
+                                      className={`w-full h-6 px-1 rounded-md text-[10px] leading-none font-bold cursor-pointer border flex items-center justify-center ${
+                                        (it.trapEffect || 'hp') === 'lv'
+                                          ? 'bg-amber-500/90 border-amber-300 text-slate-950'
+                                          : 'bg-rose-600/90 border-rose-300 text-white'
+                                      }`}
+                                    >
+                                      {(it.trapEffect || 'hp') === 'lv' ? 'Lv' : '❤️'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => openPresetPicker(e, 'item', it.id)}
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                      title="Chọn từ ảnh mẫu có sẵn"
+                                      className="w-full h-6 px-1 rounded-md bg-slate-700/95 hover:bg-sky-600 text-slate-100 hover:text-white text-[10px] leading-none font-bold cursor-pointer border border-slate-400/80 flex items-center justify-center"
+                                    >
+                                      Mẫu
+                                    </button>
+                                  </div>
+                                )}
+                                {group.kind === 'reward' && (
+                                  <div className="absolute inset-x-1 bottom-1 z-10 grid grid-cols-2 gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        const nextEff = (it.rewardEffect || 'lv') === 'lv' ? 'hp' : 'lv';
+                                        const targetKey = `reward_${nextEff}`;
+                                        const peer = items.find((x) => x.id !== it.id && getRescueSubType(x) === targetKey && itemImgUrls[x.id]);
+                                        const nextUrl = peer ? itemImgUrls[peer.id] : DEFAULT_SUBTYPE_IMGS[targetKey];
+                                        const nextPid = peer ? itemPresetIds[peer.id] : DEFAULT_SUBTYPE_PRESET_IDS[targetKey];
+                                        if (nextUrl) {
+                                          setItemImgUrls((u) => ({ ...u, [it.id]: nextUrl }));
+                                        }
+                                        removeLocalImage(storageKeys.itemImg(it.id));
+                                        setItemPresetIds((u) => {
+                                          const n = { ...u };
+                                          if (nextPid) n[it.id] = nextPid;
+                                          else delete n[it.id];
+                                          return n;
+                                        });
+                                        setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, rewardEffect: nextEff } : x)));
+                                      }}
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                      title="Bấm để đổi tác dụng thưởng: +1 Lv hoặc +1 Máu"
+                                      className={`w-full h-6 px-1 rounded-md text-[10px] leading-none font-bold cursor-pointer border flex items-center justify-center ${
+                                        (it.rewardEffect || 'lv') === 'hp'
+                                          ? 'bg-emerald-500/90 border-emerald-300 text-slate-950'
+                                          : 'bg-sky-500/90 border-sky-300 text-slate-950'
+                                      }`}
+                                    >
+                                      {(it.rewardEffect || 'lv') === 'hp' ? '❤️' : 'Lv'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => openPresetPicker(e, 'item', it.id)}
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                      title="Chọn từ ảnh mẫu có sẵn"
+                                      className="w-full h-6 px-1 rounded-md bg-slate-700/95 hover:bg-sky-600 text-slate-100 hover:text-white text-[10px] leading-none font-bold cursor-pointer border border-slate-400/80 flex items-center justify-center"
+                                    >
+                                      Mẫu
+                                    </button>
+                                  </div>
+                                )}
                                 {group.kind === 'boss' && (
                                   <label
                                     onClick={(e) => e.stopPropagation()}
@@ -2545,7 +3490,7 @@ export default function StringItemFetch({
                                       type="number"
                                       min={0}
                                       max={99}
-                                      value={it.requiredLv ?? 1}
+                                      value={it.requiredLv ?? 3}
                                       onChange={(e) => {
                                         const val = Math.max(0, Math.min(99, Number(e.target.value) || 0));
                                         setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, requiredLv: val } : x)));
@@ -2658,12 +3603,12 @@ export default function StringItemFetch({
                       <div className={`grid ${showResultCharUpload ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5`}>
                         {/* Upload Item Image */}
                         <div
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            handleUploadItemImg(it.id, e.dataTransfer.files?.[0]);
-                          }}
-                          className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-sky-400 p-1.5 cursor-pointer"
+                          {...makeImageDropProps(`item_${it.id}`, (file) => handleUploadItemImg(it.id, file))}
+                          className={`relative flex items-center gap-1.5 rounded-lg border border-dashed p-1.5 cursor-pointer transition-colors ${
+                            dragUploadZone === `item_${it.id}`
+                              ? 'bg-sky-500/20 border-sky-400 ring-2 ring-sky-400/50'
+                              : 'bg-slate-900/80 border-slate-600 hover:border-sky-400'
+                          }`}
                         >
                           {itemUrl ? (
                             <img src={itemUrl} alt="" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
@@ -2692,12 +3637,12 @@ export default function StringItemFetch({
                         {/* Upload Transformed Character Image (Transform & Boss modes) */}
                         {showResultCharUpload && (
                           <div
-                            onDragOver={(e) => e.preventDefault()}
-                            onDrop={(e) => {
-                              e.preventDefault();
-                              handleUploadResultCharImg(it.id, e.dataTransfer.files?.[0]);
-                            }}
-                            className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-amber-400 p-1.5 cursor-pointer"
+                            {...makeImageDropProps(`result_char_${it.id}`, (file) => handleUploadResultCharImg(it.id, file))}
+                            className={`relative flex items-center gap-1.5 rounded-lg border border-dashed p-1.5 cursor-pointer transition-colors ${
+                              dragUploadZone === `result_char_${it.id}`
+                                ? 'bg-amber-500/20 border-amber-400 ring-2 ring-amber-400/50'
+                                : 'bg-slate-900/80 border-slate-600 hover:border-amber-400'
+                            }`}
                           >
                             {resUrl ? (
                               <img src={resUrl} alt="" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
@@ -2727,6 +3672,71 @@ export default function StringItemFetch({
                 })}
               </div>
               </>
+              )}
+
+              {gameMode === 'rescue' && presetPickerTarget && (
+                <>
+                  <div
+                    className="fixed inset-0 z-[119]"
+                    onClick={() => setPresetPickerTarget(null)}
+                  />
+                  <div
+                    style={{ top: presetPickerTarget.top, left: presetPickerTarget.left, width: 240 }}
+                    className="fixed z-[120] flex flex-col gap-1.5 rounded-xl bg-slate-900/98 backdrop-blur-md border border-sky-400/60 p-2.5 shadow-2xl"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-sky-300">🎨 Chọn ảnh mẫu</span>
+                      <button
+                        type="button"
+                        onClick={() => setPresetPickerTarget(null)}
+                        className="text-[10px] text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        Đóng ×
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {MAZE_RESCUE_PRESETS.map((pr) => (
+                        <button
+                          key={pr.id}
+                          type="button"
+                          title={pr.label}
+                          onClick={() => {
+                            if (presetPickerTarget.scope === 'lv') {
+                              removeLocalImage(`${storageNamespace || 'string_item_fetch'}_lv_char_${presetPickerTarget.id}`);
+                              setLvCharPresetIds((prev) => ({ ...prev, [presetPickerTarget.id]: pr.id }));
+                              setLvCharUrls((u) => ({ ...u, [presetPickerTarget.id]: pr.url }));
+                            } else if (presetPickerTarget.scope === 'single') {
+                              const targetId = presetPickerTarget.id;
+                              setSinglePresetIds((prev) => ({ ...prev, [targetId]: pr.id }));
+                              if (targetId === 'base_char') {
+                                removeLocalImage(storageKeys.baseChar);
+                                setBaseCharImg(pr.url);
+                              } else if (targetId === 'mini_char') {
+                                removeLocalImage(storageKeys.miniChar);
+                                setMiniCharImg(pr.url);
+                              } else if (targetId === 'rescue_target') {
+                                removeLocalImage(storageKeys.rescue);
+                                setRescueTargetImg(pr.url);
+                              } else if (targetId === 'win_img') {
+                                removeLocalImage(storageKeys.win);
+                                setWinImg(pr.url);
+                              } else if (targetId === 'defeated_char') {
+                                removeLocalImage(storageKeys.defeatedChar);
+                                setDefeatedCharImg(pr.url);
+                              }
+                            } else {
+                              applyItemImageWithSync(presetPickerTarget.id, pr.url, null, pr.id);
+                            }
+                            setPresetPickerTarget(null);
+                          }}
+                          className="aspect-square rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-sky-400 p-1 cursor-pointer flex items-center justify-center"
+                        >
+                          <img src={pr.url} alt={pr.label} className="w-full h-full object-contain" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
               )}
 
               {/* Maze Settings */}
@@ -2775,6 +3785,32 @@ export default function StringItemFetch({
                           {d.label}
                         </button>
                       ))}
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[10px] font-semibold text-slate-400">Kiểu mê cung</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {[
+                          { id: 'normal', label: 'Bình thường' },
+                          { id: 'side_gate', label: 'Cổng ngách' },
+                          { id: 'spiral_multi', label: 'Nhiều đường' },
+                        ].map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => {
+                              setMazeStyle(st.id);
+                              setMazeCustomCells({});
+                            }}
+                            className={`py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                              mazeStyle === st.id
+                                ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                                : 'bg-slate-900/70 border-slate-700 text-slate-300'
+                            }`}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
@@ -2971,10 +4007,14 @@ export default function StringItemFetch({
             onPointerLeave={() => {
               if (!draggingWire) setCursorStage(null);
             }}
-            className={`relative shrink-0 overflow-hidden ${is916Mode && handType !== 'off' ? 'cursor-none' : ''}`}
+            className="relative shrink-0 overflow-hidden"
             style={{
               width: 540,
               height: 960,
+              cursor:
+                gameMode === 'rescue' && pencilCursorEnabled && (is916Mode || !stageArrangeMode)
+                  ? 'none'
+                  : undefined,
               transform: (() => {
                 let sx = 0;
                 let sy = 0;
@@ -2983,7 +4023,8 @@ export default function StringItemFetch({
                   sx = Math.sin(shatterHeart.progress * Math.PI * 14) * 9 * decay;
                   sy = Math.cos(shatterHeart.progress * Math.PI * 11) * 6 * decay;
                 }
-                return `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${stageScale}) rotate(${pcStageRotation}deg)`;
+                const stageRotation = is916Mode ? (isPortraitStage ? 0 : -90) : pcStageRotation;
+                return `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${stageScale}) rotate(${stageRotation}deg)`;
               })(),
               transformOrigin: 'center center',
               backgroundColor: bgMode === 'dark' ? '#111111' : bgMode === 'paper' ? '#ffffff' : '#0f172a',
@@ -3248,8 +4289,8 @@ export default function StringItemFetch({
             {/* ITEMS IN MAZE / STAGE */}
             {stageLayout.itemSlots.map((slot, orderIdx) => {
               const it = slot.item;
-              if (collectedIds.includes(it.id)) return null;
-              if (slot.slotRole === 'boss' && (bossDefeated || battleAnim)) return null;
+              if (!isArrangingAll && collectedIds.includes(it.id)) return null;
+              if (!isArrangingAll && slot.slotRole === 'boss' && (bossDefeated || battleAnim)) return null;
               if (pullAnim && pullAnim.itemId === it.id) return null;
               const isHovered = hoveredItemId === it.id;
               const canDragMaze = !is916Mode && enableMaze && stageArrangeMode && (!editingTarget || editingTarget === 'items');
@@ -3258,7 +4299,7 @@ export default function StringItemFetch({
               const isDraggingMaze = mazeDragState?.itemId === it.id;
               const isDraggingCustom = draggingCustomId === it.id;
 
-              const waitingIntro = is916Mode && pieceIntroStyle !== 'off' && !introAnim && !introDone;
+              const waitingIntro = !enableMaze && is916Mode && pieceIntroStyle !== 'off' && !introAnim && !introDone;
               let introLeft = isDraggingMaze ? mazeDragState.x - slot.w / 2 : slot.x;
               let introTop = isDraggingMaze ? mazeDragState.y - slot.h / 2 : slot.y;
               let introW = slot.w;
@@ -3325,9 +4366,11 @@ export default function StringItemFetch({
               const imgUrl =
                 slot.slotRole === 'rescue'
                   ? rescueTargetImg
-                  : slot.slotRole === 'boss'
-                    ? (itemImgUrls[it.id] || bossImg)
-                    : itemImgUrls[it.id];
+                  : gameMode === 'rescue'
+                    ? (itemImgUrls[it.id] || getRescueDefaultItemImg(it))
+                    : slot.slotRole === 'boss'
+                      ? (itemImgUrls[it.id] || bossImg)
+                      : itemImgUrls[it.id];
               const isReward = slot.slotRole === 'rescue' || slot.slotRole === 'upgrade' || it.kind !== 'penalty';
 
               return (
@@ -3358,7 +4401,7 @@ export default function StringItemFetch({
                           : isHovered
                             ? 'z-[25]'
                             : 'z-10'
-                  } ${isHovered ? 'scale-[1.06] ring-2 ring-sky-400 rounded-lg' : ''}`}
+                  } ${isHovered ? 'scale-[1.12]' : ''}`}
                   style={{
                     left: introLeft,
                     top: introTop,
@@ -3489,16 +4532,16 @@ export default function StringItemFetch({
             </svg>
 
             {/* MINI MOVING CHARACTER AT MAZE ENTRANCE (BOSS & RESCUE MODES) */}
-            {(gameMode === 'boss' || gameMode === 'rescue') && !battleAnim && !gameOutcome && (() => {
-              const idleX = enableMaze && mazeData ? mazeData.left + mazeData.width / 2 : stageLayout.wireAnchor.x;
-              const idleY = enableMaze && mazeData ? mazeData.top + mazeData.height + 10 : stageLayout.wireAnchor.y;
+            {(gameMode === 'boss' || gameMode === 'rescue') && (isArrangingAll || (!battleAnim && !gameOutcome)) && (() => {
+              const idleX = enableMaze && mazeData ? (mazeData.entrancePoint?.x ?? mazeData.left + mazeData.width / 2) : stageLayout.wireAnchor.x;
+              const idleY = enableMaze && mazeData ? (mazeData.entrancePoint?.y ?? mazeData.top + mazeData.height + 10) : stageLayout.wireAnchor.y;
               const sliceLast = pullAnim?.wireSlice?.length ? pullAnim.wireSlice[pullAnim.wireSlice.length - 1] : null;
               const basePos = miniBossPos || { x: idleX, y: idleY };
               const mx = bossWalkAnim ? bossWalkAnim.x : sliceLast ? sliceLast.x : basePos.x;
               const my = bossWalkAnim ? bossWalkAnim.y : sliceLast ? sliceLast.y : basePos.y;
               const baseMiniSize = enableMaze && mazeData ? Math.min(50, Math.max(32, mazeData.cellW * 0.85)) : 46;
               const miniSize = Math.round(baseMiniSize * (miniCharScalePct / 100));
-              const canPlayDrag = (is916Mode || !stageArrangeMode) && !editingTarget && !draggingWire && !bossWalkAnim && !pullAnim;
+              const canPlayDrag = (is916Mode || !stageArrangeMode) && !editingTarget && !bossWalkAnim && !pullAnim;
               const canArrangeMini = !is916Mode && stageArrangeMode;
               return (
                 <div
@@ -3515,7 +4558,7 @@ export default function StringItemFetch({
                   }
                   className={`absolute z-[32] -translate-x-1/2 -translate-y-1/2 select-none ${
                     canPlayDrag
-                      ? 'cursor-grab active:cursor-grabbing touch-none'
+                      ? (gameMode === 'rescue' && pencilCursorEnabled ? 'touch-none' : 'cursor-grab active:cursor-grabbing touch-none')
                       : canArrangeMini
                         ? 'cursor-pointer touch-none'
                         : 'pointer-events-none'
@@ -3712,31 +4755,61 @@ export default function StringItemFetch({
             })()}
 
 
-            {/* WIN / LOSE TEXT ABOVE CHARACTER */}
-            {gameOutcome && (
-              <div
-                className="absolute z-[55] -translate-x-1/2 pointer-events-none text-center whitespace-nowrap"
-                style={{
-                  left: stageLayout.charCx,
-                  top: Math.max(16, stageLayout.charTop - 54),
-                }}
-              >
-                <span
-                  className={`text-4xl font-black tracking-wide ${
-                    gameOutcome === 'win' ? 'text-emerald-400' : 'text-rose-500'
+            {/* WIN / LOSE IMAGE BANNER (ALWAYS VISIBLE IN ARRANGE MODE) */}
+            {(isArrangingAll || gameOutcome) && (() => {
+              const showWin = gameOutcome === 'win';
+              const showLose = gameOutcome === 'lose';
+              const bannerSrc = showLose ? mrYouLoseBanner : (mrYouWinBanner || mrYouLoseBanner);
+              const ox = outcomePos?.x ?? stageLayout.charCx;
+              const oy = outcomePos?.y ?? Math.max(12, stageLayout.charTop - 74);
+              const os = outcomeScalePct / 100;
+              return (
+                <div
+                  onPointerDown={
+                    isArrangingAll
+                      ? (e) => {
+                          e.stopPropagation();
+                          setSelectedSlotId(null);
+                          setEditingTarget('outcome');
+                        }
+                      : undefined
+                  }
+                  className={`absolute z-[35] -translate-x-1/2 text-center whitespace-nowrap flex flex-col items-center ${
+                    isArrangingAll ? 'cursor-pointer touch-none' : 'pointer-events-none'
                   }`}
                   style={{
-                    textShadow:
-                      gameOutcome === 'win'
-                        ? '0 3px 0 #064e3b, 0 0 18px rgba(16,185,129,0.75)'
-                        : '0 3px 0 #4c0519, 0 0 14px rgba(0,0,0,0.65)',
-                    WebkitTextStroke: '1.5px #0f172a',
+                    left: ox,
+                    top: oy,
+                    transform: `scale(${os.toFixed(3)})`,
+                    transformOrigin: 'top center',
                   }}
                 >
-                  {gameOutcome === 'win' ? 'You win' : 'You lose'}
-                </span>
-              </div>
-            )}
+                  {bannerSrc ? (
+                    <img
+                      src={bannerSrc}
+                      alt={showLose ? 'You lose' : 'You win'}
+                      draggable={false}
+                      className="w-[220px] max-w-none h-auto object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.55)] pointer-events-none"
+                    />
+                  ) : (
+                    <span
+                      className={`text-4xl font-black tracking-wide ${
+                        showWin ? 'text-emerald-400' : showLose ? 'text-rose-500' : 'text-emerald-400'
+                      }`}
+                      style={{
+                        textShadow:
+                          showWin || !showLose
+                            ? '0 3px 0 #064e3b, 0 0 18px rgba(16,185,129,0.75)'
+                            : '0 3px 0 #4c0519, 0 0 14px rgba(0,0,0,0.65)',
+                        WebkitTextStroke: '1.5px #0f172a',
+                      }}
+                    >
+                      {showWin ? 'You win' : showLose ? 'You lose' : 'You win / lose'}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* FEEDBACK BADGE */}
             {feedbackBadge && (
@@ -3800,8 +4873,8 @@ export default function StringItemFetch({
                   height: hh,
                 };
               } else if (editingTarget === 'mini' && (gameMode === 'rescue' || gameMode === 'boss')) {
-                const idleX = enableMaze && mazeData ? mazeData.left + mazeData.width / 2 : stageLayout.wireAnchor.x;
-                const idleY = enableMaze && mazeData ? mazeData.top + mazeData.height + 10 : stageLayout.wireAnchor.y;
+                const idleX = enableMaze && mazeData ? (mazeData.entrancePoint?.x ?? mazeData.left + mazeData.width / 2) : stageLayout.wireAnchor.x;
+                const idleY = enableMaze && mazeData ? (mazeData.entrancePoint?.y ?? mazeData.top + mazeData.height + 10) : stageLayout.wireAnchor.y;
                 const basePos = miniBossPos || { x: idleX, y: idleY };
                 const baseMiniSize = enableMaze && mazeData ? Math.min(50, Math.max(32, mazeData.cellW * 0.85)) : 46;
                 const ms = Math.round(baseMiniSize * (miniCharScalePct / 100));
@@ -3811,6 +4884,13 @@ export default function StringItemFetch({
                   width: ms,
                   height: ms,
                 };
+              } else if (editingTarget === 'outcome') {
+                const ox = outcomePos?.x ?? stageLayout.charCx;
+                const oy = outcomePos?.y ?? Math.max(12, stageLayout.charTop - 74);
+                const os = outcomeScalePct / 100;
+                const ow = 220 * os;
+                const oh = 80 * os;
+                box = { left: ox - ow / 2, top: oy, width: ow, height: oh };
               } else if (editingTarget === 'items') {
                 selectedItemSlot = stageLayout.itemSlots.find((s) => s.item.id === selectedSlotId) || stageLayout.itemSlots[0];
                 if (selectedItemSlot) {
@@ -3831,6 +4911,11 @@ export default function StringItemFetch({
                 const idleX = enableMaze && mazeData ? mazeData.left + mazeData.width / 2 : stageLayout.wireAnchor.x;
                 const idleY = enableMaze && mazeData ? mazeData.top + mazeData.height + 10 : stageLayout.wireAnchor.y;
                 const initMini = { ...(miniBossPos || { x: idleX, y: idleY }), scale: miniCharScalePct };
+                const initOutcome = {
+                  x: outcomePos?.x ?? stageLayout.charCx,
+                  y: outcomePos?.y ?? Math.max(12, stageLayout.charTop - 74),
+                  scale: outcomeScalePct,
+                };
                 const initItemScale = itemScalePct;
                 const initRow = { x: rowOffsetX, y: rowOffsetY };
                 const target = editingTarget;
@@ -3897,6 +4982,16 @@ export default function StringItemFetch({
                         y: Math.max(20, Math.min(940, Math.round(initMini.y + dy))),
                       });
                     }
+                  } else if (target === 'outcome') {
+                    if (isResize) {
+                      const deltaScale = (200 * (dx * box.width + dy * box.height)) / Math.max(1, box.width * box.width + box.height * box.height);
+                      setOutcomeScalePct(Math.max(40, Math.min(250, Math.round(initOutcome.scale + deltaScale * (initOutcome.scale / 100)))));
+                    } else {
+                      setOutcomePos({
+                        x: Math.max(30, Math.min(510, Math.round(initOutcome.x + dx))),
+                        y: Math.max(8, Math.min(900, Math.round(initOutcome.y + dy))),
+                      });
+                    }
                   } else if (target === 'items') {
                     if (isResize) {
                       const deltaScale = (200 * (dx * box.width + dy * box.height)) / Math.max(1, box.width * box.width + box.height * box.height);
@@ -3930,7 +5025,7 @@ export default function StringItemFetch({
                     }
                     startDragBox(e, false);
                   }}
-                  className="absolute z-30 border-2 border-dashed border-sky-300 cursor-move touch-none"
+                  className="absolute z-[40] border-2 border-dashed border-sky-300 cursor-move touch-none"
                   style={box}
                 >
                   {editingTarget === 'items' &&
@@ -4011,6 +5106,8 @@ export default function StringItemFetch({
                         ? '❤️ Đang chỉnh thanh máu'
                         : editingTarget === 'mini'
                           ? '🏃 Đang chỉnh nhân vật nhỏ'
+                          : editingTarget === 'outcome'
+                            ? '🏆 Đang chỉnh ảnh & chữ thắng/thua'
                           : editingTarget === 'items'
                             ? '🎁 Đang chỉnh vật phẩm (kéo ô / góc ↘ đổi cỡ)'
                             : editingTarget === 'custom'
@@ -4036,13 +5133,27 @@ export default function StringItemFetch({
               </div>
             )}
 
-            {/* TWEEZERS / 2D FINGER CURSOR OVERLAY */}
-            <canvas
-              ref={handCanvasRef}
-              width={1080}
-              height={1920}
-              className="pointer-events-none absolute inset-0 w-full h-full z-40"
-            />
+            {/* APPLE PENCIL CURSOR OVERLAY */}
+            {gameMode === 'rescue' && pencilCursorEnabled && (is916Mode || !stageArrangeMode || previewPencilVisible) && (() => {
+              const pos = cursorStage || (previewPencilVisible ? { x: 270, y: 480 } : null);
+              if (!pos) return null;
+              return (
+                <img
+                  src={applePencilCursor}
+                  alt=""
+                  draggable={false}
+                  className="pointer-events-none absolute z-[60] select-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.35)]"
+                  style={{
+                    left: pos.x,
+                    top: pos.y - pencilSize,
+                    width: pencilSize,
+                    height: pencilSize,
+                    transformOrigin: '0% 100%',
+                    transform: `rotate(${pencilAngle}deg)`,
+                  }}
+                />
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -4307,65 +5418,64 @@ export default function StringItemFetch({
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2 pt-2 border-t border-slate-800">
-                <span className="text-[11px] font-bold text-slate-200">Tay cầm nhíp / Ngón trỏ giữ</span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {[
-                    { id: 'finger', label: '👆 Ngón trỏ 2D' },
-                    { id: 'real', label: '🤏 Tay thật & nhíp' },
-                    { id: 'cartoon', label: '✏️ Tay 2D & nhíp' },
-                    { id: 'tool', label: '🥢 Chỉ nhíp' },
-                    ...(customHandUrl ? [{ id: 'custom', label: '🖼️ Tay tải lên' }] : []),
-                    { id: 'off', label: '🚫 Ẩn tay' },
-                  ].map((h) => (
+              {gameMode === 'rescue' && (
+                <div className="flex flex-col gap-2 pt-2 border-t border-slate-800">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-200">✏️ Con trỏ Apple Pencil</span>
                     <button
-                      key={h.id}
                       type="button"
                       onClick={() => {
-                        setHandType(h.id);
-                        if (h.id === 'off') setPreviewHandVisible(false);
-                        else triggerHandPreview();
+                        setPencilCursorEnabled((v) => {
+                          const next = !v;
+                          if (next) triggerPencilPreview();
+                          else {
+                            if (pencilPreviewTimerRef.current) clearTimeout(pencilPreviewTimerRef.current);
+                            setPreviewPencilVisible(false);
+                          }
+                          return next;
+                        });
                       }}
-                      className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer ${
-                        handType === h.id ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-800 border-slate-700 text-slate-300'
+                      className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                        pencilCursorEnabled
+                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                          : 'bg-slate-800 border-slate-700 text-slate-400'
                       }`}
                     >
-                      {h.label}
+                      {pencilCursorEnabled ? 'Đang bật' : 'Đang tắt'}
                     </button>
-                  ))}
-                </div>
-                <label className="w-full py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer">
-                  <Upload size={12} /> Tải ảnh tay riêng
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      handleUploadHand(e.target.files?.[0]);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-                {handType !== 'off' && (
-                  <>
-                    <UnboundedScaleControl
-                      label="Cỡ tay"
-                      value={handSize}
-                      onChange={(v) => {
-                        setHandSize(v);
-                        triggerHandPreview();
-                      }}
-                    />
-                    <div className="flex flex-col gap-1">
-                      <div className="flex justify-between text-[11px] text-slate-300">
-                        <span>Góc nghiêng tay</span>
-                        <span className="font-mono text-sky-300">{handTilt}°</span>
+                  </div>
+                  {pencilCursorEnabled && (
+                    <>
+                      <UnboundedScaleControl
+                        label="Kích thước bút"
+                        value={pencilSize}
+                        unit="px"
+                        onChange={(v) => {
+                          setPencilSize(Math.max(16, v));
+                          triggerPencilPreview();
+                        }}
+                      />
+                      <div className="flex flex-col gap-1">
+                        <div className="flex justify-between text-[11px] text-slate-300">
+                          <span>Góc xoay bút</span>
+                          <span className="font-mono text-sky-300">{pencilAngle}°</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-180}
+                          max={180}
+                          value={pencilAngle}
+                          onChange={(e) => {
+                            setPencilAngle(Number(e.target.value));
+                            triggerPencilPreview();
+                          }}
+                          className="accent-sky-400 cursor-pointer"
+                        />
                       </div>
-                      <input type="range" min={-180} max={180} value={handTilt} onChange={(e) => { setHandTilt(Number(e.target.value)); triggerHandPreview(); }} className="accent-sky-400 cursor-pointer" />
-                    </div>
-                  </>
-                )}
-              </div>
+                    </>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-800">
                 <span className="text-[11px] text-slate-300">Chiều sân khấu PC</span>

@@ -24,16 +24,6 @@ export const GAME_FEATURES = [
     active: true
   },
   {
-    id: 'folded_paper',
-    title: 'Tờ Giấy Gập Bí Mật',
-    subtitle: 'Folded Paper Reveal',
-    description: 'Hiệu ứng tờ giấy gập giấu ảnh bí mật, bấm Space để hé mở khe giấy tò mò và mở toang bất ngờ.',
-    icon: FileText,
-    color: 'from-amber-500 via-orange-500 to-rose-500',
-    badge: 'Chức năng 3 (Shorts)',
-    active: true
-  },
-  {
     id: 'missing_piece',
     title: 'Mảnh Ghép Bí Mật',
     subtitle: 'Missing Piece Puzzle',
@@ -111,16 +101,6 @@ export const GAME_FEATURES = [
     icon: Heart,
     color: 'from-rose-500 via-pink-500 to-orange-500',
     badge: 'Chức năng 12 (Shorts)',
-    active: true
-  },
-  {
-    id: 'maze_boss_battle',
-    title: 'Nâng Cấp Đánh Boss',
-    subtitle: 'Maze Boss Battle',
-    description: 'Vẽ đường cho nhân vật nhỏ nhặt đủ 3 nâng cấp trong mê cung để hạ Boss chặn đường.',
-    icon: Swords,
-    color: 'from-purple-500 via-indigo-500 to-sky-500',
-    badge: 'Chức năng 13 (Shorts)',
     active: true
   },
   {

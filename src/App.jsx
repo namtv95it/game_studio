@@ -7,7 +7,6 @@ import LuckyWheel from './components/LuckyWheel';
 import ImageBlend from './components/ImageBlend';
 import RedemptionEffect from './components/RedemptionEffect';
 import BombRevealStudio from './components/BombRevealStudio';
-import FoldedPaperReveal from './components/FoldedPaperReveal';
 import MissingPiecePuzzle from './components/MissingPiecePuzzle';
 import FireBurnReveal from './components/FireBurnReveal';
 import ShadowClueQuiz from './components/ShadowClueQuiz';
@@ -20,7 +19,6 @@ import PaperPivot from './components/PaperPivot';
 import StringHalfMatch from './components/StringHalfMatch';
 import StringItemFetch from './components/StringItemFetch';
 import MazeRescue from './components/MazeRescue';
-import MazeBossBattle from './components/MazeBossBattle';
 import FeatureModal, { GAME_FEATURES } from './components/FeatureModal';
 import BackgroundSelectorModal from './components/BackgroundSelectorModal';
 import AuthGate from './components/AuthGate';
@@ -153,9 +151,6 @@ export default function App() {
           {activeTab === 'bomb_reveal' && (
             <BombRevealStudio is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
-          {activeTab === 'folded_paper' && (
-            <FoldedPaperReveal is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
-          )}
           {activeTab === 'missing_piece' && (
             <MissingPiecePuzzle is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
@@ -191,9 +186,6 @@ export default function App() {
           )}
           {activeTab === 'maze_rescue' && (
             <MazeRescue is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
-          )}
-          {activeTab === 'maze_boss_battle' && (
-            <MazeBossBattle is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
         </main>
 

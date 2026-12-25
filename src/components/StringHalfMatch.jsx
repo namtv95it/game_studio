@@ -674,6 +674,7 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
   const [mobileTab, setMobileTab] = useState('stage');
   const [editingCuts, setEditingCuts] = useState(false);
   const [dragUpload, setDragUpload] = useState(false);
+  const [dragSkeletonUpload, setDragSkeletonUpload] = useState(false);
   const [dragOrderIdx, setDragOrderIdx] = useState(null);
   const [dragOverOrderIdx, setDragOverOrderIdx] = useState(null);
 
@@ -1779,12 +1780,29 @@ export default function StringHalfMatch({ is916Mode, setIs916Mode }) {
                     />
                   )}
                   <div
-                    onDragOver={(e) => e.preventDefault()}
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      setDragSkeletonUpload(true);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragSkeletonUpload(true);
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget)) {
+                        setDragSkeletonUpload(false);
+                      }
+                    }}
                     onDrop={(e) => {
                       e.preventDefault();
+                      setDragSkeletonUpload(false);
                       handleUploadSkeleton(e.dataTransfer?.files?.[0]);
                     }}
-                    className="p-2 rounded-xl border border-dashed border-slate-700 hover:border-sky-400 bg-slate-950/60 flex items-center gap-2.5"
+                    className={`p-2 rounded-xl border border-dashed flex items-center gap-2.5 transition-colors ${
+                      dragSkeletonUpload
+                        ? 'bg-sky-500/20 border-sky-400 ring-1 ring-sky-400/50'
+                        : 'border-slate-700 hover:border-sky-400 bg-slate-950/60'
+                    }`}
                   >
                     <label className="flex-1 min-w-0 flex items-center gap-2.5 cursor-pointer">
                       {customSkeletonImg ? (

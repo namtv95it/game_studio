@@ -549,10 +549,17 @@ export default function SkeletonPuzzle({is916Mode:live,setIs916Mode}) {
         </section>
       </>}
       {tab==='Tải ảnh' && <>
-        <div className="sk-batch" onDragOver={e=>e.preventDefault()} onDrop={e=>{
-          e.preventDefault()
-          upload('batch',Array.from(e.dataTransfer.files))
-        }}>
+        <div
+          className={'sk-batch'+(dropActive==='batch'?' sk-drop-active':'')}
+          onDragEnter={e=>{e.preventDefault();setDropActive('batch')}}
+          onDragOver={e=>{e.preventDefault();setDropActive('batch')}}
+          onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget)) setDropActive(d=>d==='batch'?'':d)}}
+          onDrop={e=>{
+            e.preventDefault()
+            setDropActive('')
+            upload('batch',Array.from(e.dataTransfer.files))
+          }}
+        >
           <UploadButton multiple onFile={files=>upload('batch',files)}>Tải cả bộ ảnh</UploadButton>
           <p>Kéo thả hoặc chọn nhiều ảnh cùng lúc. 01 là khung, 02 là ảnh đầy đủ, từ 03 là các mảnh. Bỏ qua ảnh tổng hợp có tên “tong-hop”.</p>
         </div>
