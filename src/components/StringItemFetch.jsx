@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Upload, RotateCcw, Shuffle, Play, Sliders, Image as ImageIcon,
-  Volume2, VolumeX, Check, X as XIcon, Cable, ChevronUp, ChevronDown, Gift, AlertTriangle
+  Volume2, VolumeX, Check, X as XIcon, Cable, ChevronUp, ChevronDown, Gift, AlertTriangle, Heart, Swords
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { drawGrip } from './skeletonPlay';
@@ -13,6 +13,11 @@ import incorrectSoundUrl from '../assets/sound/pivot-incorrect.mp3';
 
 const STORAGE_META_KEY = 'string_item_fetch_meta_v2';
 const STORAGE_BASE_CHAR_KEY = 'string_item_fetch_base_char';
+const STORAGE_DEFEATED_CHAR_KEY = 'string_item_fetch_defeated_char';
+const STORAGE_RESCUE_KEY = 'string_item_fetch_rescue_target';
+const STORAGE_BOSS_KEY = 'string_item_fetch_boss';
+const STORAGE_WIN_KEY = 'string_item_fetch_win';
+const STORAGE_LOSE_KEY = 'string_item_fetch_lose';
 const STORAGE_HAND_KEY = 'string_item_fetch_hand_img';
 const itemImgKey = (id) => `string_item_fetch_item_${id}`;
 const resultCharKey = (id) => `string_item_fetch_result_${id}`;
@@ -183,8 +188,9 @@ function generateMazeData({ left, top, width, height, cols, rows, entrySide, ite
     }
   };
 
-  // Long isolated side-entrance corridor for the last item
+  // Long isolated side-entrance corridor for the last item / hostage (+ boss guard cell right before it)
   let sideTargetCell = null;
+  let sideGuardCell = null;
   if (itemCount >= 2 && cols >= 4 && rows >= 4) {
     const candidates = [];
     if (entrySide === 'bottom' || entrySide === 'top') {
@@ -251,6 +257,10 @@ function generateMazeData({ left, top, width, height, cols, rows, entrySide, ite
 
     const lastCell = pocket[pocket.length - 1];
     sideTargetCell = { r: lastCell[0], c: lastCell[1] };
+    if (pocket.length >= 2) {
+      const guard = pocket[pocket.length - 2];
+      sideGuardCell = { r: guard[0], c: guard[1] };
+    }
   }
 
   const startR = entrySide === 'bottom' ? rows - 1 : 0;
@@ -370,7 +380,16 @@ function generateMazeData({ left, top, width, height, cols, rows, entrySide, ite
     cy: top + (cell.r + 0.5) * cellH,
   }));
 
-  return { left, top, width, height, cols, rows, cellW, cellH, wallSegments, itemCells };
+  const bossCell = sideGuardCell
+    ? {
+        r: sideGuardCell.r,
+        c: sideGuardCell.c,
+        cx: left + (sideGuardCell.c + 0.5) * cellW,
+        cy: top + (sideGuardCell.r + 0.5) * cellH,
+      }
+    : null;
+
+  return { left, top, width, height, cols, rows, cellW, cellH, wallSegments, itemCells, bossCell };
 }
 
 function pointToSegmentDistSq(px, py, x1, y1, x2, y2) {
@@ -427,10 +446,10 @@ function resolveMazeMove(x0, y0, tx, ty, wallSegments, radius) {
 }
 
 const DEFAULT_ITEMS = [
-  { id: 'item_1', label: 'Vật phẩm 1', kind: 'reward' },
-  { id: 'item_2', label: 'Vật phẩm 2', kind: 'reward' },
-  { id: 'item_3', label: 'Vật phẩm 3', kind: 'penalty' },
-  { id: 'item_4', label: 'Vật phẩm 4', kind: 'reward' },
+  { id: 'item_1', label: 'Item 1', kind: 'reward' },
+  { id: 'item_2', label: 'Item 2', kind: 'reward' },
+  { id: 'item_3', label: 'Item 3', kind: 'penalty' },
+  { id: 'item_4', label: 'Item 4', kind: 'reward' },
 ];
 
 const DEFAULT_BLUE_PANEL = {
@@ -527,6 +546,44 @@ async function playFeedbackTone(kind) {
   }
 }
 
+async function playMarioDeathSound() {
+  try {
+    const ctx = getSharedAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') await ctx.resume();
+    const now = ctx.currentTime;
+    // Classic 8-bit Mario-style death jingle (B4 -> F5 hit, pause, descending arpeggio)
+    const notes = [
+      { f: 493.88, t: 0.0, d: 0.07 },
+      { f: 698.46, t: 0.07, d: 0.09 },
+      { f: 493.88, t: 0.24, d: 0.08 },
+      { f: 698.46, t: 0.33, d: 0.09 },
+      { f: 698.46, t: 0.43, d: 0.09 },
+      { f: 698.46, t: 0.53, d: 0.09 },
+      { f: 659.25, t: 0.63, d: 0.09 },
+      { f: 587.33, t: 0.73, d: 0.09 },
+      { f: 523.25, t: 0.83, d: 0.11 },
+      { f: 392.0, t: 0.96, d: 0.09 },
+      { f: 329.63, t: 1.07, d: 0.10 },
+      { f: 261.63, t: 1.19, d: 0.28 },
+    ];
+    notes.forEach(({ f, t, d }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(f, now + t);
+      gain.gain.setValueAtTime(0.001, now + t);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + t);
+      osc.stop(now + t + d + 0.02);
+    });
+  } catch {
+    // Ignore audio errors
+  }
+}
+
 export default function StringItemFetch({ is916Mode, setIs916Mode }) {
   const initialMeta = (() => {
     try {
@@ -537,8 +594,16 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
     }
   })();
 
-  // Base character & items
+  // Game mode: 'rescue' (Giải cứu + cạm bẫy) | 'boss' (Nhặt 3 nâng cấp đánh Boss) | 'transform' (Nhặt vật phẩm biến hình)
+  const [gameMode, setGameMode] = useState(initialMeta.gameMode ?? 'rescue');
+
+  // Base character, special assets & items
   const [baseCharImg, setBaseCharImg] = useState(heroImg);
+  const [defeatedCharImg, setDefeatedCharImg] = useState(null);
+  const [rescueTargetImg, setRescueTargetImg] = useState(null);
+  const [bossImg, setBossImg] = useState(null);
+  const [winImg, setWinImg] = useState(null);
+  const [loseImg, setLoseImg] = useState(null);
   const [baseCharSize, setBaseCharSize] = useState({ w: 600, h: 900 });
   const [items, setItems] = useState(() =>
     Array.isArray(initialMeta.items) && initialMeta.items.length >= 2 ? initialMeta.items : DEFAULT_ITEMS
@@ -613,6 +678,13 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
 
   // Gameplay state
   const [collectedIds, setCollectedIds] = useState([]);
+  const [hearts, setHearts] = useState(3);
+  const [heartPos, setHeartPos] = useState(initialMeta.heartPos ?? { x: 86, y: 30 });
+  const [shatterHeart, setShatterHeart] = useState(null); // null | { idx: number, progress: number }
+  const shatterAnimRef = useRef(0);
+  const [bossDefeated, setBossDefeated] = useState(false);
+  const [gameOutcome, setGameOutcome] = useState(null); // null | 'win' | 'lose'
+  const [battleAnim, setBattleAnim] = useState(null); // null | { x, y, progress }
   const [draggingWire, setDraggingWire] = useState(null); // { x, y, points }
   const [hoveredItemId, setHoveredItemId] = useState(null);
   const [draggingCustomId, setDraggingCustomId] = useState(null);
@@ -633,6 +705,21 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
     let active = true;
     loadLocalImage(STORAGE_BASE_CHAR_KEY).then((url) => {
       if (active && url) setBaseCharImg(url);
+    });
+    loadLocalImage(STORAGE_DEFEATED_CHAR_KEY).then((url) => {
+      if (active && url) setDefeatedCharImg(url);
+    });
+    loadLocalImage(STORAGE_RESCUE_KEY).then((url) => {
+      if (active && url) setRescueTargetImg(url);
+    });
+    loadLocalImage(STORAGE_BOSS_KEY).then((url) => {
+      if (active && url) setBossImg(url);
+    });
+    loadLocalImage(STORAGE_WIN_KEY).then((url) => {
+      if (active && url) setWinImg(url);
+    });
+    loadLocalImage(STORAGE_LOSE_KEY).then((url) => {
+      if (active && url) setLoseImg(url);
     });
     loadLocalImage(STORAGE_HAND_KEY).then((url) => {
       if (active && url) setCustomHandUrl(url);
@@ -656,6 +743,7 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
       localStorage.setItem(
         STORAGE_META_KEY,
         JSON.stringify({
+          gameMode,
           items,
           charScalePct,
           charOffsetX,
@@ -684,6 +772,7 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
           soundEnabled,
           correctFx,
           wrongFx,
+          heartPos,
           handType,
           handSize,
           handTilt,
@@ -696,6 +785,7 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
       // Ignore quota errors
     }
   }, [
+    gameMode,
     items,
     charScalePct,
     charOffsetX,
@@ -724,6 +814,7 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
     soundEnabled,
     correctFx,
     wrongFx,
+    heartPos,
     handType,
     handSize,
     handTilt,
@@ -746,7 +837,10 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
   }, [customHandUrl]);
 
   // Measure base character image aspect ratio (kept fixed even when character transforms)
-  const activeCharSrc = (activeResultItemId && resultCharUrls[activeResultItemId]) || baseCharImg;
+  const activeCharSrc =
+    gameOutcome === 'lose' && defeatedCharImg
+      ? defeatedCharImg
+      : (activeResultItemId && resultCharUrls[activeResultItemId]) || baseCharImg;
   useEffect(() => {
     let cancelled = false;
     const img = new Image();
@@ -782,13 +876,36 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
     return () => window.removeEventListener('resize', updateScale);
   }, [is916Mode, pcStageRotation, mobileTab]);
 
+  const triggerHeartShatter = useCallback((lostIdx) => {
+    cancelAnimationFrame(shatterAnimRef.current);
+    const shatterMs = 680;
+    const startedAt = performance.now();
+    setShatterHeart({ idx: lostIdx, progress: 0 });
+    const step = (now) => {
+      const elapsed = now - startedAt;
+      if (elapsed < shatterMs) {
+        setShatterHeart({ idx: lostIdx, progress: elapsed / shatterMs });
+        shatterAnimRef.current = requestAnimationFrame(step);
+        return;
+      }
+      setShatterHeart(null);
+    };
+    shatterAnimRef.current = requestAnimationFrame(step);
+  }, []);
+
   const resetGame = useCallback(() => {
     cancelAnimationFrame(animRef.current);
+    cancelAnimationFrame(shatterAnimRef.current);
     setPullAnim(null);
+    setBattleAnim(null);
+    setShatterHeart(null);
     setDraggingWire(null);
     setHoveredItemId(null);
     setFeedbackBadge(null);
     setCollectedIds([]);
+    setHearts(3);
+    setBossDefeated(false);
+    setGameOutcome(null);
     setActiveResultItemId(null);
     setCharPopState(null);
   }, []);
@@ -834,6 +951,13 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
     else if (mazeCx >= charCx) entrySide = 'left';
     else entrySide = 'right';
 
+    const mazeSlotCount =
+      gameMode === 'rescue'
+        ? items.length + 1
+        : gameMode === 'boss'
+          ? 4
+          : items.length;
+
     return generateMazeData({
       left,
       top,
@@ -842,10 +966,10 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
       cols: dims.cols,
       rows: dims.rows,
       entrySide,
-      itemCount: items.length,
+      itemCount: mazeSlotCount,
       seed: mazeSeed,
     });
-  }, [enableMaze, mazeBox, mazeDifficulty, mazeSeed, items.length, charOffsetX, charOffsetY]);
+  }, [enableMaze, mazeBox, mazeDifficulty, mazeSeed, items.length, gameMode, charOffsetX, charOffsetY]);
 
   const stageLayout = useMemo(() => {
     const fitScale = Math.min(280 / Math.max(1, baseCharSize.w), 340 / Math.max(1, baseCharSize.h)) * (charScalePct / 100);
@@ -862,10 +986,28 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
     const baseItemSize = 72 * (itemScalePct / 100);
     const itemSlots = [];
 
+    const activeItems = gameMode === 'boss' ? items.slice(0, 3) : items;
+    const displayEntries = activeItems.map((it) => ({
+      item: it,
+      slotRole: gameMode === 'rescue' ? 'trap' : gameMode === 'boss' ? 'upgrade' : 'transform',
+    }));
+    if (gameMode === 'rescue') {
+      displayEntries.push({
+        item: { id: '__rescue__', label: 'Rescue', kind: 'rescue' },
+        slotRole: 'rescue',
+      });
+    } else if (gameMode === 'boss') {
+      displayEntries.push({
+        item: { id: '__rescue__', label: 'Rescue', kind: 'rescue' },
+        slotRole: 'rescue',
+      });
+    }
+
     if (enableMaze && mazeData) {
       const maxCell = Math.min(mazeData.cellW, mazeData.cellH) * 0.78;
       const size = Math.min(baseItemSize, maxCell);
-      items.forEach((it, idx) => {
+      displayEntries.forEach((entry, idx) => {
+        const it = entry.item;
         const baseCell = mazeData.itemCells[idx];
         if (!baseCell) return;
         const custom = mazeCustomCells[it.id];
@@ -881,6 +1023,7 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
         const cy = mazeData.top + (r + 0.5) * mazeData.cellH;
         itemSlots.push({
           item: it,
+          slotRole: entry.slotRole,
           r,
           c,
           x: cx - size / 2,
@@ -891,15 +1034,33 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
           cy,
         });
       });
+
+      if (gameMode === 'boss' && mazeData.bossCell) {
+        const bc = mazeData.bossCell;
+        itemSlots.push({
+          item: { id: '__boss__', label: 'Boss', kind: 'boss' },
+          slotRole: 'boss',
+          r: bc.r,
+          c: bc.c,
+          x: bc.cx - size / 2,
+          y: bc.cy - size / 2,
+          w: size,
+          h: size,
+          cx: bc.cx,
+          cy: bc.cy,
+        });
+      }
     } else if (itemLayoutMode === 'custom') {
-      const totalW = items.length * baseItemSize + Math.max(0, items.length - 1) * itemGap;
+      const totalW = displayEntries.length * baseItemSize + Math.max(0, displayEntries.length - 1) * itemGap;
       let fx = 270 - totalW / 2;
-      items.forEach((it) => {
+      displayEntries.forEach((entry) => {
+        const it = entry.item;
         const saved = customItemPositions[it.id];
         const cx = saved ? saved.cx : fx + baseItemSize / 2;
         const cy = saved ? saved.cy : 180;
         itemSlots.push({
           item: it,
+          slotRole: entry.slotRole,
           x: cx - baseItemSize / 2,
           y: cy - baseItemSize / 2,
           w: baseItemSize,
@@ -909,13 +1070,30 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
         });
         fx += baseItemSize + itemGap;
       });
+      if (gameMode === 'boss') {
+        const saved = customItemPositions.__boss__;
+        const cx = saved ? saved.cx : 270;
+        const cy = saved ? saved.cy : 280;
+        itemSlots.push({
+          item: { id: '__boss__', label: 'Boss', kind: 'boss' },
+          slotRole: 'boss',
+          x: cx - baseItemSize / 2,
+          y: cy - baseItemSize / 2,
+          w: baseItemSize,
+          h: baseItemSize,
+          cx,
+          cy,
+        });
+      }
     } else if (itemLayoutMode === 'right') {
-      const totalH = items.length * baseItemSize + Math.max(0, items.length - 1) * itemGap;
+      const totalH = displayEntries.length * baseItemSize + Math.max(0, displayEntries.length - 1) * itemGap;
       let curY = 480 + rowOffsetY - totalH / 2;
       const cx = 420 + rowOffsetX;
-      items.forEach((it) => {
+      displayEntries.forEach((entry) => {
+        const it = entry.item;
         itemSlots.push({
           item: it,
+          slotRole: entry.slotRole,
           x: cx - baseItemSize / 2,
           y: curY,
           w: baseItemSize,
@@ -925,17 +1103,31 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
         });
         curY += baseItemSize + itemGap;
       });
+      if (gameMode === 'boss') {
+        itemSlots.push({
+          item: { id: '__boss__', label: 'Boss', kind: 'boss' },
+          slotRole: 'boss',
+          x: 270 - baseItemSize / 2,
+          y: 260,
+          w: baseItemSize,
+          h: baseItemSize,
+          cx: 270,
+          cy: 260 + baseItemSize / 2,
+        });
+      }
     } else {
-      const rawTotalW = items.length * baseItemSize + Math.max(0, items.length - 1) * itemGap;
+      const rawTotalW = displayEntries.length * baseItemSize + Math.max(0, displayEntries.length - 1) * itemGap;
       const rowFit = rawTotalW > 500 ? 500 / rawTotalW : 1;
       const size = baseItemSize * rowFit;
       const gap = itemGap * rowFit;
-      const totalW = items.length * size + Math.max(0, items.length - 1) * gap;
+      const totalW = displayEntries.length * size + Math.max(0, displayEntries.length - 1) * gap;
       let curX = 270 + rowOffsetX - totalW / 2;
       const cy = (itemLayoutMode === 'top' ? 140 : 830) + rowOffsetY;
-      items.forEach((it) => {
+      displayEntries.forEach((entry) => {
+        const it = entry.item;
         itemSlots.push({
           item: it,
+          slotRole: entry.slotRole,
           x: curX,
           y: cy - size / 2,
           w: size,
@@ -945,6 +1137,18 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
         });
         curX += size + gap;
       });
+      if (gameMode === 'boss') {
+        itemSlots.push({
+          item: { id: '__boss__', label: 'Boss', kind: 'boss' },
+          slotRole: 'boss',
+          x: 270 - size / 2,
+          y: cy + size + 14,
+          w: size,
+          h: size,
+          cx: 270,
+          cy: cy + size + 14 + size / 2,
+        });
+      }
     }
 
     return { charLeft, charTop, charW, charH, charCx, charCy, wireAnchor, itemSlots };
@@ -963,6 +1167,7 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
     mazeData,
     mazeCustomCells,
     items,
+    gameMode,
   ]);
 
   const isPortraitStage = pcStageRotation === 0 || pcStageRotation === 180;
@@ -982,22 +1187,25 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
   );
 
   const findSlotAtPoint = (pt) => {
-    return stageLayout.itemSlots.find(
-      (s) =>
-        !collectedIds.includes(s.item.id) &&
+    return stageLayout.itemSlots.find((s) => {
+      if (s.slotRole === 'boss' && bossDefeated) return false;
+      if (collectedIds.includes(s.item.id)) return false;
+      return (
         pt.x >= s.x - 14 &&
         pt.x <= s.x + s.w + 14 &&
         pt.y >= s.y - 12 &&
         pt.y <= s.y + s.h + 12
-    );
+      );
+    });
   };
 
-  // Pull selected item back along drawn wire path -> transform character!
+  // Pull selected item (or rescued hostage) back along drawn wire path
   const startPullItem = useCallback(
     (slot, wirePoints = []) => {
       const anchor = stageLayout.wireAnchor;
       const item = slot.item;
-      const isReward = item.kind !== 'penalty';
+      const isRescue = slot.slotRole === 'rescue';
+      const isReward = isRescue || item.kind !== 'penalty';
       const interior = wirePoints.length > 2 ? wirePoints.slice(1, -1) : [];
       const slotEdge = { x: slot.cx, y: slot.y + slot.h };
       const sampler = buildPathSampler([anchor, ...interior, slotEdge]);
@@ -1025,10 +1233,12 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
           return;
         }
 
-        // Arrived at character -> collect & transform!
+        // Arrived at character!
         setPullAnim(null);
         setCollectedIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
-        setActiveResultItemId(item.id);
+        if (!isRescue) {
+          setActiveResultItemId(item.id);
+        }
         setCharPopState(isReward ? 'reward' : 'penalty');
 
         const showIcon = isReward ? correctFx.icon : wrongFx.icon;
@@ -1043,6 +1253,11 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
         if (soundEnabled) {
           playFeedbackTone(isReward ? 'correct' : 'wrong');
         }
+        if (isRescue) {
+          setTimeout(() => {
+            setGameOutcome('win');
+          }, 380);
+        }
         setTimeout(() => {
           setCharPopState(null);
           setFeedbackBadge(null);
@@ -1053,6 +1268,112 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
       animRef.current = requestAnimationFrame(step);
     },
     [stageLayout, pullDurationMs, soundEnabled, correctFx.icon, wrongFx.icon]
+  );
+
+  // Dust cloud battle animation when player engages Boss
+  const startBossBattle = useCallback(
+    (bossSlot, wirePoints, tipPt) => {
+      const upgradeCount = collectedIds.filter((id) => id !== '__boss__' && id !== '__rescue__').length;
+      const canWin = upgradeCount >= 3;
+      const battleMs = 920;
+      const startedAt = performance.now();
+
+      const step = (now) => {
+        const elapsed = now - startedAt;
+        if (elapsed < battleMs) {
+          setBattleAnim({ x: bossSlot.cx, y: bossSlot.cy, progress: elapsed / battleMs });
+          animRef.current = requestAnimationFrame(step);
+          return;
+        }
+        setBattleAnim(null);
+        if (canWin) {
+          setBossDefeated(true);
+          if (correctFx.icon) {
+            setFeedbackBadge({ kind: 'correct', x: bossSlot.cx, y: bossSlot.cy, key: Date.now() });
+          }
+          if (soundEnabled) playFeedbackTone('correct');
+          setTimeout(() => {
+            setFeedbackBadge((fb) => (fb?.kind === 'correct' ? null : fb));
+          }, 700);
+        } else {
+          const nextHearts = Math.max(0, hearts - 1);
+          setHearts(nextHearts);
+          triggerHeartShatter(nextHearts);
+          setCharPopState('penalty');
+          if (wrongFx.icon) {
+            setFeedbackBadge({ kind: 'wrong', x: bossSlot.cx, y: bossSlot.cy, key: Date.now() });
+          }
+          if (soundEnabled) {
+            if (nextHearts <= 0) playMarioDeathSound();
+            else playFeedbackTone('wrong');
+          }
+          const anchor = stageLayout.wireAnchor;
+          const sampler = buildPathSampler(wirePoints.length >= 2 ? wirePoints : [anchor, tipPt]);
+          const retractStart = performance.now();
+          const retractStep = (rNow) => {
+            const rEl = rNow - retractStart;
+            if (rEl < 200) {
+              setPullAnim({ itemId: null, wireSlice: sampler.sliceTo(1 - rEl / 200) });
+              animRef.current = requestAnimationFrame(retractStep);
+              return;
+            }
+            setPullAnim(null);
+            setCharPopState(null);
+            if (nextHearts <= 0) {
+              setTimeout(() => setGameOutcome('lose'), 420);
+            }
+          };
+          animRef.current = requestAnimationFrame(retractStep);
+          setTimeout(() => {
+            setFeedbackBadge((fb) => (fb?.kind === 'wrong' ? null : fb));
+          }, 600);
+        }
+      };
+
+      cancelAnimationFrame(animRef.current);
+      animRef.current = requestAnimationFrame(step);
+    },
+    [collectedIds, hearts, triggerHeartShatter, correctFx.icon, wrongFx.icon, soundEnabled, stageLayout.wireAnchor]
+  );
+
+  // Immediate trap hit in 'rescue' mode: deduct 1 heart, retract wire, lose at 0 hearts
+  const triggerTrapHit = useCallback(
+    (trapSlot, wirePoints, tipPt) => {
+      const nextHearts = Math.max(0, hearts - 1);
+      setHearts(nextHearts);
+      triggerHeartShatter(nextHearts);
+      setCharPopState('penalty');
+      if (wrongFx.icon) {
+        setFeedbackBadge({ kind: 'wrong', x: trapSlot.cx, y: trapSlot.cy, key: Date.now() });
+      }
+      if (soundEnabled) {
+        if (nextHearts <= 0) playMarioDeathSound();
+        else playFeedbackTone('wrong');
+      }
+
+      const anchor = stageLayout.wireAnchor;
+      const sampler = buildPathSampler(wirePoints.length >= 2 ? wirePoints : [anchor, tipPt]);
+      const startedAt = performance.now();
+      const step = (now) => {
+        const elapsed = now - startedAt;
+        if (elapsed < 180) {
+          setPullAnim({ itemId: null, wireSlice: sampler.sliceTo(1 - elapsed / 180) });
+          animRef.current = requestAnimationFrame(step);
+          return;
+        }
+        setPullAnim(null);
+        setCharPopState(null);
+        if (nextHearts <= 0) {
+          setTimeout(() => setGameOutcome('lose'), 420);
+        }
+        setTimeout(() => {
+          setFeedbackBadge((fb) => (fb?.kind === 'wrong' ? null : fb));
+        }, 420);
+      };
+      cancelAnimationFrame(animRef.current);
+      animRef.current = requestAnimationFrame(step);
+    },
+    [hearts, triggerHeartShatter, wrongFx.icon, soundEnabled, stageLayout.wireAnchor]
   );
 
   const startRetractMissWire = useCallback(
@@ -1090,14 +1411,18 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
   );
 
   const handleStartWireDrag = (e) => {
-    if (pullAnim || editingTarget) return;
-    if (collectedIds.length >= items.length) return;
+    if (pullAnim || battleAnim || editingTarget || gameOutcome) return;
     e.preventDefault();
     e.stopPropagation();
     const startAnchor = stageLayout.wireAnchor;
     const pt = toStageCoords(e.clientX, e.clientY);
     const pointsRef = [startAnchor, { x: pt.x, y: pt.y }];
     setDraggingWire({ x: pt.x, y: pt.y, points: [...pointsRef] });
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
 
     const onMove = (ev) => {
       const rawP = toStageCoords(ev.clientX, ev.clientY);
@@ -1115,11 +1440,23 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
       setDraggingWire({ x: p.x, y: p.y, points: [...pointsRef] });
       const hovered = findSlotAtPoint(p);
       setHoveredItemId(hovered ? hovered.item.id : null);
+
+      // Immediate triggers on contact for traps (rescue mode) & Boss (boss mode)
+      if (hovered?.slotRole === 'trap') {
+        cleanup();
+        setDraggingWire(null);
+        setHoveredItemId(null);
+        triggerTrapHit(hovered, pointsRef, p);
+      } else if (hovered?.slotRole === 'boss' && !bossDefeated) {
+        cleanup();
+        setDraggingWire(null);
+        setHoveredItemId(null);
+        startBossBattle(hovered, pointsRef, p);
+      }
     };
 
     const onUp = (ev) => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      cleanup();
       const rawP = toStageCoords(ev.clientX, ev.clientY);
       const last = pointsRef[pointsRef.length - 1];
       let p = rawP;
@@ -1135,7 +1472,15 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
       setDraggingWire(null);
       setHoveredItemId(null);
       if (slot) {
-        startPullItem(slot, pointsRef);
+        if (slot.slotRole === 'trap') {
+          triggerTrapHit(slot, pointsRef, p);
+        } else if (slot.slotRole === 'boss' && !bossDefeated) {
+          startBossBattle(slot, pointsRef, p);
+        } else if (slot.slotRole === 'rescue' && gameMode === 'boss' && !bossDefeated) {
+          startRetractMissWire(pointsRef, p);
+        } else {
+          startPullItem(slot, pointsRef);
+        }
       } else if (Math.hypot(p.x - startAnchor.x, p.y - startAnchor.y) >= 18) {
         startRetractMissWire(pointsRef, p);
       }
@@ -1270,14 +1615,67 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
     return () => {
       cancelAnimationFrame(animRef.current);
       cancelAnimationFrame(introAnimRef.current);
+      cancelAnimationFrame(shatterAnimRef.current);
     };
   }, []);
+
+  const handleDragHeartBar = (e) => {
+    if (is916Mode || editingTarget) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startPt = toStageCoords(e.clientX, e.clientY);
+    const initX = heartPos.x;
+    const initY = heartPos.y;
+    const onMove = (ev) => {
+      const pt = toStageCoords(ev.clientX, ev.clientY);
+      setHeartPos({
+        x: Math.max(48, Math.min(492, Math.round(initX + (pt.x - startPt.x)))),
+        y: Math.max(20, Math.min(940, Math.round(initY + (pt.y - startPt.y)))),
+      });
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   const handleUploadBaseChar = async (file) => {
     if (!file || !file.type.startsWith('image/')) return;
     const url = await saveLocalImage(STORAGE_BASE_CHAR_KEY, file);
     setBaseCharImg(url);
     resetGame();
+  };
+
+  const handleUploadDefeatedChar = async (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = await saveLocalImage(STORAGE_DEFEATED_CHAR_KEY, file);
+    setDefeatedCharImg(url);
+  };
+
+  const handleUploadRescueImg = async (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = await saveLocalImage(STORAGE_RESCUE_KEY, file);
+    setRescueTargetImg(url);
+  };
+
+  const handleUploadBossImg = async (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = await saveLocalImage(STORAGE_BOSS_KEY, file);
+    setBossImg(url);
+  };
+
+  const handleUploadWinImg = async (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = await saveLocalImage(STORAGE_WIN_KEY, file);
+    setWinImg(url);
+  };
+
+  const handleUploadLoseImg = async (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = await saveLocalImage(STORAGE_LOSE_KEY, file);
+    setLoseImg(url);
   };
 
   const handleUploadItemImg = async (id, file) => {
@@ -1403,6 +1801,47 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
             </div>
 
             <div className="p-3.5 pt-1 flex flex-col gap-3 text-xs">
+              {/* Game Mode Selector */}
+              <div className="flex flex-col gap-1.5 rounded-xl bg-slate-800/70 border border-slate-700/80 p-2">
+                <span className="text-[11px] font-bold text-slate-200">🎮 Chế độ chơi</span>
+                <div className="grid grid-cols-3 gap-1">
+                  {[
+                    { id: 'rescue', label: 'Giải cứu', icon: Heart },
+                    { id: 'boss', label: 'Đánh Boss', icon: Swords },
+                    { id: 'transform', label: 'Biến hình', icon: Gift },
+                  ].map((m) => {
+                    const IconComp = m.icon;
+                    const active = gameMode === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          setGameMode(m.id);
+                          setMazeCustomCells({});
+                          resetGame();
+                        }}
+                        className={`py-1.5 px-1.5 rounded-lg border text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                          active
+                            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                            : 'bg-slate-900/70 border-slate-700 text-slate-300 hover:border-slate-500'
+                        }`}
+                      >
+                        <IconComp size={11} />
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-slate-400 leading-snug">
+                  {gameMode === 'rescue'
+                    ? 'Tìm đường cứu nhân vật bị trói. Đụng cạm bẫy mất 1 máu (3 ❤️).'
+                    : gameMode === 'boss'
+                      ? 'Nhặt đủ 3 vật phẩm nâng cấp mới thắng được Boss chặn đường cứu nhân vật!'
+                      : 'Kéo dây lấy vật phẩm thưởng/phạt để biến hình nhân vật.'}
+                </p>
+              </div>
+
               {/* Base Character Upload */}
               <div
                 onDragOver={(e) => e.preventDefault()}
@@ -1478,34 +1917,235 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                 </div>
               </div>
 
-              {/* Item Count */}
-              <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-slate-300 font-semibold">Số lượng vật phẩm</span>
-                  <span className="font-mono text-sky-300 font-bold">{items.length} vật phẩm</span>
-                </div>
-                <div className="grid grid-cols-5 gap-1">
-                  {[2, 3, 4, 5, 6].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => handleChangeItemCount(n)}
-                      className={`py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
-                        items.length === n ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-800 border-slate-700 text-slate-300'
-                      }`}
+              {/* Special Assets for Rescue & Boss Modes */}
+              {(gameMode === 'rescue' || gameMode === 'boss') && (
+                <div className="flex flex-col gap-2 rounded-xl bg-slate-800/60 border border-slate-700/80 p-2.5">
+                  <span className="text-[11px] font-bold text-amber-300">
+                    {gameMode === 'boss' ? '🆘 Nhân vật cứu, Boss & Kết quả' : '🆘 Nhân vật cần cứu & Kết quả'}
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {/* Rescue Target */}
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleUploadRescueImg(e.dataTransfer.files?.[0]);
+                      }}
+                      className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-emerald-400 p-1.5 cursor-pointer"
                     >
-                      {n}
-                    </button>
-                  ))}
+                      {rescueTargetImg ? (
+                        <img src={rescueTargetImg} alt="Cần cứu" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
+                      ) : (
+                        <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-sm shrink-0">🆘</div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-bold text-emerald-300 truncate">Người cần cứu</div>
+                        <div className="text-[9px] text-slate-400 truncate">{rescueTargetImg ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="absolute inset-0 opacity-0 cursor-pointer"
+                        onChange={(e) => {
+                          handleUploadRescueImg(e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
+                    </div>
+
+                    {/* Defeated Character Image */}
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleUploadDefeatedChar(e.dataTransfer.files?.[0]);
+                      }}
+                      className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-rose-400 p-1.5 cursor-pointer"
+                    >
+                      {defeatedCharImg ? (
+                        <img src={defeatedCharImg} alt="Bị thua" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
+                      ) : (
+                        <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-sm shrink-0">😵</div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-bold text-rose-300 truncate">Nhân vật bị thua</div>
+                        <div className="text-[9px] text-slate-400 truncate">{defeatedCharImg ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="absolute inset-0 opacity-0 cursor-pointer"
+                        onChange={(e) => {
+                          handleUploadDefeatedChar(e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
+                    </div>
+
+                    {/* Boss Asset (Boss mode only) */}
+                    {gameMode === 'boss' && (
+                      <div
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          handleUploadBossImg(e.dataTransfer.files?.[0]);
+                        }}
+                        className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-rose-400 p-1.5 cursor-pointer"
+                      >
+                        {bossImg ? (
+                          <img src={bossImg} alt="Boss" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
+                        ) : (
+                          <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-sm shrink-0">👹</div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] font-bold text-rose-300 truncate">Ảnh Boss</div>
+                          <div className="text-[9px] text-slate-400 truncate">{bossImg ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
+                        </div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="absolute inset-0 opacity-0 cursor-pointer"
+                          onChange={(e) => {
+                            handleUploadBossImg(e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {/* Win Image */}
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleUploadWinImg(e.dataTransfer.files?.[0]);
+                      }}
+                      className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-sky-400 p-1.5 cursor-pointer"
+                    >
+                      {winImg ? (
+                        <img src={winImg} alt="Thắng" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
+                      ) : (
+                        <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-sm shrink-0">🏆</div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-bold text-sky-300 truncate">Ảnh Thắng</div>
+                        <div className="text-[9px] text-slate-400 truncate">{winImg ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="absolute inset-0 opacity-0 cursor-pointer"
+                        onChange={(e) => {
+                          handleUploadWinImg(e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
+                    </div>
+
+                    {/* Lose Image */}
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleUploadLoseImg(e.dataTransfer.files?.[0]);
+                      }}
+                      className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-rose-400 p-1.5 cursor-pointer"
+                    >
+                      {loseImg ? (
+                        <img src={loseImg} alt="Thua" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
+                      ) : (
+                        <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-sm shrink-0">💀</div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-bold text-rose-300 truncate">Ảnh Thua</div>
+                        <div className="text-[9px] text-slate-400 truncate">{loseImg ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="absolute inset-0 opacity-0 cursor-pointer"
+                        onChange={(e) => {
+                          handleUploadLoseImg(e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Heart Bar Position Presets */}
+                  <div className="flex flex-col gap-1 pt-1 border-t border-slate-700/70">
+                    <div className="flex items-center justify-between text-[10px] text-slate-300">
+                      <span>Vị trí thanh máu (hoặc kéo trên sân khấu)</span>
+                      <span className="font-mono text-sky-300">{heartPos.x}, {heartPos.y}</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { label: 'Trên trái', x: 76, y: 26 },
+                        { label: 'Trên giữa', x: 270, y: 26 },
+                        { label: 'Trên phải', x: 464, y: 26 },
+                        { label: 'Dưới cùng', x: 270, y: 928 },
+                      ].map((pos) => {
+                        const active = Math.abs(heartPos.x - pos.x) <= 4 && Math.abs(heartPos.y - pos.y) <= 4;
+                        return (
+                          <button
+                            key={pos.label}
+                            type="button"
+                            onClick={() => setHeartPos({ x: pos.x, y: pos.y })}
+                            className={`py-1 px-1 rounded-lg border text-[9px] font-bold cursor-pointer ${
+                              active
+                                ? 'bg-rose-500/20 border-rose-400 text-rose-200'
+                                : 'bg-slate-900/70 border-slate-700 text-slate-300 hover:border-slate-500'
+                            }`}
+                          >
+                            {pos.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* Item Count */}
+              {gameMode !== 'boss' && (
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-slate-300 font-semibold">
+                      {gameMode === 'rescue' ? 'Số lượng cạm bẫy' : 'Số lượng vật phẩm'}
+                    </span>
+                    <span className="font-mono text-sky-300 font-bold">
+                      {items.length} {gameMode === 'rescue' ? 'bẫy' : 'vật phẩm'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[2, 3, 4, 5, 6].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => handleChangeItemCount(n)}
+                        className={`py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                          items.length === n ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-800 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Items List: Upload Item Image + Result Character Image + Reward/Penalty */}
               <div className="flex flex-col gap-2">
-                {items.map((it, idx) => {
+                {gameMode === 'boss' && (
+                  <div className="text-[11px] font-bold text-amber-300 pt-1 border-t border-slate-800">
+                    ⚔️ 3 Vật phẩm nâng cấp (đủ 3 mới thắng Boss)
+                  </div>
+                )}
+                {(gameMode === 'boss' ? items.slice(0, 3) : items).map((it, idx) => {
                   const isReward = it.kind !== 'penalty';
                   const itemUrl = itemImgUrls[it.id];
                   const resUrl = resultCharUrls[it.id];
+                  const isTransformMode = gameMode === 'transform';
                   return (
                     <div
                       key={it.id}
@@ -1513,27 +2153,33 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="text-[11px] font-bold text-slate-200">
-                          #{idx + 1} • {it.label}
+                          {gameMode === 'rescue'
+                            ? `💣 Cạm bẫy #${idx + 1}`
+                            : gameMode === 'boss'
+                              ? `⬆️ Nâng cấp #${idx + 1}`
+                              : `#${idx + 1} • ${it.label}`}
                         </span>
                         <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setItems((prev) =>
-                                prev.map((x) =>
-                                  x.id === it.id ? { ...x, kind: isReward ? 'penalty' : 'reward' } : x
+                          {isTransformMode && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setItems((prev) =>
+                                  prev.map((x) =>
+                                    x.id === it.id ? { ...x, kind: isReward ? 'penalty' : 'reward' } : x
+                                  )
                                 )
-                              )
-                            }
-                            className={`px-2 py-0.5 rounded-md border text-[10px] font-bold flex items-center gap-1 cursor-pointer ${
-                              isReward
-                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
-                                : 'bg-rose-500/20 border-rose-400 text-rose-200'
-                            }`}
-                          >
-                            {isReward ? <Gift size={10} /> : <AlertTriangle size={10} />}
-                            {isReward ? 'Thưởng' : 'Phạt'}
-                          </button>
+                              }
+                              className={`px-2 py-0.5 rounded-md border text-[10px] font-bold flex items-center gap-1 cursor-pointer ${
+                                isReward
+                                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                                  : 'bg-rose-500/20 border-rose-400 text-rose-200'
+                              }`}
+                            >
+                              {isReward ? <Gift size={10} /> : <AlertTriangle size={10} />}
+                              {isReward ? 'Thưởng' : 'Phạt'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => moveItemOrder(idx, -1)}
@@ -1545,7 +2191,7 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                           <button
                             type="button"
                             onClick={() => moveItemOrder(idx, 1)}
-                            disabled={idx === items.length - 1}
+                            disabled={idx === (gameMode === 'boss' ? Math.min(3, items.length) : items.length) - 1}
                             className="p-0.5 rounded bg-slate-700/70 hover:bg-slate-600 text-slate-200 disabled:opacity-30 cursor-pointer"
                           >
                             <ChevronDown size={12} />
@@ -1553,7 +2199,7 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-1.5">
+                      <div className={`grid ${isTransformMode ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5`}>
                         {/* Upload Item Image */}
                         <div
                           onDragOver={(e) => e.preventDefault()}
@@ -1567,11 +2213,13 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                             <img src={itemUrl} alt="" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
                           ) : (
                             <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-[10px] font-bold text-slate-400 shrink-0">
-                              ?
+                              {gameMode === 'rescue' ? '💣' : gameMode === 'boss' ? '⬆️' : '?'}
                             </div>
                           )}
                           <div className="min-w-0 flex-1">
-                            <div className="text-[10px] font-bold text-sky-300 truncate">Ảnh vật phẩm</div>
+                            <div className="text-[10px] font-bold text-sky-300 truncate">
+                              {gameMode === 'rescue' ? 'Ảnh cạm bẫy' : gameMode === 'boss' ? 'Ảnh nâng cấp' : 'Ảnh vật phẩm'}
+                            </div>
                             <div className="text-[9px] text-slate-400 truncate">{itemUrl ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
                           </div>
                           <input
@@ -1585,36 +2233,38 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                           />
                         </div>
 
-                        {/* Upload Transformed Character Image */}
-                        <div
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            handleUploadResultCharImg(it.id, e.dataTransfer.files?.[0]);
-                          }}
-                          className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-amber-400 p-1.5 cursor-pointer"
-                        >
-                          {resUrl ? (
-                            <img src={resUrl} alt="" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
-                          ) : (
-                            <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-[10px] font-bold text-slate-400 shrink-0">
-                              🎭
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[10px] font-bold text-amber-300 truncate">Nhân vật đổi</div>
-                            <div className="text-[9px] text-slate-400 truncate">{resUrl ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
-                          </div>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="absolute inset-0 opacity-0 cursor-pointer"
-                            onChange={(e) => {
-                              handleUploadResultCharImg(it.id, e.target.files?.[0]);
-                              e.target.value = '';
+                        {/* Upload Transformed Character Image (Transform mode only) */}
+                        {isTransformMode && (
+                          <div
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              handleUploadResultCharImg(it.id, e.dataTransfer.files?.[0]);
                             }}
-                          />
-                        </div>
+                            className="relative flex items-center gap-1.5 rounded-lg bg-slate-900/80 border border-dashed border-slate-600 hover:border-amber-400 p-1.5 cursor-pointer"
+                          >
+                            {resUrl ? (
+                              <img src={resUrl} alt="" className="w-8 h-8 rounded object-contain bg-slate-950 shrink-0" />
+                            ) : (
+                              <div className="w-8 h-8 rounded bg-slate-800 grid place-items-center text-[10px] font-bold text-slate-400 shrink-0">
+                                🎭
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[10px] font-bold text-amber-300 truncate">Nhân vật đổi</div>
+                              <div className="text-[9px] text-slate-400 truncate">{resUrl ? 'Bấm để đổi' : 'Tải / kéo ảnh'}</div>
+                            </div>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="absolute inset-0 opacity-0 cursor-pointer"
+                              onChange={(e) => {
+                                handleUploadResultCharImg(it.id, e.target.files?.[0]);
+                                e.target.value = '';
+                              }}
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -1867,7 +2517,16 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
             style={{
               width: 540,
               height: 960,
-              transform: `scale(${stageScale}) rotate(${pcStageRotation}deg)`,
+              transform: (() => {
+                let sx = 0;
+                let sy = 0;
+                if (shatterHeart && shatterHeart.progress < 0.65) {
+                  const decay = 1 - shatterHeart.progress / 0.65;
+                  sx = Math.sin(shatterHeart.progress * Math.PI * 14) * 9 * decay;
+                  sy = Math.cos(shatterHeart.progress * Math.PI * 11) * 6 * decay;
+                }
+                return `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${stageScale}) rotate(${pcStageRotation}deg)`;
+              })(),
               transformOrigin: 'center center',
               backgroundColor: bgMode === 'dark' ? '#111111' : bgMode === 'paper' ? '#ffffff' : '#0f172a',
               backgroundImage: bgMode === 'dark' ? `url(${darkTexture})` : undefined,
@@ -1877,6 +2536,38 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
               boxShadow: is916Mode ? 'none' : '0 24px 60px rgba(0,0,0,0.65)',
             }}
           >
+            {hearts === 1 && !gameOutcome && (gameMode === 'rescue' || gameMode === 'boss') && (
+              <div
+                className="absolute inset-0 z-[47] pointer-events-none animate-pulse"
+                style={{
+                  backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                  boxShadow: 'inset 0 0 80px rgba(220, 38, 38, 0.65)',
+                }}
+              />
+            )}
+
+            {gameOutcome === 'win' && (
+              <div
+                className="absolute inset-0 z-[47] pointer-events-none"
+                style={{
+                  backgroundColor: 'rgba(16, 185, 129, 0.06)',
+                  boxShadow: 'inset 0 0 85px rgba(16, 185, 129, 0.72)',
+                }}
+              />
+            )}
+
+            {shatterHeart && shatterHeart.progress < 0.72 && (() => {
+              const flash = Math.pow(1 - shatterHeart.progress / 0.72, 1.4);
+              return (
+                <div
+                  className="absolute inset-0 z-[48] pointer-events-none"
+                  style={{
+                    backgroundColor: `rgba(239, 68, 68, ${(0.24 * flash).toFixed(3)})`,
+                    boxShadow: `inset 0 0 95px rgba(220, 38, 38, ${(0.85 * flash).toFixed(3)})`,
+                  }}
+                />
+              );
+            })()}
             {bgMode === 'stage' && <StageBackgroundOverlay />}
 
             {enableBluePanel && (
@@ -1895,7 +2586,7 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
             {/* CHARACTER IMAGE */}
             <img
               src={activeCharSrc}
-              alt="Nhân vật"
+              alt="Character"
               draggable={false}
               className={`absolute pointer-events-none select-none z-10 max-w-none max-h-none object-contain object-bottom transition-transform duration-200 ${
                 charPopState === 'reward' && correctFx.anim ? 'scale-[1.06]' : ''
@@ -1908,18 +2599,184 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                 maxWidth: 'none',
                 maxHeight: 'none',
                 filter:
-                  charPopState === 'reward' && correctFx.glow
-                    ? 'drop-shadow(0 0 14px rgba(16,185,129,0.8))'
-                    : charPopState === 'penalty' && wrongFx.glow
-                      ? 'drop-shadow(0 0 14px rgba(239,68,68,0.8))'
-                      : undefined,
+                  gameOutcome === 'lose'
+                    ? 'grayscale(100%) brightness(0.92)'
+                    : gameOutcome === 'win'
+                      ? 'drop-shadow(0 0 18px rgba(16,185,129,0.85))'
+                      : charPopState === 'reward' && correctFx.glow
+                        ? 'drop-shadow(0 0 14px rgba(16,185,129,0.8))'
+                        : charPopState === 'penalty' && wrongFx.glow
+                          ? 'drop-shadow(0 0 14px rgba(239,68,68,0.8))'
+                          : undefined,
               }}
             />
+
+            {/* HEARTS HEALTH BAR (RESCUE & BOSS MODES) */}
+            {(gameMode === 'rescue' || gameMode === 'boss') && (
+              <div
+                onPointerDown={handleDragHeartBar}
+                title={!is916Mode ? 'Kéo để đổi vị trí thanh máu' : undefined}
+                className={`absolute z-30 flex items-center gap-2 ${
+                  !is916Mode && !editingTarget
+                    ? 'cursor-grab active:cursor-grabbing touch-none hover:scale-105 transition-transform'
+                    : 'pointer-events-none'
+                }`}
+                style={{
+                  left: heartPos.x,
+                  top: heartPos.y,
+                  transform: (() => {
+                    if (shatterHeart && shatterHeart.progress < 0.7) {
+                      const d = 1 - shatterHeart.progress / 0.7;
+                      const hx = Math.sin(shatterHeart.progress * Math.PI * 16) * 7 * d;
+                      const hy = Math.cos(shatterHeart.progress * Math.PI * 12) * 4 * d;
+                      return `translate(calc(-50% + ${hx.toFixed(1)}px), calc(-50% + ${hy.toFixed(1)}px)) scale(${(1 + 0.14 * d).toFixed(3)})`;
+                    }
+                    return 'translate(-50%, -50%)';
+                  })(),
+                }}
+              >
+                {[0, 1, 2].map((idx) => {
+                  const filled = idx < hearts;
+                  const isShattering = shatterHeart && shatterHeart.idx === idx;
+                  const sp = isShattering ? shatterHeart.progress : 0;
+                  const easeOut = 1 - Math.pow(1 - sp, 2);
+
+                  if (isShattering) {
+                    const fade = Math.max(0, 1 - Math.pow(sp, 1.6));
+                    const dropY = sp * sp * 14;
+                    const splitX = easeOut * 13;
+                    const rot = easeOut * 28;
+                    const shards = [
+                      { dx: -16 * easeOut, dy: -14 * easeOut + dropY * 0.5, r: -40 * easeOut, s: 4.5 },
+                      { dx: 17 * easeOut, dy: -13 * easeOut + dropY * 0.5, r: 45 * easeOut, s: 4.5 },
+                      { dx: -20 * easeOut, dy: 6 * easeOut + dropY, r: -75 * easeOut, s: 3.5 },
+                      { dx: 20 * easeOut, dy: 8 * easeOut + dropY, r: 70 * easeOut, s: 3.5 },
+                      { dx: 0, dy: -18 * easeOut, r: 18 * easeOut, s: 3.5 },
+                    ];
+                    return (
+                      <svg
+                        key={idx}
+                        viewBox="-10 -10 56 56"
+                        className="w-9 h-9 overflow-visible drop-shadow-[0_3px_6px_rgba(0,0,0,0.45)]"
+                      >
+                        <g opacity={fade}>
+                          {/* Expanding shockwave ring */}
+                          <circle
+                            cx={18}
+                            cy={18}
+                            r={12 + easeOut * 28}
+                            fill="none"
+                            stroke="#fb7185"
+                            strokeWidth={Math.max(0.5, 3.2 * (1 - sp))}
+                            opacity={Math.max(0, 1 - sp * 1.25)}
+                          />
+                          {/* Left shattered half */}
+                          <g transform={`translate(${-splitX}, ${dropY}) rotate(${-rot}, 18, 20)`}>
+                            <path
+                              d="M18 32 C10 26 4 20 4 13 C4 8 8 4 13 4 C15.8 4 17.4 5.5 18 7.5 L16 13.5 L19.5 18.5 L16.8 25 Z"
+                              fill="#f43f5e"
+                              stroke="#be123c"
+                              strokeWidth="1.2"
+                            />
+                          </g>
+                          {/* Right shattered half */}
+                          <g transform={`translate(${splitX}, ${dropY}) rotate(${rot}, 18, 20)`}>
+                            <path
+                              d="M18 32 L16.8 25 L19.5 18.5 L16 13.5 L18 7.5 C18.6 5.5 20.2 4 23 4 C28 4 32 8 32 13 C32 20 26 26 18 32 Z"
+                              fill="#e11d48"
+                              stroke="#be123c"
+                              strokeWidth="1.2"
+                            />
+                          </g>
+                          {/* Flying shards */}
+                          {shards.map((sh, sIdx) => (
+                            <polygon
+                              key={sIdx}
+                              points={`0,${-sh.s} ${sh.s},${sh.s * 0.7} ${-sh.s},${sh.s * 0.4}`}
+                              fill="#fb7185"
+                              transform={`translate(${18 + sh.dx}, ${17 + sh.dy}) rotate(${sh.r})`}
+                            />
+                          ))}
+                          {/* Floating -1 indicator */}
+                          <text
+                            x={18}
+                            y={4 - easeOut * 22}
+                            textAnchor="middle"
+                            fontSize="16"
+                            fontWeight="900"
+                            fill="#fecdd3"
+                            stroke="#9f1239"
+                            strokeWidth="2.5"
+                            paintOrder="stroke"
+                          >
+                            -1
+                          </text>
+                        </g>
+                      </svg>
+                    );
+                  }
+
+                  if (filled) {
+                    const isLastHeartWarning = hearts === 1 && idx === 0 && !gameOutcome;
+                    return (
+                      <svg
+                        key={idx}
+                        viewBox="0 0 36 36"
+                        className={`w-9 h-9 overflow-visible ${
+                          isLastHeartWarning
+                            ? 'animate-pulse drop-shadow-[0_0_14px_rgba(239,68,68,0.95)] scale-110'
+                            : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.45)]'
+                        }`}
+                      >
+                        <defs>
+                          <linearGradient id={`heartGrad-${idx}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={isLastHeartWarning ? '#fde047' : '#fb7185'} />
+                            <stop offset="45%" stopColor="#ef4444" />
+                            <stop offset="100%" stopColor="#be123c" />
+                          </linearGradient>
+                        </defs>
+                        <path
+                          d="M18 32 C10 26 4 20 4 13 C4 8 8 4 13 4 C15.8 4 17.4 5.5 18 7.5 C18.6 5.5 20.2 4 23 4 C28 4 32 8 32 13 C32 20 26 26 18 32 Z"
+                          fill={`url(#heartGrad-${idx})`}
+                          stroke={isLastHeartWarning ? '#fef08a' : '#ffffff'}
+                          strokeWidth={isLastHeartWarning ? '2' : '1.4'}
+                        />
+                        <ellipse cx="11.5" cy="10.5" rx="3" ry="1.8" transform="rotate(-25 11.5 10.5)" fill="rgba(255,255,255,0.55)" />
+                      </svg>
+                    );
+                  }
+
+                  return (
+                    <svg
+                      key={idx}
+                      viewBox="0 0 36 36"
+                      className="w-9 h-9 overflow-visible opacity-35"
+                    >
+                      <path
+                        d="M18 32 C10 26 4 20 4 13 C4 8 8 4 13 4 C15.8 4 17.4 5.5 18 7.5 C18.6 5.5 20.2 4 23 4 C28 4 32 8 32 13 C32 20 26 26 18 32 Z"
+                        fill="rgba(15,23,42,0.5)"
+                        stroke="#94a3b8"
+                        strokeWidth="1.5"
+                      />
+                      <path
+                        d="M18 8 L16 14 L19.5 19 L17 25 L18 31"
+                        fill="none"
+                        stroke="#94a3b8"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  );
+                })}
+              </div>
+            )}
 
             {/* ITEMS IN MAZE / STAGE */}
             {stageLayout.itemSlots.map((slot, orderIdx) => {
               const it = slot.item;
               if (collectedIds.includes(it.id)) return null;
+              if (slot.slotRole === 'boss' && (bossDefeated || battleAnim)) return null;
               if (pullAnim && pullAnim.itemId === it.id) return null;
               const isHovered = hoveredItemId === it.id;
               const canDragMaze = !is916Mode && enableMaze && !editingTarget;
@@ -1992,8 +2849,13 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                 }
               }
 
-              const imgUrl = itemImgUrls[it.id];
-              const isReward = it.kind !== 'penalty';
+              const imgUrl =
+                slot.slotRole === 'rescue'
+                  ? rescueTargetImg
+                  : slot.slotRole === 'boss'
+                    ? bossImg
+                    : itemImgUrls[it.id];
+              const isReward = slot.slotRole === 'rescue' || slot.slotRole === 'upgrade' || it.kind !== 'penalty';
 
               return (
                 <div
@@ -2034,12 +2896,30 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                   ) : (
                     <div
                       className={`w-full h-full rounded-xl border-2 flex flex-col items-center justify-center text-center p-1 pointer-events-none select-none shadow ${
-                        isReward
-                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-100'
-                          : 'bg-rose-500/20 border-rose-400 text-rose-100'
+                        slot.slotRole === 'boss'
+                          ? 'bg-purple-600/30 border-purple-400 text-purple-100'
+                          : slot.slotRole === 'rescue'
+                            ? 'bg-sky-500/25 border-sky-300 text-sky-100'
+                            : slot.slotRole === 'trap'
+                              ? 'bg-rose-500/25 border-rose-400 text-rose-100'
+                              : isReward
+                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-100'
+                                : 'bg-rose-500/20 border-rose-400 text-rose-100'
                       }`}
                     >
-                      <span className="text-base">{isReward ? '🎁' : '💣'}</span>
+                      <span className="text-base">
+                        {slot.slotRole === 'boss'
+                          ? '👹'
+                          : slot.slotRole === 'rescue'
+                            ? '🆘'
+                            : slot.slotRole === 'trap'
+                              ? '💣'
+                              : slot.slotRole === 'upgrade'
+                                ? '⬆️'
+                                : isReward
+                                  ? '🎁'
+                                  : '💣'}
+                      </span>
                       <span className="text-[9px] font-bold leading-tight truncate w-full">{it.label}</span>
                     </div>
                   )}
@@ -2051,8 +2931,13 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
             {pullAnim && pullAnim.itemId && (() => {
               const slot = stageLayout.itemSlots.find((s) => s.item.id === pullAnim.itemId);
               if (!slot) return null;
-              const imgUrl = itemImgUrls[slot.item.id];
-              const isReward = slot.item.kind !== 'penalty';
+              const imgUrl =
+                slot.slotRole === 'rescue'
+                  ? rescueTargetImg
+                  : slot.slotRole === 'boss'
+                    ? bossImg
+                    : itemImgUrls[slot.item.id];
+              const isReward = slot.slotRole === 'rescue' || slot.slotRole === 'upgrade' || slot.item.kind !== 'penalty';
               return imgUrl ? (
                 <img
                   src={imgUrl}
@@ -2079,14 +2964,14 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                     height: pullAnim.h,
                   }}
                 >
-                  <span className="text-lg">{isReward ? '🎁' : '💣'}</span>
+                  <span className="text-lg">{slot.slotRole === 'rescue' ? '🆘' : isReward ? '🎁' : '💣'}</span>
                 </div>
               );
             })()}
 
             {/* SVG LAYER: ACTIVE WIRE + PULLING WIRE + IDLE WIRE STUB */}
             <svg viewBox="0 0 540 960" className="absolute inset-0 w-full h-full z-20 pointer-events-none overflow-visible">
-              {collectedIds.length < items.length && (() => {
+              {(gameMode === 'transform' ? collectedIds.length < items.length : !gameOutcome) && (() => {
                 const ax = stageLayout.wireAnchor.x;
                 const ay = stageLayout.wireAnchor.y;
                 if (draggingWire) {
@@ -2113,10 +2998,10 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
             </svg>
 
             {/* INTERACTIVE WIRE HANDLE FIXED ABOVE CHARACTER */}
-            {!editingTarget && collectedIds.length < items.length && (
+            {!editingTarget && (gameMode === 'transform' ? collectedIds.length < items.length : !gameOutcome) && (
               <div
                 onPointerDown={handleStartWireDrag}
-                title="Kéo sợi dây này để lấy vật phẩm"
+                title={!is916Mode ? 'Kéo sợi dây này để lấy vật phẩm' : undefined}
                 className="absolute z-30 -translate-x-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing touch-none flex items-center justify-center"
                 style={{
                   left: stageLayout.wireAnchor.x,
@@ -2169,6 +3054,80 @@ export default function StringItemFetch({ is916Mode, setIs916Mode }) {
                   />
                 ))}
               </svg>
+            )}
+
+            {/* DUST CLOUD BATTLE EFFECT (BOSS FIGHT) */}
+            {battleAnim && (() => {
+              const p = battleAnim.progress;
+              const swirl = p * Math.PI * 5;
+              const puffs = [
+                { r: 34, dx: Math.cos(swirl) * 18, dy: Math.sin(swirl) * 14, fill: '#f8fafc' },
+                { r: 28, dx: Math.cos(swirl + 2.1) * 24, dy: Math.sin(swirl + 2.1) * 18, fill: '#e2e8f0' },
+                { r: 26, dx: Math.cos(swirl + 4.2) * 22, dy: Math.sin(swirl + 4.2) * 16, fill: '#cbd5e1' },
+                { r: 20, dx: Math.sin(swirl * 1.4) * 28, dy: Math.cos(swirl * 1.4) * 20, fill: '#ffffff' },
+                { r: 18, dx: -Math.cos(swirl * 1.2) * 24, dy: -Math.sin(swirl * 1.2) * 18, fill: '#f1f5f9' },
+              ];
+              return (
+                <div
+                  className="absolute z-[45] -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                  style={{ left: battleAnim.x, top: battleAnim.y, width: 140, height: 140 }}
+                >
+                  <svg viewBox="-70 -70 140 140" className="w-full h-full overflow-visible drop-shadow-xl">
+                    {puffs.map((pf, idx) => (
+                      <circle
+                        key={idx}
+                        cx={pf.dx}
+                        cy={pf.dy}
+                        r={pf.r * (0.85 + Math.sin(p * Math.PI * 4 + idx) * 0.18)}
+                        fill={pf.fill}
+                        opacity={0.92}
+                      />
+                    ))}
+                    <text
+                      x={Math.cos(swirl * 1.7) * 22}
+                      y={Math.sin(swirl * 1.7) * 22}
+                      textAnchor="middle"
+                      fontSize="22"
+                    >
+                      💥
+                    </text>
+                    <text
+                      x={Math.cos(swirl * 1.7 + 3.1) * 26}
+                      y={Math.sin(swirl * 1.7 + 3.1) * 20}
+                      textAnchor="middle"
+                      fontSize="18"
+                    >
+                      ⚡
+                    </text>
+                  </svg>
+                </div>
+              );
+            })()}
+
+            {/* WIN / LOSE TEXT ABOVE CHARACTER */}
+            {gameOutcome && (
+              <div
+                className="absolute z-[55] -translate-x-1/2 pointer-events-none text-center whitespace-nowrap"
+                style={{
+                  left: stageLayout.charCx,
+                  top: Math.max(16, stageLayout.charTop - 54),
+                }}
+              >
+                <span
+                  className={`text-4xl font-black tracking-wide ${
+                    gameOutcome === 'win' ? 'text-emerald-400' : 'text-rose-500'
+                  }`}
+                  style={{
+                    textShadow:
+                      gameOutcome === 'win'
+                        ? '0 3px 0 #064e3b, 0 0 18px rgba(16,185,129,0.75)'
+                        : '0 3px 0 #4c0519, 0 0 14px rgba(0,0,0,0.65)',
+                    WebkitTextStroke: '1.5px #0f172a',
+                  }}
+                >
+                  {gameOutcome === 'win' ? 'You win' : 'You lose'}
+                </span>
+              </div>
             )}
 
             {/* FEEDBACK BADGE */}
