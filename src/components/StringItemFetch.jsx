@@ -726,6 +726,9 @@ export default function StringItemFetch({
   // Gameplay state
   const [collectedIds, setCollectedIds] = useState([]);
   const [hearts, setHearts] = useState(3);
+  const [playerLv, setPlayerLv] = useState(0);
+  const [lvCharSlots, setLvCharSlots] = useState(() => initialMeta.lvCharSlots ?? ['lv1', 'lv2', 'lv3']);
+  const [lvCharUrls, setLvCharUrls] = useState({});
   const [heartPos, setHeartPos] = useState(initialMeta.heartPos ?? { x: 86, y: 30 });
   const [miniBossPos, setMiniBossPos] = useState(null); // null -> maze entrance in boss mode
   const [bossWalkAnim, setBossWalkAnim] = useState(null); // null | { x, y, wireSlice }
@@ -775,6 +778,11 @@ export default function StringItemFetch({
     });
     loadLocalImage(storageKeys.hand).then((url) => {
       if (active && url) setCustomHandUrl(url);
+    });
+    lvCharSlots.forEach((lvId) => {
+      loadLocalImage(`${storageNamespace || 'string_item_fetch'}_lv_char_${lvId}`).then((url) => {
+        if (active && url) setLvCharUrls((prev) => ({ ...prev, [lvId]: url }));
+      });
     });
     items.forEach((it) => {
       loadLocalImage(storageKeys.itemImg(it.id)).then((url) => {
@@ -827,6 +835,7 @@ export default function StringItemFetch({
           heartPos,
           heartScalePct,
           miniCharScalePct,
+          lvCharSlots,
           handType,
           handSize,
           handTilt,
@@ -871,6 +880,7 @@ export default function StringItemFetch({
     heartPos,
     heartScalePct,
     miniCharScalePct,
+    lvCharSlots,
     handType,
     handSize,
     handTilt,
@@ -894,10 +904,21 @@ export default function StringItemFetch({
   }, [customHandUrl]);
 
   // Measure base character image aspect ratio (kept fixed even when character transforms)
+  const activeLvCharUrl = useMemo(() => {
+    if (gameMode !== 'rescue' || playerLv <= 0 || lvCharSlots.length === 0) return null;
+    const maxIdx = Math.min(playerLv, lvCharSlots.length) - 1;
+    for (let i = maxIdx; i >= 0; i -= 1) {
+      if (lvCharUrls[lvCharSlots[i]]) return lvCharUrls[lvCharSlots[i]];
+    }
+    return null;
+  }, [gameMode, playerLv, lvCharSlots, lvCharUrls]);
+
   const activeCharSrc =
     gameOutcome === 'lose' && defeatedCharImg
       ? defeatedCharImg
-      : (activeResultItemId && resultCharUrls[activeResultItemId]) || baseCharImg;
+      : (gameMode === 'rescue' && activeLvCharUrl)
+        ? activeLvCharUrl
+        : (activeResultItemId && resultCharUrls[activeResultItemId]) || baseCharImg;
   useEffect(() => {
     let cancelled = false;
     const img = new Image();
@@ -962,12 +983,55 @@ export default function StringItemFetch({
     setFeedbackBadge(null);
     setCollectedIds([]);
     setHearts(3);
+    setPlayerLv(0);
     setMiniBossPos(null);
     setBossDefeated(false);
     setGameOutcome(null);
     setActiveResultItemId(null);
     setCharPopState(null);
   }, []);
+
+  const handleUploadLvChar = async (lvId, file) => {
+    if (!file) return;
+    const url = await saveLocalImage(`${storageNamespace || 'string_item_fetch'}_lv_char_${lvId}`, file);
+    if (url) setLvCharUrls((prev) => ({ ...prev, [lvId]: url }));
+  };
+
+  const handleAddLvCharSlot = () => {
+    const newId = `lv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setLvCharSlots((prev) => [...prev, newId]);
+  };
+
+  const handleRemoveLvCharSlot = (lvId) => {
+    setLvCharSlots((prev) => prev.filter((id) => id !== lvId));
+    removeLocalImage(`${storageNamespace || 'string_item_fetch'}_lv_char_${lvId}`);
+    setLvCharUrls((prev) => {
+      const next = { ...prev };
+      delete next[lvId];
+      return next;
+    });
+  };
+
+  const handleAddItem = (kindOverride) => {
+    setItems((prev) => {
+      const nextNum = prev.length + 1;
+      const newId = `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const kind = kindOverride || (gameMode === 'rescue' ? 'penalty' : 'reward');
+      const label =
+        kind === 'boss'
+          ? `Boss ${nextNum}`
+          : gameMode === 'rescue'
+            ? (kind === 'reward' ? `Ô thưởng ${nextNum}` : `Cạm bẫy ${nextNum}`)
+            : gameMode === 'boss'
+              ? `Nâng cấp ${nextNum}`
+              : `Vật phẩm ${nextNum}`;
+      return [...prev, { id: newId, label, kind, ...(kind === 'boss' ? { requiredLv: 1 } : {}) }];
+    });
+  };
+
+  const handleRemoveItem = (id) => {
+    setItems((prev) => (prev.length <= 1 ? prev : prev.filter((x) => x.id !== id)));
+  };
 
   const handleChangeItemCount = (nextCount) => {
     const clamped = Math.max(2, Math.min(6, nextCount));
@@ -1011,11 +1075,9 @@ export default function StringItemFetch({
     else entrySide = 'right';
 
     const mazeSlotCount =
-      gameMode === 'rescue'
+      gameMode === 'rescue' || gameMode === 'boss'
         ? items.length + 1
-        : gameMode === 'boss'
-          ? 4
-          : items.length;
+        : items.length;
 
     return generateMazeData({
       left,
@@ -1047,10 +1109,10 @@ export default function StringItemFetch({
     const baseItemSize = 72 * (itemScalePct / 100);
     const itemSlots = [];
 
-    const activeItems = gameMode === 'boss' ? items.slice(0, 3) : items;
+    const activeItems = items;
     const displayEntries = activeItems.map((it) => ({
       item: it,
-      slotRole: gameMode === 'rescue' ? 'trap' : gameMode === 'boss' ? 'upgrade' : 'transform',
+      slotRole: gameMode === 'rescue' ? (it.kind === 'boss' ? 'boss' : it.kind === 'reward' ? 'reward' : 'trap') : gameMode === 'boss' ? 'upgrade' : 'transform',
     }));
     if (gameMode === 'rescue') {
       displayEntries.push({
@@ -1376,23 +1438,34 @@ export default function StringItemFetch({
 
   // Dust cloud battle animation when player engages Boss
   const startBossBattle = useCallback(
-    (bossSlot, wirePoints, tipPt, extraCollectedIds = []) => {
+    (bossSlot, wirePoints, tipPt, extraCollectedIds = [], walkLvDelta = 0) => {
       const allCollected = new Set([...collectedIds, ...extraCollectedIds]);
       const upgradeCount = Array.from(allCollected).filter((id) => id !== '__boss__' && id !== '__rescue__').length;
-      const canWin = upgradeCount >= 3;
+      const reqLv = Math.max(0, Number(bossSlot.item?.requiredLv ?? 1));
+      const effectiveLv = playerLv + walkLvDelta;
+      const canWin =
+        gameMode === 'boss'
+          ? upgradeCount >= Math.max(1, items.length)
+          : gameMode === 'rescue'
+            ? effectiveLv >= reqLv
+            : false;
       const battleMs = 920;
       const startedAt = performance.now();
 
       const step = (now) => {
         const elapsed = now - startedAt;
         if (elapsed < battleMs) {
-          setBattleAnim({ x: bossSlot.cx, y: bossSlot.cy, progress: elapsed / battleMs });
+          setBattleAnim({ x: bossSlot.cx, y: bossSlot.cy, progress: elapsed / battleMs, type: 'boss' });
           animRef.current = requestAnimationFrame(step);
           return;
         }
         setBattleAnim(null);
         if (canWin) {
-          setBossDefeated(true);
+          if (gameMode === 'boss') {
+            setBossDefeated(true);
+          } else if (bossSlot.item?.id) {
+            setCollectedIds((prev) => (prev.includes(bossSlot.item.id) ? prev : [...prev, bossSlot.item.id]));
+          }
           setMiniBossPos({ x: bossSlot.cx, y: bossSlot.cy });
           if (correctFx.icon) {
             setFeedbackBadge({ kind: 'correct', x: bossSlot.cx, y: bossSlot.cy, key: Date.now() });
@@ -1416,6 +1489,7 @@ export default function StringItemFetch({
           const anchor = wirePoints[0] || stageLayout.wireAnchor;
           const sampler = buildPathSampler(wirePoints.length >= 2 ? wirePoints : [anchor, tipPt]);
           const retractStart = performance.now();
+          if (gameMode === 'rescue') setMiniBossPos(null);
           const retractStep = (rNow) => {
             const rEl = rNow - retractStart;
             if (rEl < 200) {
@@ -1439,42 +1513,56 @@ export default function StringItemFetch({
       cancelAnimationFrame(animRef.current);
       animRef.current = requestAnimationFrame(step);
     },
-    [collectedIds, hearts, triggerHeartShatter, correctFx.icon, wrongFx.icon, soundEnabled, stageLayout.wireAnchor]
+    [collectedIds, items.length, gameMode, playerLv, hearts, triggerHeartShatter, correctFx.icon, wrongFx.icon, soundEnabled, stageLayout.wireAnchor]
   );
 
   // Immediate trap hit in 'rescue' mode: deduct 1 heart, retract wire, lose at 0 hearts
   const triggerTrapHit = useCallback(
     (trapSlot, wirePoints, tipPt) => {
-      const nextHearts = Math.max(0, hearts - 1);
-      setHearts(nextHearts);
-      triggerHeartShatter(nextHearts);
-      setCharPopState('penalty');
-      if (wrongFx.icon) {
-        setFeedbackBadge({ kind: 'wrong', x: trapSlot.cx, y: trapSlot.cy, key: Date.now() });
-      }
-      if (soundEnabled) {
-        if (nextHearts <= 0) playMarioDeathSound();
-        else playFeedbackTone('wrong');
-      }
-
-      const anchor = stageLayout.wireAnchor;
-      const sampler = buildPathSampler(wirePoints.length >= 2 ? wirePoints : [anchor, tipPt]);
+      const explodeMs = 680;
       const startedAt = performance.now();
+      const anchor = wirePoints[0] || stageLayout.wireAnchor;
+      const sampler = buildPathSampler(wirePoints.length >= 2 ? wirePoints : [anchor, tipPt]);
+
       const step = (now) => {
         const elapsed = now - startedAt;
-        if (elapsed < 180) {
-          setPullAnim({ itemId: null, wireSlice: sampler.sliceTo(1 - elapsed / 180) });
+        if (elapsed < explodeMs) {
+          setBattleAnim({ x: trapSlot.cx, y: trapSlot.cy, progress: elapsed / explodeMs, type: 'explosion' });
           animRef.current = requestAnimationFrame(step);
           return;
         }
-        setPullAnim(null);
-        setCharPopState(null);
-        if (nextHearts <= 0) {
-          setTimeout(() => setGameOutcome('lose'), 420);
+        setBattleAnim(null);
+        setMiniBossPos(null);
+        setPlayerLv((lv) => Math.max(0, lv - 1));
+        const nextHearts = Math.max(0, hearts - 1);
+        setHearts(nextHearts);
+        triggerHeartShatter(nextHearts);
+        setCharPopState('penalty');
+        if (wrongFx.icon) {
+          setFeedbackBadge({ kind: 'wrong', x: trapSlot.cx, y: trapSlot.cy, key: Date.now() });
         }
-        setTimeout(() => {
-          setFeedbackBadge((fb) => (fb?.kind === 'wrong' ? null : fb));
-        }, 420);
+        if (soundEnabled) {
+          if (nextHearts <= 0) playMarioDeathSound();
+          else playFeedbackTone('wrong');
+        }
+        const retractStart = performance.now();
+        const retractStep = (rNow) => {
+          const rEl = rNow - retractStart;
+          if (rEl < 180) {
+            setPullAnim({ itemId: null, wireSlice: sampler.sliceTo(1 - rEl / 180) });
+            animRef.current = requestAnimationFrame(retractStep);
+            return;
+          }
+          setPullAnim(null);
+          setCharPopState(null);
+          if (nextHearts <= 0) {
+            setTimeout(() => setGameOutcome('lose'), 420);
+          }
+          setTimeout(() => {
+            setFeedbackBadge((fb) => (fb?.kind === 'wrong' ? null : fb));
+          }, 420);
+        };
+        animRef.current = requestAnimationFrame(retractStep);
       };
       cancelAnimationFrame(animRef.current);
       animRef.current = requestAnimationFrame(step);
@@ -1526,6 +1614,7 @@ export default function StringItemFetch({
       let lastNow = performance.now();
       let walkedMs = 0;
       let pausedUntil = 0;
+      let walkLvDelta = 0;
       const collectedInWalk = new Set();
 
       const step = (now) => {
@@ -1543,10 +1632,15 @@ export default function StringItemFetch({
 
         const hit = findSlotAtPoint(pt);
         if (hit) {
-          if (hit.slotRole === 'upgrade' && !collectedInWalk.has(hit.item.id)) {
+          if ((hit.slotRole === 'upgrade' || hit.slotRole === 'reward') && !collectedInWalk.has(hit.item.id)) {
             collectedInWalk.add(hit.item.id);
             setCollectedIds((prev) => (prev.includes(hit.item.id) ? prev : [...prev, hit.item.id]));
-            setActiveResultItemId(hit.item.id);
+            if (hit.slotRole === 'upgrade') setActiveResultItemId(hit.item.id);
+            if (hit.slotRole === 'reward' && gameMode === 'rescue') {
+              walkLvDelta += 1;
+              setPlayerLv((lv) => lv + 1);
+              setHearts((h) => Math.min(3, h + 1));
+            }
             setCharPopState('reward');
             if (correctFx.icon) {
               setFeedbackBadge({ kind: 'correct', x: hit.cx, y: hit.cy, key: Date.now() });
@@ -1567,9 +1661,9 @@ export default function StringItemFetch({
             setMiniBossPos(null);
             triggerTrapHit(hit, walkedSlice, pt);
             return;
-          } else if (hit.slotRole === 'boss' && !bossDefeated) {
+          } else if (hit.slotRole === 'boss' && (gameMode === 'boss' ? !bossDefeated : !collectedIds.includes(hit.item.id))) {
             setBossWalkAnim(null);
-            startBossBattle(hit, walkedSlice, pt, Array.from(collectedInWalk));
+            startBossBattle(hit, walkedSlice, pt, Array.from(collectedInWalk), walkLvDelta);
             return;
           } else if (hit.slotRole === 'rescue' && gameMode === 'boss' && !bossDefeated) {
             setBossWalkAnim(null);
@@ -2072,6 +2166,69 @@ export default function StringItemFetch({
                 )}
               </div>
 
+              {gameMode === 'rescue' && (
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-amber-300">
+                      🎭 Ảnh nhân vật theo Lv ({lvCharSlots.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleAddLvCharSlot}
+                      className="px-2 py-0.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold cursor-pointer shadow shrink-0"
+                    >
+                      + Thêm Lv
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {lvCharSlots.map((lvId, idx) => {
+                      const url = lvCharUrls[lvId];
+                      return (
+                        <div
+                          key={lvId}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            handleUploadLvChar(lvId, e.dataTransfer.files?.[0]);
+                          }}
+                          className="relative aspect-square rounded-xl bg-slate-800/80 border border-dashed border-amber-500/40 hover:border-amber-400 flex items-center justify-center overflow-hidden cursor-pointer"
+                          title={`Ảnh khi đạt Lv ${idx + 1}`}
+                        >
+                          {url ? (
+                            <img src={url} alt="" className="w-full h-full object-contain p-1.5" />
+                          ) : (
+                            <span className="text-[11px] font-bold text-slate-400">Lv {idx + 1}</span>
+                          )}
+                          <span className="absolute top-1 left-1 px-1 rounded bg-slate-950/80 text-[9px] font-bold text-amber-300 pointer-events-none">
+                            Lv {idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemoveLvCharSlot(lvId);
+                            }}
+                            title="Xóa mốc Lv này"
+                            className="absolute top-1 right-1 z-10 w-4 h-4 rounded-full bg-slate-950/85 hover:bg-rose-600 text-slate-200 hover:text-white text-[10px] font-bold grid place-items-center cursor-pointer"
+                          >
+                            ×
+                          </button>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="absolute inset-0 opacity-0 cursor-pointer"
+                            onChange={(e) => {
+                              handleUploadLvChar(lvId, e.target.files?.[0]);
+                              e.target.value = '';
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Character Position & Scale */}
               <div className="grid grid-cols-2 gap-1.5">
                 <button
@@ -2309,42 +2466,128 @@ export default function StringItemFetch({
                 </div>
               )}
 
-              {/* Item Count */}
-              {gameMode !== 'boss' && (
-                <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-slate-300 font-semibold">
-                      {gameMode === 'rescue' ? 'Số lượng cạm bẫy' : 'Số lượng vật phẩm'}
-                    </span>
-                    <span className="font-mono text-sky-300 font-bold">
-                      {items.length} {gameMode === 'rescue' ? 'bẫy' : 'vật phẩm'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-5 gap-1">
-                    {[2, 3, 4, 5, 6].map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => handleChangeItemCount(n)}
-                        className={`py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
-                          items.length === n ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-800 border-slate-700 text-slate-300'
-                        }`}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
+              {gameMode === 'rescue' ? (
+                <div className="flex flex-col gap-2.5 pt-2 border-t border-slate-800">
+                  {[
+                    { kind: 'penalty', title: '💣 Cạm bẫy (Nổ)', icon: '💣', accent: 'border-rose-500/40 hover:border-rose-400', list: items.filter((x) => x.kind !== 'boss' && x.kind !== 'reward') },
+                    { kind: 'boss', title: '👹 Boss (Đánh khói)', icon: '👹', accent: 'border-amber-500/40 hover:border-amber-400', list: items.filter((x) => x.kind === 'boss') },
+                    { kind: 'reward', title: '🎁 Ô thưởng', icon: '🎁', accent: 'border-emerald-500/40 hover:border-emerald-400', list: items.filter((x) => x.kind === 'reward') },
+                  ].map((group) => (
+                    <div key={group.kind} className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-slate-200">
+                          {group.title} ({group.list.length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleAddItem(group.kind)}
+                          className="px-2 py-0.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold cursor-pointer shadow shrink-0"
+                        >
+                          + Thêm
+                        </button>
+                      </div>
+                      {group.list.length === 0 ? (
+                        <div className="text-[10px] text-slate-500 italic py-1">Chưa có mục nào — bấm + Thêm</div>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {group.list.map((it, gIdx) => {
+                            const itemUrl = itemImgUrls[it.id] || (group.kind === 'boss' ? bossImg : null);
+                            return (
+                              <div
+                                key={it.id}
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={(e) => {
+                                  e.preventDefault();
+                                  handleUploadItemImg(it.id, e.dataTransfer.files?.[0]);
+                                }}
+                                className={`relative aspect-square rounded-xl bg-slate-800/80 border border-dashed ${group.accent} flex items-center justify-center overflow-hidden cursor-pointer`}
+                                title="Bấm hoặc kéo thả ảnh"
+                              >
+                                {itemUrl ? (
+                                  <img src={itemUrl} alt="" className="w-full h-full object-contain p-1.5" />
+                                ) : (
+                                  <span className="text-xl">{group.icon}</span>
+                                )}
+                                <span className="absolute top-1 left-1 px-1 rounded bg-slate-950/80 text-[9px] font-bold text-slate-300 pointer-events-none">
+                                  #{gIdx + 1}
+                                </span>
+                                {items.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRemoveItem(it.id);
+                                    }}
+                                    title="Xóa mục này"
+                                    className="absolute top-1 right-1 z-10 w-4 h-4 rounded-full bg-slate-950/85 hover:bg-rose-600 text-slate-200 hover:text-white text-[10px] font-bold grid place-items-center cursor-pointer"
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="absolute inset-0 opacity-0 cursor-pointer"
+                                  onChange={(e) => {
+                                    handleUploadItemImg(it.id, e.target.files?.[0]);
+                                    e.target.value = '';
+                                  }}
+                                />
+                                {group.kind === 'boss' && (
+                                  <label
+                                    onClick={(e) => e.stopPropagation()}
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    className="absolute inset-x-1 bottom-1 z-10 flex items-center justify-between gap-1 px-1.5 py-0.5 rounded bg-slate-950/90 border border-amber-500/40 text-[9px] font-bold text-amber-200"
+                                    title="Số ô thưởng cần ăn để thắng Boss này"
+                                  >
+                                    <span>Cần</span>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={99}
+                                      value={it.requiredLv ?? 1}
+                                      onChange={(e) => {
+                                        const val = Math.max(0, Math.min(99, Number(e.target.value) || 0));
+                                        setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, requiredLv: val } : x)));
+                                      }}
+                                      className="w-8 bg-slate-800 border border-slate-600 rounded px-1 text-center text-[9px] text-white outline-none"
+                                    />
+                                  </label>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              )}
+              ) : (
+              <>
+              {/* Item Count + Add Button */}
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                <div className="flex flex-col">
+                  <span className="text-[11px] text-slate-200 font-bold">
+                    {gameMode === 'boss'
+                      ? `⚔️ Nâng cấp (${items.length})`
+                      : `🎁 Vật phẩm (${items.length})`}
+                  </span>
+                  {gameMode === 'boss' && (
+                    <span className="text-[9px] text-amber-300/90">Nhặt đủ {items.length} mới thắng Boss</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem()}
+                  className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold cursor-pointer shadow shrink-0"
+                >
+                  + Thêm
+                </button>
+              </div>
 
               {/* Items List: Upload Item Image + Result Character Image + Reward/Penalty */}
               <div className="flex flex-col gap-2">
-                {gameMode === 'boss' && (
-                  <div className="text-[11px] font-bold text-amber-300 pt-1 border-t border-slate-800">
-                    ⚔️ 3 Vật phẩm nâng cấp (đủ 3 mới thắng Boss)
-                  </div>
-                )}
-                {(gameMode === 'boss' ? items.slice(0, 3) : items).map((it, idx) => {
+                {items.map((it, idx) => {
                   const isReward = it.kind !== 'penalty';
                   const itemUrl = itemImgUrls[it.id];
                   const resUrl = resultCharUrls[it.id];
@@ -2395,10 +2638,19 @@ export default function StringItemFetch({
                           <button
                             type="button"
                             onClick={() => moveItemOrder(idx, 1)}
-                            disabled={idx === (gameMode === 'boss' ? Math.min(3, items.length) : items.length) - 1}
+                            disabled={idx === items.length - 1}
                             className="p-0.5 rounded bg-slate-700/70 hover:bg-slate-600 text-slate-200 disabled:opacity-30 cursor-pointer"
                           >
                             <ChevronDown size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(it.id)}
+                            disabled={items.length <= 1}
+                            title="Xóa mục này"
+                            className="px-1.5 py-0.5 rounded bg-slate-700/70 hover:bg-rose-500/30 text-slate-300 hover:text-rose-200 disabled:opacity-30 text-[10px] font-bold cursor-pointer"
+                          >
+                            ×
                           </button>
                         </div>
                       </div>
@@ -2474,6 +2726,8 @@ export default function StringItemFetch({
                   );
                 })}
               </div>
+              </>
+              )}
 
               {/* Maze Settings */}
               <div className="flex flex-col gap-2 rounded-xl bg-slate-800/60 border border-slate-700/80 p-2.5">
@@ -3072,7 +3326,7 @@ export default function StringItemFetch({
                 slot.slotRole === 'rescue'
                   ? rescueTargetImg
                   : slot.slotRole === 'boss'
-                    ? bossImg
+                    ? (itemImgUrls[it.id] || bossImg)
                     : itemImgUrls[it.id];
               const isReward = slot.slotRole === 'rescue' || slot.slotRole === 'upgrade' || it.kind !== 'penalty';
 
@@ -3189,7 +3443,7 @@ export default function StringItemFetch({
                     height: pullAnim.h,
                   }}
                 >
-                  <span className="text-lg">{slot.slotRole === 'rescue' ? '🆘' : isReward ? '🎁' : '💣'}</span>
+                  <span className="text-lg">{slot.slotRole === 'rescue' ? '🆘' : slot.slotRole === 'boss' ? '👹' : isReward ? '🎁' : '💣'}</span>
                 </div>
               );
             })()}
@@ -3274,7 +3528,7 @@ export default function StringItemFetch({
                   }}
                 >
                   <img
-                    src={miniCharImg || baseCharImg}
+                    src={activeLvCharUrl || miniCharImg || baseCharImg}
                     alt="Mini character"
                     draggable={false}
                     className="w-full h-full object-contain pointer-events-none select-none drop-shadow-[0_3px_6px_rgba(0,0,0,0.45)]"
@@ -3352,9 +3606,66 @@ export default function StringItemFetch({
               </svg>
             )}
 
-            {/* DUST CLOUD BATTLE EFFECT (BOSS FIGHT) */}
+            {/* DUST CLOUD BATTLE (BOSS) / EXPLOSION EFFECT (TRAP) */}
             {battleAnim && (() => {
               const p = battleAnim.progress;
+              if (battleAnim.type === 'explosion') {
+                const easeOut = 1 - Math.pow(1 - p, 2);
+                const fade = Math.max(0, 1 - Math.pow(p, 1.8));
+                const flames = [
+                  { angle: 0, dist: 38, r: 22, fill: '#f97316' },
+                  { angle: 1.05, dist: 42, r: 19, fill: '#ef4444' },
+                  { angle: 2.1, dist: 36, r: 24, fill: '#facc15' },
+                  { angle: 3.14, dist: 40, r: 20, fill: '#fb923c' },
+                  { angle: 4.18, dist: 44, r: 18, fill: '#ef4444' },
+                  { angle: 5.24, dist: 36, r: 21, fill: '#fde047' },
+                ];
+                return (
+                  <div
+                    className="absolute z-[45] -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                    style={{ left: battleAnim.x, top: battleAnim.y, width: 150, height: 150 }}
+                  >
+                    <svg viewBox="-75 -75 150 150" className="w-full h-full overflow-visible drop-shadow-xl">
+                      <circle
+                        cx={0}
+                        cy={0}
+                        r={18 + easeOut * 54}
+                        fill="none"
+                        stroke="#fb923c"
+                        strokeWidth={Math.max(1.5, 7 * (1 - p))}
+                        opacity={fade}
+                      />
+                      <circle
+                        cx={0}
+                        cy={0}
+                        r={16 + easeOut * 34}
+                        fill="#ef4444"
+                        opacity={fade * 0.45}
+                      />
+                      {flames.map((fl, idx) => (
+                        <circle
+                          key={idx}
+                          cx={Math.cos(fl.angle) * fl.dist * easeOut}
+                          cy={Math.sin(fl.angle) * fl.dist * easeOut}
+                          r={fl.r * (1 - p * 0.55)}
+                          fill={fl.fill}
+                          opacity={fade * 0.95}
+                        />
+                      ))}
+                      <circle cx={0} cy={0} r={22 * (1 - p * 0.5)} fill="#fef08a" opacity={fade} />
+                      <text x={0} y={8} textAnchor="middle" fontSize={30 + easeOut * 14} opacity={fade}>
+                        💥
+                      </text>
+                      <text x={-22 * easeOut} y={-20 * easeOut} textAnchor="middle" fontSize="18" opacity={fade}>
+                        🔥
+                      </text>
+                      <text x={24 * easeOut} y={-18 * easeOut} textAnchor="middle" fontSize="18" opacity={fade}>
+                        🔥
+                      </text>
+                    </svg>
+                  </div>
+                );
+              }
               const swirl = p * Math.PI * 5;
               const puffs = [
                 { r: 34, dx: Math.cos(swirl) * 18, dy: Math.sin(swirl) * 14, fill: '#f8fafc' },
@@ -3399,6 +3710,7 @@ export default function StringItemFetch({
                 </div>
               );
             })()}
+
 
             {/* WIN / LOSE TEXT ABOVE CHARACTER */}
             {gameOutcome && (
@@ -3621,6 +3933,26 @@ export default function StringItemFetch({
                   className="absolute z-30 border-2 border-dashed border-sky-300 cursor-move touch-none"
                   style={box}
                 >
+                  {editingTarget === 'items' &&
+                    selectedItemSlot &&
+                    selectedItemSlot.slotRole !== 'rescue' &&
+                    selectedItemSlot.slotRole !== 'boss' &&
+                    items.length > 1 && (
+                      <button
+                        type="button"
+                        title="Xóa vật phẩm này"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRemoveItem(selectedItemSlot.item.id);
+                          setSelectedSlotId(null);
+                          setEditingTarget(null);
+                        }}
+                        className="absolute right-0 top-0 translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-rose-600 hover:bg-rose-500 text-white border-2 border-white grid place-items-center cursor-pointer text-xs font-bold shadow"
+                      >
+                        ×
+                      </button>
+                    )}
                   <span
                     onPointerDown={(e) => startDragBox(e, true)}
                     className="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 w-7 h-7 rounded-md bg-sky-600 text-white border-2 border-white grid place-items-center cursor-nwse-resize text-xs font-bold"
