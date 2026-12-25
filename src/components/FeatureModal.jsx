@@ -93,6 +93,16 @@ export const GAME_FEATURES = [
     active: true
   },
   {
+    id: 'string_item_fetch',
+    title: 'Nối Dây Lấy Vật Phẩm',
+    subtitle: 'String Item Fetch',
+    description: 'Kéo sợi dây qua mê cung hoặc sân khấu để lấy đúng vật phẩm mục tiêu.',
+    icon: Cable,
+    color: 'from-emerald-500 via-teal-500 to-sky-500',
+    badge: 'Chức năng 11 (Shorts)',
+    active: true
+  },
+  {
     id: 'paper_pivot',
     title: 'Xoay Giấy Chọn Đáp Án',
     subtitle: 'Paper Pivot',

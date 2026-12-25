@@ -17,6 +17,7 @@ import ScratchCardReveal from './components/ScratchCardReveal';
 import SkeletonPuzzle from './components/SkeletonPuzzle';
 import PaperPivot from './components/PaperPivot';
 import StringHalfMatch from './components/StringHalfMatch';
+import StringItemFetch from './components/StringItemFetch';
 import FeatureModal, { GAME_FEATURES } from './components/FeatureModal';
 import BackgroundSelectorModal from './components/BackgroundSelectorModal';
 import AuthGate from './components/AuthGate';
@@ -178,6 +179,9 @@ export default function App() {
           )}
           {activeTab === 'string_half_match' && (
             <StringHalfMatch is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
+          )}
+          {activeTab === 'string_item_fetch' && (
+            <StringItemFetch is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
         </main>
 
