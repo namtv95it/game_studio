@@ -23,6 +23,10 @@ import {
   playMarioLoseLevelSound,
   playMarioLoseHeartSound,
   playMarioBossBattleSound,
+  playMarioIntroItemsSound,
+  playMarioIntroRescueSound,
+  playMarioIntroBossSound,
+  playMarioDialogueBlip,
 } from '../utils/superMarioAudio';
 const mazeRescueModules = import.meta.glob('../assets/maze-rescue/*.{webp,png,jpg,jpeg}', { eager: true, import: 'default' });
 const mazeRescueByName = Object.fromEntries(
@@ -956,6 +960,23 @@ export default function StringItemFetch({
   const [collectedIds, setCollectedIds] = useState([]);
   const [hearts, setHearts] = useState(3);
   const [showRescueTarget, setShowRescueTarget] = useState(initialMeta.showRescueTarget ?? true);
+  const [dialogueEnabled, setDialogueEnabled] = useState(initialMeta.dialogueEnabled ?? true);
+  const [dialogueLines, setDialogueLines] = useState(() => {
+    if (Array.isArray(initialMeta.dialogueLines) && initialMeta.dialogueLines.length > 0) {
+      return initialMeta.dialogueLines;
+    }
+    return [
+      { id: 'dlg_1', speaker: 'rescue', text: initialMeta.rescueDialogue ?? 'Help me!' },
+      { id: 'dlg_2', speaker: 'boss', text: initialMeta.bossDialogue ?? "You can't pass!" },
+      { id: 'dlg_3', speaker: 'hero', text: initialMeta.heroDialogue ?? "Let's go!" },
+    ];
+  });
+  const [dragDialogueIdx, setDragDialogueIdx] = useState(null);
+  const [dialogueScalePct, setDialogueScalePct] = useState(initialMeta.dialogueScalePct ?? 100);
+  const [dialogueOffsets, setDialogueOffsets] = useState(initialMeta.dialogueOffsets ?? {});
+  const [dialogueTailBySpeaker, setDialogueTailBySpeaker] = useState(
+    initialMeta.dialogueTailBySpeaker ?? { hero: 'center', boss: 'center', rescue: 'center' }
+  );
   const [playerLv, setPlayerLv] = useState(0);
   const [lvCharSlots, setLvCharSlots] = useState(() => initialMeta.lvCharSlots ?? ['lv1', 'lv2', 'lv3', 'lv4', 'lv5']);
   const [lvCharPresetIds, setLvCharPresetIds] = useState(() => initialMeta.lvCharPresetIds ?? {});
@@ -1007,6 +1028,7 @@ export default function StringItemFetch({
   const stageBoardRef = useRef(null);
   const handCanvasRef = useRef(null);
   const animRef = useRef(0);
+  const introSoundTimersRef = useRef([]);
   const drawCancelRef = useRef(null);
   const [stageScale, setStageScale] = useState(1);
 
@@ -1107,6 +1129,11 @@ export default function StringItemFetch({
           itemPresetIds,
           singlePresetIds,
     showRescueTarget,
+    dialogueEnabled,
+    dialogueLines,
+    dialogueScalePct,
+    dialogueOffsets,
+    dialogueTailBySpeaker,
     syncSameTypeImages,
           showRescueTarget,
           syncSameTypeImages,
@@ -1138,6 +1165,11 @@ export default function StringItemFetch({
     customItemPositions,
     singlePresetIds,
     showRescueTarget,
+    dialogueEnabled,
+    dialogueLines,
+    dialogueScalePct,
+    dialogueOffsets,
+    dialogueTailBySpeaker,
     enableMaze,
     mazeBox,
     mazeDifficulty,
@@ -1330,7 +1362,13 @@ export default function StringItemFetch({
     shatterAnimRef.current = requestAnimationFrame(step);
   }, []);
 
+  const clearIntroSoundTimers = useCallback(() => {
+    introSoundTimersRef.current.forEach((t) => clearTimeout(t));
+    introSoundTimersRef.current = [];
+  }, []);
+
   const resetGame = useCallback(() => {
+    clearIntroSoundTimers();
     drawCancelRef.current?.();
     cancelAnimationFrame(animRef.current);
     cancelAnimationFrame(shatterAnimRef.current);
@@ -2718,17 +2756,45 @@ export default function StringItemFetch({
   };
 
   const startPieceIntro = useCallback(() => {
+    clearIntroSoundTimers();
     if (pieceIntroStyle === 'off') {
       setIntroAnim(null);
       setIntroDone(true);
       return;
     }
     cancelAnimationFrame(introAnimRef.current);
+    const hasRescue = stageLayout.itemSlots.some((s) => s.slotRole === 'rescue');
+    const hasBoss = stageLayout.itemSlots.some((s) => s.slotRole === 'boss');
     const totalCount = Math.max(1, stageLayout.itemSlots.length);
-    const totalMs = totalCount * 780;
+    const rescueDelayMs = 900;
+    const bossDelayMs = hasRescue ? 2450 : 900;
+    const activeLines = dialogueEnabled ? dialogueLines.filter((l) => l.text?.trim()) : [];
+    const activeDialogueCount = activeLines.length;
+    const allItemsReadyMs = (hasBoss ? bossDelayMs : hasRescue ? rescueDelayMs : 0) + 850;
+    const dialogueStartMs = allItemsReadyMs + 250;
+    const dialogueStepMs = 1500;
+    const dialogueShowMs = 2800;
+    const dialogueEndMs =
+      activeDialogueCount > 0 ? dialogueStartMs + (activeDialogueCount - 1) * dialogueStepMs + dialogueShowMs : 0;
+    const totalMs = enableMaze || gameMode === 'rescue' ? Math.max(allItemsReadyMs, dialogueEndMs) + 150 : totalCount * 780;
     const startedAt = performance.now();
     setIntroDone(false);
     setIntroAnim({ elapsedMs: 0 });
+
+    if (soundEnabled && (enableMaze || gameMode === 'rescue')) {
+      playMarioIntroItemsSound();
+      if (hasRescue) {
+        introSoundTimersRef.current.push(setTimeout(() => playMarioIntroRescueSound(), rescueDelayMs));
+      }
+      if (hasBoss) {
+        introSoundTimersRef.current.push(setTimeout(() => playMarioIntroBossSound(), bossDelayMs));
+      }
+      activeLines.forEach((line, idx) => {
+        introSoundTimersRef.current.push(
+          setTimeout(() => playMarioDialogueBlip(line.speaker), dialogueStartMs + idx * dialogueStepMs)
+        );
+      });
+    }
 
     const step = (now) => {
       const elapsedMs = now - startedAt;
@@ -2741,10 +2807,11 @@ export default function StringItemFetch({
       setIntroDone(true);
     };
     introAnimRef.current = requestAnimationFrame(step);
-  }, [pieceIntroStyle, stageLayout.itemSlots.length]);
+  }, [pieceIntroStyle, stageLayout.itemSlots, enableMaze, gameMode, dialogueEnabled, dialogueLines, soundEnabled, clearIntroSoundTimers]);
 
   useEffect(() => {
     if (!is916Mode) {
+      clearIntroSoundTimers();
       cancelAnimationFrame(introAnimRef.current);
       const id = requestAnimationFrame(() => {
         setIntroAnim(null);
@@ -2836,6 +2903,30 @@ export default function StringItemFetch({
       }
     },
   });
+
+  const handleDragDialogueBubble = (e, offsetKey) => {
+    if (is916Mode || !stageArrangeMode) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startPt = toStageCoords(e.clientX, e.clientY);
+    const curOff = dialogueOffsets[offsetKey] || { dx: 0, dy: 0 };
+    const onMove = (ev) => {
+      const pt = toStageCoords(ev.clientX, ev.clientY);
+      setDialogueOffsets((prev) => ({
+        ...prev,
+        [offsetKey]: {
+          dx: Math.round(curOff.dx + (pt.x - startPt.x)),
+          dy: Math.round(curOff.dy + (pt.y - startPt.y)),
+        },
+      }));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   const handleUploadBaseChar = async (file) => {
     if (!file || !file.type.startsWith('image/')) return;
@@ -3436,6 +3527,215 @@ export default function StringItemFetch({
                       })}
                     </div>
                   </div>
+                </div>
+              )}
+
+              {gameMode === 'rescue' && (
+                <div className="rounded-xl bg-slate-800/50 border border-slate-700/80 p-2.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-sky-300">💬 Lời thoại nhân vật ({dialogueLines.length})</span>
+                    <div className="flex items-center gap-1">
+                      {dialogueEnabled && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDialogueLines((prev) => {
+                              const lastLine = prev[prev.length - 1];
+                              const nextSpeaker = lastLine?.speaker || 'hero';
+                              const nextTail = lastLine?.tailAlign || dialogueTailBySpeaker[nextSpeaker] || 'center';
+                              return [
+                                ...prev,
+                                {
+                                  id: `dlg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                                  speaker: nextSpeaker,
+                                  tailAlign: nextTail,
+                                  text: '',
+                                },
+                              ];
+                            })
+                          }
+                          className="px-2 py-0.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold cursor-pointer shrink-0"
+                        >
+                          + Thêm
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setDialogueEnabled((v) => !v)}
+                        className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer shrink-0 ${
+                          dialogueEnabled
+                            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                            : 'bg-slate-800 border-slate-600 text-slate-400'
+                        }`}
+                      >
+                        {dialogueEnabled ? 'Đang bật' : 'Đang tắt'}
+                      </button>
+                    </div>
+                  </div>
+                  {dialogueEnabled && (
+                    <div className="flex flex-col gap-1.5">
+                      {dialogueLines.map((line, idx) => (
+                        <div
+                          key={line.id}
+                          draggable
+                          onDragStart={() => setDragDialogueIdx(idx)}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (dragDialogueIdx === null || dragDialogueIdx === idx) return;
+                            setDialogueLines((prev) => {
+                              const next = [...prev];
+                              const [moved] = next.splice(dragDialogueIdx, 1);
+                              next.splice(idx, 0, moved);
+                              return next;
+                            });
+                            setDragDialogueIdx(null);
+                          }}
+                          onDragEnd={() => setDragDialogueIdx(null)}
+                          className={`flex flex-col gap-1 rounded-lg bg-slate-900/90 border p-1.5 transition-colors ${
+                            dragDialogueIdx === idx ? 'border-sky-400 opacity-60' : 'border-slate-700/80'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1">
+                          <span className="text-[9px] font-mono text-slate-400 px-0.5 cursor-grab shrink-0" title="Kéo để đổi thứ tự">
+                            #{idx + 1}
+                          </span>
+                          <select
+                            value={line.speaker}
+                            onChange={(e) => {
+                              const nextSpeaker = e.target.value;
+                              const syncedTail = dialogueTailBySpeaker[nextSpeaker] || 'center';
+                              setDialogueLines((prev) =>
+                                prev.map((it) => (it.id === line.id ? { ...it, speaker: nextSpeaker, tailAlign: syncedTail } : it))
+                              );
+                            }}
+                            className={`bg-slate-800 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-bold outline-none shrink-0 ${
+                              line.speaker === 'boss'
+                                ? 'text-rose-300'
+                                : line.speaker === 'rescue'
+                                  ? 'text-emerald-300'
+                                  : 'text-sky-300'
+                            }`}
+                          >
+                            <option value="hero">Nhân vật</option>
+                            <option value="boss">Boss</option>
+                            <option value="rescue">Cần cứu</option>
+                          </select>
+                          <input
+                            type="text"
+                            value={line.text}
+                            onChange={(e) =>
+                              setDialogueLines((prev) =>
+                                prev.map((it) => (it.id === line.id ? { ...it, text: e.target.value } : it))
+                              )
+                            }
+                            placeholder="Nhập lời thoại..."
+                            className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-slate-950/70 border border-slate-700/80 text-[11px] text-slate-100 outline-none focus:border-sky-400"
+                          />
+                          <div className="flex flex-col shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() =>
+                                setDialogueLines((prev) => {
+                                  if (idx <= 0) return prev;
+                                  const next = [...prev];
+                                  [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                  return next;
+                                })
+                              }
+                              className="text-[8px] leading-none text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer px-0.5"
+                              title="Lên"
+                            >
+                              ▲
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === dialogueLines.length - 1}
+                              onClick={() =>
+                                setDialogueLines((prev) => {
+                                  if (idx >= prev.length - 1) return prev;
+                                  const next = [...prev];
+                                  [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                                  return next;
+                                })
+                              }
+                              className="text-[8px] leading-none text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer px-0.5"
+                              title="Xuống"
+                            >
+                              ▼
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDialogueLines((prev) => prev.filter((it) => it.id !== line.id))}
+                            className="text-[11px] font-bold text-slate-400 hover:text-rose-400 px-1 cursor-pointer shrink-0"
+                            title="Xóa câu thoại"
+                          >
+                            ×
+                          </button>
+                          </div>
+                          <div className="flex items-center justify-between gap-1 pl-4">
+                            <span className="text-[9px] text-slate-400">Góc nhọn:</span>
+                            <div className="grid grid-cols-3 gap-1 flex-1 max-w-[165px]">
+                              {[
+                                { id: 'left', label: 'Trái' },
+                                { id: 'center', label: 'Giữa' },
+                                { id: 'right', label: 'Phải' },
+                              ].map((opt) => {
+                                const curTail = line.tailAlign || dialogueTailBySpeaker[line.speaker] || 'center';
+                                const active = curTail === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setDialogueTailBySpeaker((prev) => ({ ...prev, [line.speaker]: opt.id }));
+                                      setDialogueLines((prev) =>
+                                        prev.map((it) => (it.speaker === line.speaker ? { ...it, tailAlign: opt.id } : it))
+                                      );
+                                    }}
+                                    className={`py-0.5 rounded border text-[9px] font-bold cursor-pointer ${
+                                      active
+                                        ? 'bg-sky-500/25 border-sky-400 text-sky-200'
+                                        : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="flex flex-col gap-1 pt-0.5">
+                        <div className="flex justify-between items-center text-[10px] text-slate-300">
+                          <span>Cỡ chữ thoại</span>
+                          <div className="flex items-center gap-1.5">
+                            {Object.keys(dialogueOffsets).length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setDialogueOffsets({})}
+                                className="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[9px] text-slate-200 font-semibold cursor-pointer"
+                              >
+                                Đặt lại vị trí
+                              </button>
+                            )}
+                            <span className="font-mono text-sky-300">{dialogueScalePct}%</span>
+                          </div>
+                        </div>
+                        <input
+                          type="range"
+                          min={70}
+                          max={150}
+                          value={dialogueScalePct}
+                          onChange={(e) => setDialogueScalePct(Number(e.target.value))}
+                          className="accent-sky-400 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -4253,6 +4553,107 @@ export default function StringItemFetch({
               }}
             />
 
+            {/* CHARACTER DIALOGUE BUBBLES */}
+            {dialogueEnabled && gameMode === 'rescue' && (!is916Mode || introAnim || !introDone) && (() => {
+              const bubbleScale = dialogueScalePct / 100;
+              const hasRescueSlot = stageLayout.itemSlots.some((s) => s.slotRole === 'rescue');
+              const hasBossSlot = stageLayout.itemSlots.some((s) => s.slotRole === 'boss');
+              const rescueDelayMs = 900;
+              const bossDelayMs = hasRescueSlot ? 2450 : 900;
+              const allItemsReadyMs = (hasBossSlot ? bossDelayMs : hasRescueSlot ? rescueDelayMs : 0) + 850;
+              const dialogueStartMs = allItemsReadyMs + 250;
+              const dialogueStepMs = 1500;
+              const dialogueShowMs = 2800;
+              const activeLines = dialogueLines.filter((l) => l.text?.trim());
+              const speakerEntry = {};
+              if (introAnim) {
+                const elapsedIntro = introAnim.elapsedMs;
+                activeLines.forEach((line, idx) => {
+                  const start = dialogueStartMs + idx * dialogueStepMs;
+                  const end = start + dialogueShowMs;
+                  if (elapsedIntro >= start && elapsedIntro < end) {
+                    speakerEntry[line.speaker] = { text: line.text.trim(), zIdx: 38 + idx };
+                  }
+                });
+              } else {
+                activeLines.forEach((line, idx) => {
+                  speakerEntry[line.speaker] = { text: line.text.trim(), zIdx: 38 + idx };
+                });
+              }
+              const bubbles = [];
+              if (speakerEntry.hero && (isArrangingAll || !gameOutcome)) {
+                bubbles.push({
+                  key: 'hero',
+                  offsetKey: 'hero',
+                  text: speakerEntry.hero.text,
+                  zIdx: speakerEntry.hero.zIdx,
+                  x: Math.min(480, Math.max(60, stageLayout.charCx + stageLayout.charW * 0.24)),
+                  y: Math.max(24, stageLayout.charTop + 6),
+                  accent: 'border-slate-900 bg-white text-slate-900',
+                });
+              }
+              stageLayout.itemSlots.forEach((slot) => {
+                if (slot.slotRole === 'boss' && speakerEntry.boss) {
+                  if (isArrangingAll || (!bossDefeated && !collectedIds.includes(slot.item.id) && !battleAnim && !gameOutcome)) {
+                    bubbles.push({
+                      key: `boss_${slot.item.id}`,
+                      offsetKey: 'boss',
+                      text: speakerEntry.boss.text,
+                      zIdx: speakerEntry.boss.zIdx,
+                      x: Math.min(480, Math.max(60, slot.cx)),
+                      y: Math.max(22, slot.y - 4),
+                      accent: 'border-rose-700 bg-white text-rose-900',
+                    });
+                  }
+                } else if (slot.slotRole === 'rescue' && speakerEntry.rescue) {
+                  if (isArrangingAll || (!collectedIds.includes('__rescue__') && !gameOutcome)) {
+                    bubbles.push({
+                      key: 'rescue',
+                      offsetKey: 'rescue',
+                      text: speakerEntry.rescue.text,
+                      zIdx: speakerEntry.rescue.zIdx,
+                      x: Math.min(480, Math.max(60, slot.cx)),
+                      y: Math.max(22, slot.y - 4),
+                      accent: 'border-emerald-700 bg-white text-emerald-900',
+                    });
+                  }
+                }
+              });
+              const canDragBubble = !is916Mode && stageArrangeMode;
+              return bubbles.map((b) => {
+                const off = dialogueOffsets[b.offsetKey] || { dx: 0, dy: 0 };
+                const tailAlign = dialogueTailBySpeaker[b.offsetKey] || 'center';
+                const tailPosClass =
+                  tailAlign === 'left'
+                    ? 'left-3'
+                    : tailAlign === 'right'
+                      ? 'right-3'
+                      : 'left-1/2 -translate-x-1/2';
+                return (
+                  <div
+                    key={b.key}
+                    onPointerDown={canDragBubble ? (e) => handleDragDialogueBubble(e, b.offsetKey) : undefined}
+                    title={canDragBubble ? 'Kéo để đổi vị trí lời thoại' : undefined}
+                    className={`absolute select-none ${
+                      canDragBubble ? 'cursor-grab active:cursor-grabbing touch-none' : 'pointer-events-none'
+                    }`}
+                    style={{
+                      zIndex: b.zIdx,
+                      left: Math.min(510, Math.max(30, b.x + off.dx)),
+                      top: Math.min(940, Math.max(24, b.y + off.dy)),
+                      transform: `translate(-50%, -100%) scale(${bubbleScale})`,
+                      transformOrigin: '50% 100%',
+                    }}
+                  >
+                    <div className={`relative px-2 py-0.5 rounded-xl border-2 text-[11px] font-extrabold whitespace-nowrap shadow-md ${b.accent}`}>
+                      {b.text}
+                      <span className={`absolute ${tailPosClass} -bottom-1.5 w-2.5 h-2.5 bg-white border-r-2 border-b-2 border-inherit rotate-45`} />
+                    </div>
+                  </div>
+                );
+              });
+            })()}
+
             {/* HEARTS HEALTH BAR (RESCUE & BOSS MODES) */}
             {(gameMode === 'rescue' || gameMode === 'boss') && (
               <div
@@ -4447,8 +4848,16 @@ export default function StringItemFetch({
                 introOpacity = 0;
               } else if (is916Mode && introAnim && pieceIntroStyle !== 'off') {
                 const perMs = 780;
-                const staggerMs = 780;
-                const rawT = Math.max(0, Math.min(1, (introAnim.elapsedMs - orderIdx * staggerMs) / perMs));
+                const hasRescueSlot = stageLayout.itemSlots.some((s) => s.slotRole === 'rescue');
+                const delayMs =
+                  enableMaze || gameMode === 'rescue'
+                    ? (slot.slotRole === 'rescue'
+                        ? 900
+                        : slot.slotRole === 'boss'
+                          ? (hasRescueSlot ? 2450 : 900)
+                          : 0)
+                    : orderIdx * 780;
+                const rawT = Math.max(0, Math.min(1, (introAnim.elapsedMs - delayMs) / perMs));
                 const splitT = 0.62;
                 const p1 = Math.min(1, rawT / splitT);
                 const p2 = rawT <= splitT ? 0 : Math.min(1, (rawT - splitT) / (1 - splitT));
@@ -5197,7 +5606,9 @@ export default function StringItemFetch({
             {!is916Mode && !editingTarget && (
               <div
                 onPointerDown={(e) => e.stopPropagation()}
-                className="absolute top-3 right-3 z-50 flex items-center gap-1 p-1 rounded-xl bg-slate-900/90 backdrop-blur-md border border-slate-700/90 shadow-xl"
+                className={`absolute right-3 z-50 flex items-center gap-1 p-1 rounded-xl bg-slate-900/90 backdrop-blur-md border border-slate-700/90 shadow-xl ${
+                  editBarPos === 'bottom' ? 'bottom-3' : 'top-3'
+                }`}
               >
                 <button
                   type="button"
@@ -5220,6 +5631,14 @@ export default function StringItemFetch({
                   }`}
                 >
                   🎮 Chơi thử
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditBarPos((p) => (p === 'bottom' ? 'top' : 'bottom'))}
+                  title={editBarPos === 'bottom' ? 'Đưa thanh lên trên' : 'Đưa thanh xuống dưới'}
+                  className="px-1.5 py-1 rounded-lg text-[10px] font-bold text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer transition-colors"
+                >
+                  {editBarPos === 'bottom' ? '⬆️' : '⬇️'}
                 </button>
               </div>
             )}

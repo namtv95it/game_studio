@@ -157,3 +157,46 @@ export function playMarioBossBattleSound(volume = 0.75) {
     }, delayMs);
   });
 }
+
+// Intro Wave 0: Traps & rewards appear together (Power-Up Appears style)
+export function playMarioIntroItemsSound() {
+  scheduleSquareNotes([
+    { freq: 330, endFreq: 440, start: 0, dur: 0.06, type: 'square', gain: 0.1 },
+    { freq: 440, endFreq: 587, start: 0.055, dur: 0.06, type: 'square', gain: 0.11 },
+    { freq: 587, endFreq: 784, start: 0.11, dur: 0.07, type: 'square', gain: 0.11 },
+    { freq: 784, endFreq: 1046, start: 0.175, dur: 0.1, type: 'square', gain: 0.12 },
+  ]);
+}
+
+// Intro Wave 1: Rescue target appears (bright Mario jump/sprout chirp)
+export function playMarioIntroRescueSound() {
+  scheduleSquareNotes([
+    { freq: 523.25, endFreq: 987.77, start: 0, dur: 0.14, type: 'square', gain: 0.11 },
+    { freq: 1174.66, start: 0.11, dur: 0.09, type: 'triangle', gain: 0.12 },
+  ]);
+}
+
+// Intro Wave 2: Boss appears (heavy Thwomp / Boss stomp)
+export function playMarioIntroBossSound() {
+  scheduleSquareNotes([
+    { freq: 160, endFreq: 52, start: 0, dur: 0.24, type: 'sawtooth', gain: 0.16 },
+    { freq: 110, endFreq: 45, start: 0.02, dur: 0.26, type: 'triangle', gain: 0.22 },
+  ]);
+}
+
+// Dialogue bubble pop-in (distinct pitch per speaker)
+export function playMarioDialogueBlip(speaker = 'hero') {
+  if (speaker === 'boss') {
+    scheduleSquareNotes([
+      { freq: 240, endFreq: 185, start: 0, dur: 0.08, type: 'sawtooth', gain: 0.1 },
+    ]);
+  } else if (speaker === 'rescue') {
+    scheduleSquareNotes([
+      { freq: 880, endFreq: 1244, start: 0, dur: 0.08, type: 'square', gain: 0.09 },
+    ]);
+  } else {
+    scheduleSquareNotes([
+      { freq: 587, endFreq: 880, start: 0, dur: 0.08, type: 'square', gain: 0.095 },
+    ]);
+  }
+}
