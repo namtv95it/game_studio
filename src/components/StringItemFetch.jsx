@@ -1334,6 +1334,10 @@ export default function StringItemFetch({
     drawCancelRef.current?.();
     cancelAnimationFrame(animRef.current);
     cancelAnimationFrame(shatterAnimRef.current);
+    if (sfxAudioRef.current) {
+      sfxAudioRef.current.pause();
+      sfxAudioRef.current = null;
+    }
     setPullAnim(null);
     setBossWalkAnim(null);
     setBattleAnim(null);
@@ -1788,16 +1792,20 @@ export default function StringItemFetch({
   );
 
   const findSlotAtPoint = useCallback(
-    (pt) => {
+    (pt, prevPt = null, excludeIds = null) => {
       const inMaze = Boolean(enableMaze && mazeData);
       const padX = inMaze ? 0 : 14;
       const padY = inMaze ? 0 : 12;
-      const mazeHitR = inMaze ? Math.min(mazeData.cellW, mazeData.cellH) * 0.3 : 0;
+      const mazeHitR = inMaze ? Math.min(mazeData.cellW, mazeData.cellH) * 0.36 : 0;
+      const mazeHitRSq = mazeHitR * mazeHitR;
       const matches = stageLayout.itemSlots.filter((s) => {
         if (s.slotRole === 'boss' && bossDefeated) return false;
         if (collectedIds.includes(s.item.id)) return false;
+        if (excludeIds && excludeIds.has(s.item.id)) return false;
         const inBox = inMaze
-          ? Math.hypot(pt.x - s.cx, pt.y - s.cy) <= mazeHitR
+          ? (prevPt
+              ? pointToSegmentDistSq(s.cx, s.cy, prevPt.x, prevPt.y, pt.x, pt.y) <= mazeHitRSq
+              : Math.hypot(pt.x - s.cx, pt.y - s.cy) <= mazeHitR)
           : pt.x >= s.x - padX &&
             pt.x <= s.x + s.w + padX &&
             pt.y >= s.y - padY &&
@@ -2100,6 +2108,7 @@ export default function StringItemFetch({
       const walkMs = Math.max(280, Math.round(pullDurationMs * pathLenFactor * 1.9));
       let lastNow = performance.now();
       let walkedMs = 0;
+      let prevPt = sampler.sample(0);
       let pausedUntil = 0;
       let walkLvDelta = 0;
       let currentHearts = hearts;
@@ -2259,7 +2268,8 @@ export default function StringItemFetch({
         const walkedSlice = sampler.sliceTo(rawT);
         setBossWalkAnim({ x: pt.x, y: pt.y, wireSlice: walkedSlice });
 
-        const hit = findSlotAtPoint(pt);
+        const hit = findSlotAtPoint(pt, prevPt, collectedInWalk);
+        prevPt = pt;
         if (hit) {
           if ((hit.slotRole === 'upgrade' || hit.slotRole === 'reward') && !collectedInWalk.has(hit.item.id)) {
             collectedInWalk.add(hit.item.id);
@@ -2314,11 +2324,16 @@ export default function StringItemFetch({
             setBossWalkAnim({ x: hit.cx, y: hit.cy, wireSlice: walkedSlice });
             animRef.current = requestAnimationFrame(step);
             return;
-          } else if (hit.slotRole === 'rescue' && gameMode === 'boss' && !bossDefeated && !bossBeatenInWalk) {
+          } else if (
+            hit.slotRole === 'rescue' &&
+            (gameMode === 'boss'
+              ? !bossDefeated && !bossBeatenInWalk
+              : stageLayout.itemSlots.some((s) => s.slotRole === 'boss' && !collectedIds.includes(s.item.id) && !collectedInWalk.has(s.item.id)))
+          ) {
             setBossWalkAnim(null);
             startRetractMissWire(walkedSlice, pt);
             return;
-          } else if (hit.slotRole === 'rescue' && (gameMode === 'rescue' || bossDefeated || bossBeatenInWalk)) {
+          } else if (hit.slotRole === 'rescue') {
             setBossWalkAnim(null);
             collectBossStepItem(hit);
             return;
@@ -2396,11 +2411,12 @@ export default function StringItemFetch({
           const resolved = resolveMazeMove(curPos.x, curPos.y, rawP.x, rawP.y, mazeData.wallSegments, hitRadius);
           p = { x: resolved.x, y: resolved.y };
         }
+        const prevHoldPos = curPos;
         curPos = p;
         setCursorStage(p);
         setMiniBossPos(p);
 
-        const hit = findSlotAtPoint(p);
+        const hit = findSlotAtPoint(p, prevHoldPos, localCollected);
         if (!hit) return;
 
         if ((hit.slotRole === 'upgrade' || hit.slotRole === 'reward') && !localCollected.has(hit.item.id)) {
@@ -2456,9 +2472,18 @@ export default function StringItemFetch({
           localCollected.add(hit.item.id);
           cleanupHold();
           startBossBattle(hit, [startAnchor, p], p);
-        } else if (hit.slotRole === 'rescue' && (gameMode === 'rescue' || bossDefeated)) {
-          cleanupHold();
-          collectBossStepItem(hit);
+        } else if (hit.slotRole === 'rescue') {
+          const hasActiveBoss =
+            gameMode === 'boss'
+              ? !bossDefeated
+              : stageLayout.itemSlots.some((s) => s.slotRole === 'boss' && !collectedIds.includes(s.item.id) && !localCollected.has(s.item.id));
+          if (hasActiveBoss) {
+            cleanupHold();
+            startRetractMissWire([startAnchor, p], p);
+          } else {
+            cleanupHold();
+            collectBossStepItem(hit);
+          }
         }
       };
 
@@ -2733,7 +2758,12 @@ export default function StringItemFetch({
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && is916Mode) setIs916Mode(false);
-      if (e.key.toLowerCase() === 'r' && is916Mode) resetGame();
+      const tag = (e.target?.tagName || '').toUpperCase();
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable;
+      if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.toLowerCase() === 'r' || e.code === 'KeyR')) {
+        e.preventDefault();
+        resetGame();
+      }
       if (e.code === 'Space' && is916Mode && pieceIntroStyle !== 'off') {
         e.preventDefault();
         startPieceIntro();
