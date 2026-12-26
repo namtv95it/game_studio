@@ -9,6 +9,21 @@ import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/local
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 import heroImg from '../assets/hero.png';
 import applePencilCursor from '../assets/apple-pencil-cursor.png';
+import {
+  MARIO_AUDIO_BY_ID,
+  MARIO_BGM_TRACKS,
+  DEFAULT_MARIO_BGM_ID,
+  MARIO_LEVEL_CLEAR_URL,
+  MARIO_GAME_OVER_URL,
+  MARIO_HURRY_OVERWORLD_ID,
+  MARIO_HURRY_UNDERGROUND_ID,
+  playMarioClip,
+  playMarioLevelUpSound,
+  playMarioHealSound,
+  playMarioLoseLevelSound,
+  playMarioLoseHeartSound,
+  playMarioBossBattleSound,
+} from '../utils/superMarioAudio';
 const mazeRescueModules = import.meta.glob('../assets/maze-rescue/*.{webp,png,jpg,jpeg}', { eager: true, import: 'default' });
 const mazeRescueByName = Object.fromEntries(
   Object.entries(mazeRescueModules).map(([fp, url]) => [fp.split('/').pop().replace(/\.[^.]+$/, ''), url])
@@ -885,6 +900,12 @@ export default function MazeRescue({
   const [pullSliderCenter, setPullSliderCenter] = useState(initialMeta.pullDurationMs ?? 420);
   const [pullInputText, setPullInputText] = useState(String(initialMeta.pullDurationMs ?? 420));
   const [soundEnabled, setSoundEnabled] = useState(initialMeta.soundEnabled ?? true);
+  const [bgmEnabled, setBgmEnabled] = useState(initialMeta.bgmEnabled ?? true);
+  const [bgmTrackId, setBgmTrackId] = useState(initialMeta.bgmTrackId ?? DEFAULT_MARIO_BGM_ID);
+  const [bgmVolume, setBgmVolume] = useState(initialMeta.bgmVolume ?? 45);
+  const [bgmPreviewing, setBgmPreviewing] = useState(false);
+  const bgmAudioRef = useRef(null);
+  const sfxAudioRef = useRef(null);
   const [correctFx, setCorrectFx] = useState(initialMeta.correctFx ?? { anim: true, icon: true, glow: true });
   const [wrongFx, setWrongFx] = useState(initialMeta.wrongFx ?? { anim: true, icon: true, glow: true });
   const [charPopState, setCharPopState] = useState(null); // null | 'reward' | 'penalty'
@@ -1069,6 +1090,9 @@ export default function MazeRescue({
           wireWidth,
           pullDurationMs,
           soundEnabled,
+          bgmEnabled,
+          bgmTrackId,
+          bgmVolume,
           correctFx,
           wrongFx,
           heartPos,
@@ -1130,6 +1154,9 @@ export default function MazeRescue({
     wireWidth,
     pullDurationMs,
     soundEnabled,
+    bgmEnabled,
+    bgmTrackId,
+    bgmVolume,
     correctFx,
     wrongFx,
     heartPos,
@@ -1149,6 +1176,74 @@ export default function MazeRescue({
     pcStageRotation,
     storageKeys.meta,
   ]);
+
+  useEffect(() => {
+    if (is916Mode) {
+      setBgmPreviewing(false);
+    }
+  }, [is916Mode]);
+
+  // Super Mario Background Music & Win/Lose Fanfare controller
+  useEffect(() => {
+    const shouldPlayBgm = bgmEnabled && !gameOutcome && (is916Mode || bgmPreviewing);
+    const useHurry = is916Mode && hearts === 1 && (gameMode === 'rescue' || gameMode === 'boss');
+    const targetTrackId = useHurry
+      ? (String(bgmTrackId).toLowerCase().includes('underground')
+          ? MARIO_HURRY_UNDERGROUND_ID
+          : MARIO_HURRY_OVERWORLD_ID)
+      : bgmTrackId;
+    const targetUrl = MARIO_AUDIO_BY_ID[targetTrackId] || MARIO_BGM_TRACKS[0]?.url || null;
+
+    if (!shouldPlayBgm || !targetUrl) {
+      if (bgmAudioRef.current) {
+        bgmAudioRef.current.pause();
+      }
+      return;
+    }
+
+    let audio = bgmAudioRef.current;
+    if (!audio || audio.dataset.trackUrl !== targetUrl) {
+      if (audio) audio.pause();
+      audio = new Audio(targetUrl);
+      audio.loop = true;
+      audio.dataset.trackUrl = targetUrl;
+      bgmAudioRef.current = audio;
+    }
+    audio.volume = Math.max(0, Math.min(1, bgmVolume / 100));
+    audio.play().catch(() => {});
+  }, [bgmEnabled, bgmTrackId, bgmPreviewing, is916Mode, gameOutcome, hearts, gameMode, bgmVolume]);
+
+  useEffect(() => {
+    if (bgmAudioRef.current) {
+      bgmAudioRef.current.volume = Math.max(0, Math.min(1, bgmVolume / 100));
+    }
+  }, [bgmVolume]);
+
+  useEffect(() => {
+    if (!gameOutcome) return;
+    if (bgmAudioRef.current) bgmAudioRef.current.pause();
+    if (!soundEnabled && !bgmEnabled) return;
+    if (sfxAudioRef.current) {
+      sfxAudioRef.current.pause();
+      sfxAudioRef.current = null;
+    }
+    if (gameOutcome === 'win' && MARIO_LEVEL_CLEAR_URL) {
+      sfxAudioRef.current = playMarioClip(MARIO_LEVEL_CLEAR_URL, Math.max(0.45, bgmVolume / 100 + 0.2));
+    } else if (gameOutcome === 'lose' && MARIO_GAME_OVER_URL) {
+      sfxAudioRef.current = playMarioClip(MARIO_GAME_OVER_URL, Math.max(0.5, bgmVolume / 100 + 0.25));
+    }
+  }, [gameOutcome, soundEnabled, bgmEnabled, bgmVolume]);
+
+  useEffect(() => () => {
+    if (bgmAudioRef.current) {
+      bgmAudioRef.current.pause();
+      bgmAudioRef.current = null;
+    }
+    if (sfxAudioRef.current) {
+      sfxAudioRef.current.pause();
+      sfxAudioRef.current = null;
+    }
+  }, []);
 
   // Load custom hand image element
   useEffect(() => {
@@ -1833,6 +1928,7 @@ export default function MazeRescue({
             : false;
       const battleMs = 920;
       const startedAt = performance.now();
+      if (soundEnabled) playMarioBossBattleSound();
 
       const step = (now) => {
         const elapsed = now - startedAt;
@@ -1852,7 +1948,7 @@ export default function MazeRescue({
           if (correctFx.icon) {
             setFeedbackBadge({ kind: 'correct', x: bossSlot.cx, y: bossSlot.cy, key: Date.now() });
           }
-          if (soundEnabled) playFeedbackTone('correct');
+          if (soundEnabled) playMarioLevelUpSound();
           setTimeout(() => {
             setFeedbackBadge((fb) => (fb?.kind === 'correct' ? null : fb));
           }, 700);
@@ -1868,8 +1964,7 @@ export default function MazeRescue({
             setFeedbackBadge({ kind: 'wrong', x: bossSlot.cx, y: bossSlot.cy, key: Date.now() });
           }
           if (soundEnabled) {
-            if (nextHearts <= 0) playMarioDeathSound();
-            else playFeedbackTone('wrong');
+            playMarioLoseHeartSound();
           }
           const anchor = wirePoints[0] || stageLayout.wireAnchor;
           const sampler = buildPathSampler(wirePoints.length >= 2 ? wirePoints : [anchor, tipPt]);
@@ -1921,7 +2016,7 @@ export default function MazeRescue({
         let nextHearts = hearts;
         if (eff === 'lv') {
           setPlayerLv((lv) => Math.max(0, lv - 1));
-          if (soundEnabled) playFeedbackTone('wrong');
+          if (soundEnabled) playMarioLoseLevelSound();
         } else {
           setMiniBossPos(null);
           setCollectedIds([]);
@@ -1930,8 +2025,7 @@ export default function MazeRescue({
           setHearts(nextHearts);
           triggerHeartShatter(nextHearts);
           if (soundEnabled) {
-            if (nextHearts <= 0) playMarioDeathSound();
-            else playFeedbackTone('wrong');
+            playMarioLoseHeartSound();
           }
         }
         setCharPopState('penalty');
@@ -2036,14 +2130,13 @@ export default function MazeRescue({
           if (eff === 'lv') {
             walkLvDelta = Math.max(-playerLv, walkLvDelta - 1);
             setPlayerLv((lv) => Math.max(0, lv - 1));
-            if (soundEnabled) playFeedbackTone('wrong');
+            if (soundEnabled) playMarioLoseLevelSound();
           } else {
             currentHearts = Math.max(0, currentHearts - 1);
             setHearts(currentHearts);
             triggerHeartShatter(currentHearts);
             if (soundEnabled) {
-              if (currentHearts <= 0) playMarioDeathSound();
-              else playFeedbackTone('wrong');
+              playMarioLoseHeartSound();
             }
           }
           setCharPopState('penalty');
@@ -2103,7 +2196,7 @@ export default function MazeRescue({
             if (correctFx.icon) {
               setFeedbackBadge({ kind: 'correct', x: bSlot.cx, y: bSlot.cy, key: Date.now() });
             }
-            if (soundEnabled) playFeedbackTone('correct');
+            if (soundEnabled) playMarioLevelUpSound();
             setTimeout(() => {
               setFeedbackBadge((fb) => (fb?.kind === 'correct' ? null : fb));
             }, 700);
@@ -2131,8 +2224,7 @@ export default function MazeRescue({
               setFeedbackBadge({ kind: 'wrong', x: bSlot.cx, y: bSlot.cy, key: Date.now() });
             }
             if (soundEnabled) {
-              if (nextHearts <= 0) playMarioDeathSound();
-              else playFeedbackTone('wrong');
+              playMarioLoseHeartSound();
             }
             const anchor = wirePoints[0] || stageLayout.wireAnchor;
             const bSampler = buildPathSampler(bSlice.length >= 2 ? bSlice : [anchor, bPt]);
@@ -2186,7 +2278,13 @@ export default function MazeRescue({
             if (correctFx.icon) {
               setFeedbackBadge({ kind: 'correct', x: hit.cx, y: hit.cy, key: Date.now() });
             }
-            if (soundEnabled) playFeedbackTone('correct');
+            if (soundEnabled) {
+              if (hit.slotRole === 'reward' && gameMode === 'rescue' && (hit.item?.rewardEffect || 'lv') === 'hp') {
+                playMarioHealSound();
+              } else {
+                playMarioLevelUpSound();
+              }
+            }
             pausedUntil = now + 1050;
             setBossWalkAnim({ x: hit.cx, y: hit.cy, wireSlice: walkedSlice });
             setTimeout(() => {
@@ -2211,6 +2309,7 @@ export default function MazeRescue({
             return;
           } else if (hit.slotRole === 'boss' && !collectedInWalk.has(hit.item.id) && (gameMode === 'boss' ? (!bossDefeated && !bossBeatenInWalk) : !collectedIds.includes(hit.item.id))) {
             collectedInWalk.add(hit.item.id);
+            if (soundEnabled) playMarioBossBattleSound();
             bossFight = { start: now, dur: 920, slot: hit, walkedSlice, pt, rawT };
             setBossWalkAnim({ x: hit.cx, y: hit.cy, wireSlice: walkedSlice });
             animRef.current = requestAnimationFrame(step);
@@ -2320,7 +2419,13 @@ export default function MazeRescue({
           if (correctFx.icon) {
             setFeedbackBadge({ kind: 'correct', x: hit.cx, y: hit.cy, key: Date.now() });
           }
-          if (soundEnabled) playFeedbackTone('correct');
+          if (soundEnabled) {
+            if (hit.slotRole === 'reward' && gameMode === 'rescue' && (hit.item?.rewardEffect || 'lv') === 'hp') {
+              playMarioHealSound();
+            } else {
+              playMarioLevelUpSound();
+            }
+          }
           setTimeout(() => {
             setCharPopState(null);
             setFeedbackBadge((fb) => (fb?.kind === 'correct' ? null : fb));
@@ -2334,7 +2439,7 @@ export default function MazeRescue({
             if (wrongFx.icon) {
               setFeedbackBadge({ kind: 'wrong', x: hit.cx, y: hit.cy, key: Date.now() });
             }
-            if (soundEnabled) playFeedbackTone('wrong');
+            if (soundEnabled) playMarioLoseLevelSound();
             setTimeout(() => {
               setCharPopState(null);
               setFeedbackBadge((fb) => (fb?.kind === 'wrong' ? null : fb));
@@ -5367,6 +5472,72 @@ export default function MazeRescue({
                 {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
                 {soundEnabled ? 'Âm thanh Thưởng / Phạt: Bật' : 'Âm thanh Thưởng / Phạt: Tắt'}
               </button>
+
+              <div className="flex flex-col gap-2 rounded-xl bg-slate-800/50 border border-slate-700/80 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-amber-300">🎵 Nhạc nền Super Mario</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBgmEnabled((v) => {
+                        const next = !v;
+                        if (!next) setBgmPreviewing(false);
+                        return next;
+                      });
+                    }}
+                    className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                      bgmEnabled
+                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                        : 'bg-slate-800 border-slate-600 text-slate-400'
+                    }`}
+                  >
+                    {bgmEnabled ? 'Đang bật' : 'Đang tắt'}
+                  </button>
+                </div>
+                {bgmEnabled && MARIO_BGM_TRACKS.length > 0 && (
+                  <>
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={bgmTrackId}
+                        onChange={(e) => setBgmTrackId(e.target.value)}
+                        className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200 outline-none focus:border-sky-400"
+                      >
+                        {MARIO_BGM_TRACKS.map((tr) => (
+                          <option key={tr.id} value={tr.id}>
+                            {tr.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setBgmPreviewing((v) => !v)}
+                        title={bgmPreviewing ? 'Dừng nghe thử' : 'Nghe thử nhạc nền'}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold cursor-pointer shrink-0 ${
+                          bgmPreviewing
+                            ? 'bg-rose-500/20 border-rose-400 text-rose-200'
+                            : 'bg-sky-500/20 border-sky-400/60 text-sky-200 hover:bg-sky-500/30'
+                        }`}
+                      >
+                        {bgmPreviewing ? '⏹ Dừng' : '▶ Thử'}
+                      </button>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <div className="flex justify-between text-[10px] text-slate-300">
+                        <span>Âm lượng nhạc nền</span>
+                        <span className="font-mono text-sky-300">{bgmVolume}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={5}
+                        max={100}
+                        value={bgmVolume}
+                        onChange={(e) => setBgmVolume(Number(e.target.value))}
+                        className="accent-amber-400 cursor-pointer"
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
 
               <div className="flex flex-col gap-2 pt-2 border-t border-slate-800">
                 <span className="text-[11px] font-bold text-slate-200">Hiệu ứng khi nhận Thưởng / Phạt</span>
