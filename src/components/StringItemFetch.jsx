@@ -958,7 +958,8 @@ export default function StringItemFetch({
 
   // Gameplay state
   const [collectedIds, setCollectedIds] = useState([]);
-  const [hearts, setHearts] = useState(3);
+  const [useThreeHearts, setUseThreeHearts] = useState(initialMeta.useThreeHearts ?? true);
+  const [hearts, setHearts] = useState((initialMeta.useThreeHearts ?? true) ? 3 : 1);
   const [showRescueTarget, setShowRescueTarget] = useState(initialMeta.showRescueTarget ?? true);
   const [dialogueEnabled, setDialogueEnabled] = useState(initialMeta.dialogueEnabled ?? true);
   const [dialogueLines, setDialogueLines] = useState(() => {
@@ -1134,6 +1135,7 @@ export default function StringItemFetch({
     dialogueScalePct,
     dialogueOffsets,
     dialogueTailBySpeaker,
+    useThreeHearts,
     syncSameTypeImages,
           showRescueTarget,
           syncSameTypeImages,
@@ -1170,6 +1172,7 @@ export default function StringItemFetch({
     dialogueScalePct,
     dialogueOffsets,
     dialogueTailBySpeaker,
+    useThreeHearts,
     enableMaze,
     mazeBox,
     mazeDifficulty,
@@ -1218,7 +1221,7 @@ export default function StringItemFetch({
   // Super Mario Background Music & Win/Lose Fanfare controller
   useEffect(() => {
     const shouldPlayBgm = bgmEnabled && !gameOutcome && (is916Mode || bgmPreviewing);
-    const useHurry = is916Mode && hearts === 1 && (gameMode === 'rescue' || gameMode === 'boss');
+    const useHurry = is916Mode && useThreeHearts && hearts === 1 && (gameMode === 'rescue' || gameMode === 'boss');
     const targetTrackId = useHurry
       ? (String(bgmTrackId).toLowerCase().includes('underground')
           ? MARIO_HURRY_UNDERGROUND_ID
@@ -1384,14 +1387,14 @@ export default function StringItemFetch({
     setHoveredItemId(null);
     setFeedbackBadge(null);
     setCollectedIds([]);
-    setHearts(3);
+    setHearts(useThreeHearts ? 3 : 1);
     setPlayerLv(0);
     setMiniBossPos(null);
     setBossDefeated(false);
     setGameOutcome(null);
     setActiveResultItemId(null);
     setCharPopState(null);
-  }, []);
+  }, [clearIntroSoundTimers, useThreeHearts]);
 
   const resetImagesToDefault = useCallback(() => {
     const keysToClear = [
@@ -2316,7 +2319,7 @@ export default function StringItemFetch({
             if (hit.slotRole === 'reward' && gameMode === 'rescue') {
               const rEff = hit.item?.rewardEffect || 'lv';
               if (rEff === 'hp') {
-                setHearts((h) => Math.min(3, h + 1));
+                setHearts((h) => Math.min(useThreeHearts ? 3 : 1, h + 1));
               } else {
                 walkLvDelta += 1;
                 setPlayerLv((lv) => lv + 1);
@@ -2464,7 +2467,7 @@ export default function StringItemFetch({
           if (hit.slotRole === 'reward' && gameMode === 'rescue') {
             const rEff = hit.item?.rewardEffect || 'lv';
             if (rEff === 'hp') {
-              setHearts((h) => Math.min(3, h + 1));
+              setHearts((h) => Math.min(useThreeHearts ? 3 : 1, h + 1));
             } else {
               setPlayerLv((lv) => lv + 1);
             }
@@ -3498,6 +3501,40 @@ export default function StringItemFetch({
 
                   {/* Heart Bar Position Presets */}
                   <div className="flex flex-col gap-1 pt-1 border-t border-slate-700/70">
+                    <span className="text-[10px] text-slate-400">Chế độ mạng (Thanh máu)</span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUseThreeHearts(true);
+                          setHearts(3);
+                        }}
+                        className={`py-1 px-2 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                          useThreeHearts
+                            ? 'bg-rose-500/20 border-rose-400 text-rose-200'
+                            : 'bg-slate-900/70 border-slate-700 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        ❤️ 3 thanh máu
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUseThreeHearts(false);
+                          setHearts(1);
+                        }}
+                        className={`py-1 px-2 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                          !useThreeHearts
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-slate-900/70 border-slate-700 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        💀 Game 1 mạng
+                      </button>
+                    </div>
+                  </div>
+                  {useThreeHearts && (
+                  <div className="flex flex-col gap-1 pt-1 border-t border-slate-700/70">
                     <div className="flex items-center justify-between text-[10px] text-slate-300">
                       <span>Vị trí thanh máu (hoặc kéo trên sân khấu)</span>
                       <span className="font-mono text-sky-300">{heartPos.x}, {heartPos.y}</span>
@@ -3527,6 +3564,7 @@ export default function StringItemFetch({
                       })}
                     </div>
                   </div>
+                  )}
                 </div>
               )}
 
@@ -4470,7 +4508,7 @@ export default function StringItemFetch({
               boxShadow: is916Mode ? 'none' : '0 24px 60px rgba(0,0,0,0.65)',
             }}
           >
-            {hearts === 1 && !gameOutcome && !collectedIds.includes('__rescue__') && (gameMode === 'rescue' || gameMode === 'boss') && (
+            {useThreeHearts && hearts === 1 && !gameOutcome && !collectedIds.includes('__rescue__') && (gameMode === 'rescue' || gameMode === 'boss') && (
               <div
                 className="absolute inset-0 z-[47] pointer-events-none animate-pulse"
                 style={{
@@ -4655,7 +4693,7 @@ export default function StringItemFetch({
             })()}
 
             {/* HEARTS HEALTH BAR (RESCUE & BOSS MODES) */}
-            {(gameMode === 'rescue' || gameMode === 'boss') && (
+            {(gameMode === 'rescue' || gameMode === 'boss') && useThreeHearts && (
               <div
                 onPointerDown={(e) => {
                   if (!is916Mode && stageArrangeMode) {

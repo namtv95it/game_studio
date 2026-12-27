@@ -1,5 +1,5 @@
 import React from 'react';
-import { Scissors } from 'lucide-react';
+import { FlagTriangleRight, Scissors } from 'lucide-react';
 import { Flashlight, Ghost, FileText, Puzzle, BookOpen, Columns2, Sparkles, Cable, Heart, Swords, X, ArrowRight } from 'lucide-react';
 
 export const GAME_FEATURES = [
@@ -101,6 +101,16 @@ export const GAME_FEATURES = [
     icon: Heart,
     color: 'from-rose-500 via-pink-500 to-orange-500',
     badge: 'Chức năng 12 (Shorts)',
+    active: true
+  },
+  {
+    id: 'evolution_runner',
+    title: 'Đường Đua Tiến Hóa',
+    subtitle: 'Evolution Runner',
+    description: 'Đổi làn, nhặt vật phẩm và đấu trùm. Tùy chỉnh nhân vật, kịch bản và kết quả từng lượt.',
+    icon: FlagTriangleRight,
+    color: 'from-cyan-500 via-sky-500 to-indigo-500',
+    badge: 'Chức năng 13 (Shorts)',
     active: true
   },
   {
