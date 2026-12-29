@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Eye, EyeOff, FlagTriangleRight, Pause, Play, RotateCcw, SkipBack, X } from 'lucide-react'
+import { Eye, EyeOff, FlagTriangleRight, Pause, Play, RotateCcw, SkipBack, Volume2, VolumeX, X } from 'lucide-react'
 import { loadLocalRecord, saveLocalRecord } from '../../utils/localImageStorage'
-import { approach, clash, restoreProject, initialFrame, planRace, stepRace } from './race'
+import { approach, clash, restoreProject, initialFrame, planRace, stepRace, resultFor } from './race'
+import {
+  MARIO_AUDIO_BY_ID,
+  MARIO_BGM_TRACKS,
+  DEFAULT_MARIO_BGM_ID,
+} from '../../utils/superMarioAudio'
+import {
+  DUONG_DUA_DEFAULTS,
+  playDuongDuaClip,
+} from '../../utils/duongDuaAudio'
 import { resolveArt } from './art'
 import RaceEditor from './RaceEditor'
 import RaceStage from './RaceStage'
@@ -63,7 +72,14 @@ export default function EvolutionRunner({userId,is916Mode,setIs916Mode}) {
   const [wide,setWide] = useState(()=>window.innerWidth>window.innerHeight)
   const rotated = is916Mode && wide
   const [panel,setPanel] = useState(false)
+  const [soundEnabled,setSoundEnabled] = useState(true)
+  const bgmAudioRef = useRef(null)
+  const sfxAudioRef = useRef(null)
+  const prevAudioStateRef = useRef({ index: -1, picksCount: 0, phase: '' })
   const stop = useCallback(()=>{
+    if (bgmAudioRef.current) bgmAudioRef.current.pause()
+    if (sfxAudioRef.current) { sfxAudioRef.current.pause(); sfxAudioRef.current = null }
+    prevAudioStateRef.current = { index: -1, picksCount: 0, phase: '' }
     setSample('')
     setRunning(false)
     setFrame(initialFrame())
@@ -71,6 +87,8 @@ export default function EvolutionRunner({userId,is916Mode,setIs916Mode}) {
   },[])
   const play = useCallback((all=false)=>{
     if (!project || loading) return
+    if (sfxAudioRef.current) { sfxAudioRef.current.pause(); sfxAudioRef.current = null }
+    prevAudioStateRef.current = { index: -1, picksCount: 0, phase: '' }
     setSample('')
     lane.current=0
     setPlan(planRace(project,all ? 0 : index,all))
@@ -116,6 +134,75 @@ export default function EvolutionRunner({userId,is916Mode,setIs916Mode}) {
     request=requestAnimationFrame(tick)
     return ()=>cancelAnimationFrame(request)
   },[plan,running])
+  useEffect(()=>{
+    const bgmOn = project?.bgmEnabled ?? true
+    const trackId = project?.bgmTrackId || DEFAULT_MARIO_BGM_ID
+    const bgmVol = (project?.bgmVolume ?? 45) / 100
+    const bgmUrl = MARIO_AUDIO_BY_ID[trackId] || MARIO_BGM_TRACKS[0]?.url
+    const shouldPlay = soundEnabled && bgmOn && running && frame.phase !== 'result' && !!bgmUrl
+    if (!shouldPlay) {
+      if (bgmAudioRef.current) bgmAudioRef.current.pause()
+      return
+    }
+    let audio = bgmAudioRef.current
+    if (!audio || audio.dataset.trackUrl !== bgmUrl) {
+      if (audio) audio.pause()
+      audio = new Audio(bgmUrl)
+      audio.loop = true
+      audio.dataset.trackUrl = bgmUrl
+      bgmAudioRef.current = audio
+    }
+    audio.volume = Math.max(0, Math.min(1, bgmVol))
+    audio.play().catch(()=>{})
+  },[soundEnabled,project?.bgmEnabled,project?.bgmTrackId,project?.bgmVolume,running,frame.phase])
+  useEffect(()=>{
+    if (!project || !plan || !running) return
+    const curRound = plan[frame.index]
+    if (!curRound) return
+    const sfxOn = soundEnabled && (project.sfxEnabled ?? true)
+    const sfxVol = Math.max(0, Math.min(1, (project.sfxVolume ?? 70) / 100))
+    const prev = prevAudioStateRef.current
+    if (prev.index !== frame.index) {
+      if (sfxOn && (project.sfxStart ?? true)) {
+        playDuongDuaClip(project.sfxStartTrack || DUONG_DUA_DEFAULTS.start, sfxVol)
+      }
+      prevAudioStateRef.current = { index: frame.index, picksCount: 0, phase: frame.phase }
+    }
+    if (sfxOn && frame.picks.length > prevAudioStateRef.current.picksCount) {
+      for (let i = prevAudioStateRef.current.picksCount; i < frame.picks.length; i++) {
+        const pickedId = frame.picks[i]
+        const item = project.items.find(it=>it.id===pickedId)
+        if (item && item.points > 0) {
+          if (project.sfxPickPos ?? true) {
+            playDuongDuaClip(project.sfxPickPosTrack || DUONG_DUA_DEFAULTS.pickPos, sfxVol)
+          }
+        } else if (project.sfxPickNeg ?? true) {
+          playDuongDuaClip(project.sfxPickNegTrack || DUONG_DUA_DEFAULTS.pickNeg, sfxVol)
+        }
+      }
+    }
+    if (sfxOn && (project.sfxApproach ?? true) && frame.phase === 'approach' && prevAudioStateRef.current.phase !== 'approach') {
+      playDuongDuaClip(project.sfxApproachTrack || DUONG_DUA_DEFAULTS.approach, sfxVol)
+    }
+    if (sfxOn && (project.sfxFight ?? true) && frame.phase === 'fight' && prevAudioStateRef.current.phase !== 'fight') {
+      sfxAudioRef.current = playDuongDuaClip(project.sfxFightTrack || DUONG_DUA_DEFAULTS.fight, sfxVol)
+    }
+    if (sfxOn && frame.phase === 'result' && prevAudioStateRef.current.phase !== 'result') {
+      if (bgmAudioRef.current) bgmAudioRef.current.pause()
+      if (sfxAudioRef.current) sfxAudioRef.current.pause()
+      const { won } = resultFor(project, curRound, frame.picks)
+      if (won && (project.sfxWin ?? true)) {
+        sfxAudioRef.current = playDuongDuaClip(project.sfxWinTrack || DUONG_DUA_DEFAULTS.win, sfxVol)
+      } else if (!won && (project.sfxLose ?? true)) {
+        sfxAudioRef.current = playDuongDuaClip(project.sfxLoseTrack || DUONG_DUA_DEFAULTS.lose, sfxVol)
+      }
+    }
+    prevAudioStateRef.current = { index: frame.index, picksCount: frame.picks.length, phase: frame.phase }
+  },[project,plan,running,frame.index,frame.picks,frame.phase,soundEnabled])
+  useEffect(()=>()=>{
+    if (bgmAudioRef.current) { bgmAudioRef.current.pause(); bgmAudioRef.current = null }
+    if (sfxAudioRef.current) { sfxAudioRef.current.pause(); sfxAudioRef.current = null }
+  },[])
   useEffect(()=>{
     const keydown = e=>{
       if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input,select,textarea,[contenteditable]')) return
@@ -188,6 +275,10 @@ export default function EvolutionRunner({userId,is916Mode,setIs916Mode}) {
         <button className="er-score" aria-pressed={project.showScore} disabled={loading}
           title="Ẩn hoặc hiện bảng tên và điểm. Khi quay 9:16, nhấn H." onClick={toggleScore}>
           {project.showScore ? <Eye/> : <EyeOff/>} Tên &amp; điểm
+        </button>
+        <button className="er-score" aria-pressed={soundEnabled}
+          title="Bật hoặc tắt âm thanh" onClick={()=>setSoundEnabled(v=>!v)}>
+          {soundEnabled ? <Volume2/> : <VolumeX/>} Âm thanh
         </button>
         <span>Round {current} / {project.rounds.length}</span>
         <button className="er-mobile" onClick={()=>{setRunning(false);setPanel(true)}}>Cài đặt</button>

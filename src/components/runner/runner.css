@@ -53,7 +53,7 @@
 .er p[role=alert] {color:#fda4af; padding:0 16px}
 .er fieldset { display:flex; flex-direction:column; min-height:0; min-width:0; flex:1; }
 .er nav { gap:0; border-bottom:1px solid var(--line); padding:0 12px; }
-.er nav button,.er nav button[aria-pressed=true] { flex:1; background:none; color:var(--muted); border:none; border-bottom:2px solid transparent; border-radius:0; font-size:12px; padding:10px 2px; gap:5px; }
+.er nav button,.er nav button[aria-pressed=true] { flex:1; background:none; color:var(--muted); border:none; border-bottom:2px solid transparent; border-radius:0; font-size:11px; padding:10px 2px; gap:4px; white-space:nowrap; }
 .er nav button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
 .er-body { overflow:auto; padding:16px 20px 32px; flex:1; min-height:0; }
 .er-body>*+*,.er-body>div>*+h3,.er-slots { margin-top:12px; }

@@ -30,7 +30,7 @@ export function createProject() {
     items, files: {}, threshold: 4, interval: 1, hold: 2, mode: 'script',
     win: 'YOU WIN!', lose: 'YOU LOSE!', studioBg: false, showScore: true,
     rounds: [
-      { result: 'score', rows: rows.map(row => ({ ...row, pick: 0 })) },
+      { result: 'score', rows: rows.map((row, i) => ({ ...row, pick: [0, 1, 1, 0, 0][i] ?? 0 })) },
       { result: 'score', rows },
     ],
   }
@@ -87,8 +87,11 @@ export function stepRace(project, plan, frame, delta, manualLane) {
     const row = round.rows[picks.length]
     picks.push(row.lanes[lane(row)])
   }
-  const current = Math.min(round.rows.length-1, Math.floor(frame.time / project.interval))
-  const target = frame.phase === 'run' ? lane(round.rows[current])*2-1 : 0
+  const rawRow = Math.floor(frame.time / project.interval)
+  const frac = frame.time / project.interval - rawRow
+  const targetRow = rawRow > 0 && frac < 0.5 ? rawRow - 1 : rawRow
+  const current = Math.min(round.rows.length - 1, Math.max(0, targetRow))
+  const target = frame.phase === 'run' ? lane(round.rows[current]) * 2 - 1 : 0
   const x = frame.x + clamp(target - frame.x, -delta*8, delta*8)
   return { time, x, index: frame.index, picks, phase, done: sinceResult >= project.hold }
 }

@@ -1,9 +1,19 @@
-import { useState } from 'react'
-import { ArrowLeftRight, Check, Plus, Trash2, Upload, X, Flag, Users, Gem, Trophy, Copy } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeftRight, Check, Plus, Trash2, Upload, X, Flag, Users, Gem, Trophy, Copy, Volume2 } from 'lucide-react'
 import NumberInput from '../NumberInput'
 import { clamp, newRow, removeItem, resultFor } from './race'
+import {
+  MARIO_AUDIO_BY_ID,
+  MARIO_BGM_TRACKS,
+  DEFAULT_MARIO_BGM_ID,
+} from '../../utils/superMarioAudio'
+import {
+  DUONG_DUA_CLIPS,
+  DUONG_DUA_DEFAULTS,
+  playDuongDuaClip,
+} from '../../utils/duongDuaAudio'
 
-const tabs = [['Kịch bản',Flag],['Nhân vật',Users],['Vật phẩm',Gem],['Kết quả',Trophy]]
+const tabs = [['Kịch bản',Flag],['Nhân vật',Users],['Vật phẩm',Gem],['Kết quả',Trophy],['Âm thanh',Volume2]]
 const modes = { script: 'Kịch bản', random: 'Ngẫu nhiên', manual: 'Tự chơi' }
 const results = { score: 'Theo điểm', win: 'Luôn thắng', lose: 'Luôn thua' }
 const replace = (list,index,value) => list.map((entry,i)=>i===index ? value : entry)
@@ -99,6 +109,50 @@ function ImageSlot({name,id,project,upload}) {
 
 export default function RaceEditor({project:p,patch,index,setIndex,upload,preview,toggleScore}) {
   const [tab,setTab] = useState(0)
+  const [previewBgm,setPreviewBgm] = useState(false)
+  const previewAudioRef = useRef(null)
+  const bgmEnabled = p.bgmEnabled ?? true
+  const bgmTrackId = p.bgmTrackId || DEFAULT_MARIO_BGM_ID
+  const bgmVolume = p.bgmVolume ?? 45
+  const sfxEnabled = p.sfxEnabled ?? true
+  const sfxVolume = p.sfxVolume ?? 70
+  const sfxStart = p.sfxStart ?? true
+  const sfxStartTrack = p.sfxStartTrack || DUONG_DUA_DEFAULTS.start
+  const sfxPickPos = p.sfxPickPos ?? true
+  const sfxPickPosTrack = p.sfxPickPosTrack || DUONG_DUA_DEFAULTS.pickPos
+  const sfxPickNeg = p.sfxPickNeg ?? true
+  const sfxPickNegTrack = p.sfxPickNegTrack || DUONG_DUA_DEFAULTS.pickNeg
+  const sfxApproach = p.sfxApproach ?? true
+  const sfxApproachTrack = p.sfxApproachTrack || DUONG_DUA_DEFAULTS.approach
+  const sfxFight = p.sfxFight ?? true
+  const sfxFightTrack = p.sfxFightTrack || DUONG_DUA_DEFAULTS.fight
+  const sfxWin = p.sfxWin ?? true
+  const sfxWinTrack = p.sfxWinTrack || DUONG_DUA_DEFAULTS.win
+  const sfxLose = p.sfxLose ?? true
+  const sfxLoseTrack = p.sfxLoseTrack || DUONG_DUA_DEFAULTS.lose
+
+  useEffect(()=>{
+    const url = MARIO_AUDIO_BY_ID[bgmTrackId] || MARIO_BGM_TRACKS[0]?.url
+    if (!previewBgm || !bgmEnabled || tab!==4 || !url) {
+      if (previewAudioRef.current) previewAudioRef.current.pause()
+      return
+    }
+    let audio = previewAudioRef.current
+    if (!audio || audio.dataset.trackUrl !== url) {
+      if (audio) audio.pause()
+      audio = new Audio(url)
+      audio.loop = true
+      audio.dataset.trackUrl = url
+      previewAudioRef.current = audio
+    }
+    audio.volume = Math.max(0, Math.min(1, bgmVolume / 100))
+    audio.play().catch(()=>{})
+  },[previewBgm,bgmEnabled,bgmTrackId,bgmVolume,tab])
+
+  useEffect(()=>()=>{
+    if (previewAudioRef.current) { previewAudioRef.current.pause(); previewAudioRef.current = null }
+  },[])
+
   const round = p.rounds[index]
   const edit = data=>patch({rounds:replace(p.rounds,index,{...round,...data})})
   const slot = (id,name)=><ImageSlot key={id} id={id} name={name} project={p} upload={upload}/>
@@ -162,6 +216,51 @@ export default function RaceEditor({project:p,patch,index,setIndex,upload,previe
           </div>
         </div>)}
         <p>Ảnh ghép sẽ thay cả hai nhân vật ở cảnh kết. Để trống dòng chữ nếu ảnh đã có chữ. Khi chưa tải ảnh, game tự dựng cảnh từ nhân vật đang dùng.</p>
+      </>}
+      {tab===4 && <>
+        <h3>Nhạc nền Super Mario</h3>
+        <label><input type="checkbox" checked={bgmEnabled} onChange={e=>{
+          const next = e.target.checked
+          if (!next) setPreviewBgm(false)
+          patch({bgmEnabled:next})
+        }}/> Bật nhạc nền khi chạy đua</label>
+        {bgmEnabled && <>
+          <div className="er-heading">
+            <select aria-label="Chọn nhạc nền" value={bgmTrackId} onChange={e=>patch({bgmTrackId:e.target.value})}
+              style={{flex:1,minWidth:0,background:'#0b1324',border:'1px solid #354664',borderRadius:'8px',padding:'6px 8px',color:'#fff',fontSize:'12px'}}>
+              {MARIO_BGM_TRACKS.map(tr=><option key={tr.id} value={tr.id}>{tr.label}</option>)}
+            </select>
+            <button type="button" onClick={()=>setPreviewBgm(v=>!v)}>
+              {previewBgm ? '⏹ Dừng' : '▶ Thử'}
+            </button>
+          </div>
+          <Range name="Âm lượng nhạc nền" value={bgmVolume} min={5} max={100} unit="%" onChange={bgmVolume=>patch({bgmVolume})}/>
+        </>}
+        <h3>Hiệu ứng âm thanh (SFX)</h3>
+        <label><input type="checkbox" checked={sfxEnabled} onChange={e=>patch({sfxEnabled:e.target.checked})}/> Bật hiệu ứng âm thanh</label>
+        {sfxEnabled && <>
+          <Range name="Âm lượng hiệu ứng" value={sfxVolume} min={10} max={100} unit="%" onChange={sfxVolume=>patch({sfxVolume})}/>
+          {[
+            ['Bắt đầu chạy', 'sfxStart', sfxStart, 'sfxStartTrack', sfxStartTrack],
+            ['Ăn vật phẩm thưởng (+ điểm)', 'sfxPickPos', sfxPickPos, 'sfxPickPosTrack', sfxPickPosTrack],
+            ['Ăn vật phẩm phạt (- điểm)', 'sfxPickNeg', sfxPickNeg, 'sfxPickNegTrack', sfxPickNegTrack],
+            ['Chuyển cảnh gặp Boss', 'sfxApproach', sfxApproach, 'sfxApproachTrack', sfxApproachTrack],
+            ['Đánh nhau với Boss', 'sfxFight', sfxFight, 'sfxFightTrack', sfxFightTrack],
+            ['Khi Thắng', 'sfxWin', sfxWin, 'sfxWinTrack', sfxWinTrack],
+            ['Khi Thua', 'sfxLose', sfxLose, 'sfxLoseTrack', sfxLoseTrack],
+          ].map(([label, enKey, enVal, trKey, trVal])=><div key={enKey} style={{display:'flex',flexDirection:'column',gap:'6px',padding:'8px',borderRadius:'10px',background:'#0b1324',border:'1px solid #243552'}}>
+            <label style={{fontSize:'12px',fontWeight:600}}>
+              <input type="checkbox" checked={enVal} onChange={e=>patch({[enKey]:e.target.checked})}/> {label}
+            </label>
+            {enVal && <div className="er-heading" style={{gap:'6px'}}>
+              <select aria-label={label} value={trVal} onChange={e=>patch({[trKey]:e.target.value})}
+                style={{flex:1,minWidth:0,background:'#132038',border:'1px solid #354664',borderRadius:'8px',padding:'5px 6px',color:'#fff',fontSize:'11px'}}>
+                {DUONG_DUA_CLIPS.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+              <button type="button" onClick={()=>playDuongDuaClip(trVal, sfxVolume / 100)}>▶ Thử</button>
+            </div>}
+          </div>)}
+        </>}
       </>}
     </div>
   </>

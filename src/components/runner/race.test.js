@@ -61,7 +61,7 @@ test('random lanes are resolved once without modifying the script', () => {
   const p = {...createProject(), mode:'random'}
   const plan = planRace(p,0,true,()=>.8)
   assert.ok(plan.every(round=>round.rows.every(row=>row.pick===1)))
-  assert.ok(p.rounds[0].rows.every(row=>row.pick===0))
+  assert.deepEqual(p.rounds[0].rows.map(row=>row.pick), [0,1,1,0,0])
 })
 
 test('removing an item replaces references in every round and preserves other files', () => {
