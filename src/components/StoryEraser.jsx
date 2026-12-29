@@ -301,6 +301,22 @@ const SAMPLE_SLIDES = [
   },
 ];
 
+// Keep the part of a fast stroke between the image edge and the first/last
+// on-image sample. Clamping x and y separately would drag along the border.
+function imageEdgePoint(inside, outside, rect) {
+  const dx = outside.cx - inside.cx;
+  const dy = outside.cy - inside.cy;
+  const tx = dx ? (rect.x + (dx > 0 ? rect.w : 0) - inside.cx) / dx : Infinity;
+  const ty = dy ? (rect.y + (dy > 0 ? rect.h : 0) - inside.cy) / dy : Infinity;
+  const t = Math.min(1, tx, ty);
+  return {
+    x: inside.x + (outside.x - inside.x) * t,
+    y: inside.y + (outside.y - inside.y) * t,
+    cx: inside.cx + dx * t,
+    cy: inside.cy + dy * t,
+  };
+}
+
 export default function StoryEraser({ is916Mode, setIs916Mode }) {
   const initialMeta = (() => {
     try {
@@ -379,10 +395,9 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   const fadeTimerRef = useRef(null);
   const particlesRef = useRef(null);
   const imageCacheRef = useRef(new Map());
-  const isDrawingRef = useRef(false);
-  const lastPtRef = useRef(null);
+  const strokeRef = useRef(null);
   const gridRef = useRef(new Uint8Array(36 * 48));
-  const drawnRectRef = useRef({ x: 0, y: 0, w: 200, h: 200 });
+  const drawnRectRef = useRef(null);
   const erasedPctRef = useRef(0);
 
   // Hydrate uploaded slide URLs from IndexedDB
@@ -557,8 +572,14 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     });
   }, [currentSrc, nextSrc]);
 
+  useLayoutEffect(() => {
+    strokeRef.current = null;
+    if (cursorRingRef.current) cursorRingRef.current.style.display = 'none';
+  }, [is916Mode, isPortraitStage, currentSrc, safeIdx, hasNext, frameW, frameH, imageFit]);
+
   // Draw current top image onto eraser canvas synchronously when cached (no 1-frame flash)
   useLayoutEffect(() => {
+    drawnRectRef.current = null;
     const canvas = canvasRef.current;
     if (!canvas || !currentSrc || !hasNext) return;
     let cancelled = false;
@@ -639,6 +660,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   }, [safeIdx, slides.length]);
 
   const resetStory = useCallback(() => {
+    strokeRef.current = null;
     particlesRef.current?.clear();
     fadingOutRef.current = false;
     if (fadeTimerRef.current) {
@@ -672,27 +694,25 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   const toCanvasLocal = useCallback(
     (clientX, clientY) => {
       const canvas = canvasRef.current;
-      if (!canvas) return null;
+      const image = drawnRectRef.current;
+      if (!canvas || !image) return null;
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
-      const rx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const ry = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-      if (!isPortraitStage) {
-        return {
-          x: (1 - ry) * frameW,
-          y: rx * frameH,
-          cx: (1 - ry) * canvas.width,
-          cy: rx * canvas.height,
-        };
-      }
-      return {
-        x: rx * frameW,
-        y: ry * frameH,
-        cx: rx * canvas.width,
-        cy: ry * canvas.height,
-      };
+      const rx = (clientX - rect.left) / rect.width;
+      const ry = (clientY - rect.top) / rect.height;
+      const u = isPortraitStage ? rx : 1 - ry;
+      const v = isPortraitStage ? ry : rx;
+      const cx = u * canvas.width;
+      const cy = v * canvas.height;
+      const inImage = cx >= image.x && cx <= image.x + image.w &&
+        cy >= image.y && cy <= image.y + image.h;
+      // The rounded frame clips the canvas at the corners, even during pointer capture.
+      const nearCorner = Math.min(u, 1 - u) * frameW < frameRadius &&
+        Math.min(v, 1 - v) * frameH < frameRadius;
+      const inside = inImage && (!nearCorner || document.elementFromPoint(clientX, clientY) === canvas);
+      return { x: u * frameW, y: v * frameH, cx, cy, inside };
     },
-    [frameW, frameH, isPortraitStage]
+    [frameW, frameH, frameRadius, isPortraitStage]
   );
 
   useLayoutEffect(() => {
@@ -850,35 +870,49 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   };
 
   const handlePointerDown = (e) => {
-    if (!hasNext || fadingOutRef.current) return;
+    if (!hasNext || fadingOutRef.current || strokeRef.current || e.button !== 0) return;
+    if (e.target.closest('button')) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const pt = toCanvasLocal(e.clientX, e.clientY);
-    if (!pt) return;
-    isDrawingRef.current = true;
-    lastPtRef.current = pt;
-    updateCursorRingDom(pt);
-    stampEraseSegment(pt, pt, true);
+    strokeRef.current = { id: e.pointerId, last: pt, erased: !!pt?.inside };
+    updateCursorRingDom(pt?.inside ? pt : null);
+    if (pt?.inside) stampEraseSegment(pt, pt, true);
   };
 
   const handlePointerMove = (e) => {
+    const stroke = strokeRef.current;
+    if (stroke && stroke.id !== e.pointerId) return;
     const pt = toCanvasLocal(e.clientX, e.clientY);
-    updateCursorRingDom(pt);
-    if (!isDrawingRef.current || fadingOutRef.current || !pt || !lastPtRef.current) return;
-    stampEraseSegment(lastPtRef.current, pt);
-    lastPtRef.current = pt;
+    updateCursorRingDom(pt?.inside ? pt : null);
+    if (!stroke || fadingOutRef.current) return;
+    const prev = stroke.last;
+    stroke.last = pt;
+    if (!pt || (!prev?.inside && !pt.inside)) return;
+    const image = drawnRectRef.current;
+    if (!prev) {
+      stampEraseSegment(pt, pt, true);
+    } else if (!prev.inside) {
+      const entry = imageEdgePoint(pt, prev, image);
+      stampEraseSegment(entry, entry, true);
+      stampEraseSegment(entry, pt);
+    } else {
+      stampEraseSegment(prev, pt.inside ? pt : imageEdgePoint(prev, pt, image));
+    }
+    stroke.erased = true;
   };
 
-  const handlePointerUp = () => {
-    const wasDrawing = isDrawingRef.current;
-    isDrawingRef.current = false;
-    lastPtRef.current = null;
-    if (!wasDrawing) return;
+  const handlePointerUp = (e) => {
+    const stroke = strokeRef.current;
+    if (!stroke || stroke.id !== e.pointerId) return;
+    strokeRef.current = null;
+    if (e.pointerType !== 'mouse' || e.type !== 'pointerup') updateCursorRingDom(null);
+    if (!stroke.erased) return;
     let pct = erasedPctRef.current;
     if (autoAdvancePct > 0 && pct >= Math.max(50, autoAdvancePct - 18)) {
       const canvas = canvasRef.current;
       const dr = drawnRectRef.current;
-      if (canvas && dr.w > 0 && dr.h > 0) {
+      if (canvas && dr && dr.w > 0 && dr.h > 0) {
         const imgData = canvas.getContext('2d').getImageData(dr.x, dr.y, dr.w, dr.h).data;
         let totalSample = 0;
         let erasedSample = 0;
@@ -900,6 +934,15 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     if (autoAdvancePct > 0 && pct >= autoAdvancePct) {
       advanceToNext();
     }
+  };
+
+  const pointerHandlers = {
+    onPointerDown: handlePointerDown,
+    onPointerMove: handlePointerMove,
+    onPointerUp: handlePointerUp,
+    onPointerCancel: handlePointerUp,
+    onLostPointerCapture: handlePointerUp,
+    onPointerLeave: () => updateCursorRingDom(null),
   };
 
   const handleAddFiles = async (fileList) => {
@@ -995,9 +1038,12 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   }, [bgMode, customBgColor]);
 
   return (
-    <div className={`w-full flex flex-col bg-slate-950 text-slate-100 overflow-hidden select-none ${
-      is916Mode ? 'fixed inset-0 h-[100dvh]' : 'h-full md:flex-row'
-    }`}>
+    <div
+      {...(is916Mode ? pointerHandlers : {})}
+      className={`w-full flex flex-col bg-slate-950 text-slate-100 overflow-hidden select-none ${
+        is916Mode ? 'fixed inset-0 h-[100dvh] touch-none' : 'h-full md:flex-row'
+      }`}
+    >
       {is916Mode && tabletBar.enabled && (
         <div
           className="w-full shrink-0 grid place-items-center"
@@ -1352,11 +1398,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
               {hasNext && (
                 <canvas
                   ref={canvasRef}
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={handlePointerUp}
-                  onPointerCancel={handlePointerUp}
-                  onPointerLeave={() => updateCursorRingDom(null)}
+                  {...(!is916Mode ? pointerHandlers : {})}
                   className={`absolute inset-0 w-full h-full touch-none ${showCursorRing ? 'cursor-none' : 'cursor-crosshair'
                     }`}
                 />
