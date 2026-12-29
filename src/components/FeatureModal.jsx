@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlagTriangleRight, Scissors } from 'lucide-react';
+import { FlagTriangleRight, Scissors, Eraser } from 'lucide-react';
 import { Flashlight, Ghost, FileText, Puzzle, BookOpen, Columns2, Sparkles, Cable, Heart, Swords, X, ArrowRight } from 'lucide-react';
 
 export const GAME_FEATURES = [
@@ -111,6 +111,16 @@ export const GAME_FEATURES = [
     icon: FlagTriangleRight,
     color: 'from-cyan-500 via-sky-500 to-indigo-500',
     badge: 'Chức năng 13 (Shorts)',
+    active: true
+  },
+  {
+    id: 'story_eraser',
+    title: 'Tẩy Ảnh Kể Chuyện',
+    subtitle: 'Story Scratch Eraser',
+    description: 'Tải bộ ảnh kể chuyện nhiều cảnh. Dùng tay hoặc bút tẩy xóa ảnh trên để lộ cảnh tiếp theo bên dưới cho đến hết.',
+    icon: Eraser,
+    color: 'from-sky-500 via-blue-500 to-indigo-500',
+    badge: 'Chức năng 14 (Shorts)',
     active: true
   },
   {

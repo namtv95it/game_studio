@@ -19,6 +19,7 @@ import PaperPivot from './components/PaperPivot';
 import StringHalfMatch from './components/StringHalfMatch';
 import StringItemFetch from './components/StringItemFetch';
 import MazeRescue from './components/MazeRescue';
+import StoryEraser from './components/StoryEraser';
 import EvolutionRunner from './components/runner/EvolutionRunner';
 import FeatureModal, { GAME_FEATURES } from './components/FeatureModal';
 import BackgroundSelectorModal from './components/BackgroundSelectorModal';
@@ -190,6 +191,9 @@ export default function App() {
           )}
           {activeTab === 'evolution_runner' && (
             <EvolutionRunner key={user?.uid} userId={user?.uid} is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
+          )}
+          {activeTab === 'story_eraser' && (
+            <StoryEraser is916Mode={is916Mode} setIs916Mode={setIs916Mode} />
           )}
         </main>
 
