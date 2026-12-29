@@ -4,6 +4,7 @@ import {
   Minus,
   Trash2,
   RotateCcw,
+  Shuffle,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
@@ -14,18 +15,17 @@ import {
   ArrowUpDown,
   Plus,
   Sliders,
-  Ban,
   X,
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
-import { createStoryParticles, getParticleSprite, PARTICLE_RESOLUTION, PARTICLE_STYLES } from '../utils/storyParticles';
+import { createStoryParticles, PARTICLE_DEFAULTS, PARTICLE_RESOLUTION, PARTICLE_STYLES } from '../utils/storyParticles';
+import { ParticleControls, SlideParticleButton, SlideParticleDialog } from './StoryParticleControls';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 
 const STORAGE_META_KEY = 'story_eraser_meta_v1';
 const slideStorageKey = (id) => `story_eraser_slide_${id}`;
 
-const PARTICLE_DEFAULTS = { density: 100, size: 100, range: 100 };
 const TABLET_BAR_DEFAULTS = { enabled: true, height: 32, color: '#000000', showClock: false };
 const MIN_BAR_HEIGHT = 12;
 const MAX_BAR_HEIGHT = 120;
@@ -149,81 +149,6 @@ function TabletBarSettings({ value, onChange }) {
   );
 }
 
-function ParticleIcon({ kind }) {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    const ctx = ref.current.getContext('2d');
-    const { colors } = PARTICLE_STYLES[kind];
-    ctx.clearRect(0, 0, 80, 44);
-    [[39, 23, 60], [65, 14, 32], [14, 29, 26]].forEach(([x, y, size], i) => {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(i === 1 ? 0.5 : -0.25);
-      ctx.drawImage(getParticleSprite(kind, colors[i]), -size / 2, -size / 2, size, size);
-      ctx.restore();
-    });
-  }, [kind]);
-  return <canvas aria-hidden="true" ref={ref} width={80} height={44} className="w-10 h-[22px]" />;
-}
-
-function ParticleControls({ type, onSelect, settings, onChange }) {
-  return (
-    <div className="flex flex-col gap-2 border-y border-slate-800 py-2">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold text-amber-300">Hạt bay khi tẩy</span>
-        {type !== 'off' && (
-          <button
-            type="button"
-            className="text-[10px] text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer"
-            onClick={() => onChange(PARTICLE_DEFAULTS)}
-            title="Đặt lại mật độ, kích thước và độ bay xa"
-          >
-            <RotateCcw size={11} /> Mặc định
-          </button>
-        )}
-      </div>
-      <div className="grid grid-cols-4 gap-1.5">
-        {['off', ...Object.keys(PARTICLE_STYLES)].map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            aria-pressed={type === kind}
-            onClick={() => onSelect(kind)}
-            className={`flex flex-col items-center gap-0.5 py-1 rounded-lg border text-[10px] font-semibold cursor-pointer transition-colors ${
-              type === kind
-                ? 'bg-amber-500/15 border-amber-400 text-amber-200'
-                : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500'
-            }`}
-          >
-            {kind === 'off' ? <Ban size={16} className="my-[3px]" /> : <ParticleIcon kind={kind} />}
-            {PARTICLE_STYLES[kind]?.label ?? 'Tắt'}
-          </button>
-        ))}
-      </div>
-      {type !== 'off' && [
-        ['density', 'Mật độ'],
-        ['size', 'Cỡ hạt'],
-        ['range', 'Độ bay xa'],
-      ].map(([key, label]) => (
-        <label key={key} className="flex gap-2 items-center text-[11px] text-slate-300">
-          <span className="w-14">{label}</span>
-          <input
-            type="range"
-            min={25}
-            max={200}
-            step={5}
-            value={settings[key]}
-            aria-label={label}
-            onChange={(e) => onChange({ ...settings, [key]: Number(e.target.value) })}
-            className="flex-1 min-w-0 accent-amber-400 cursor-pointer"
-          />
-          <span className="w-8 font-mono text-right text-amber-300">{settings[key]}%</span>
-        </label>
-      ))}
-    </div>
-  );
-}
-
 function CenteredSizeSlider({ label, value, onChange, unit = '%', min = 1, max = 999, compact = false }) {
   const [dragCenter, setDragCenter] = useState(null);
   const activeCenter = dragCenter ?? value;
@@ -332,6 +257,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   );
   const [slideUrls, setSlideUrls] = useState({});
   const [currentIdx, setCurrentIdx] = useState(0);
+  const [particleSlideId, setParticleSlideId] = useState(null);
   const [erasedPct, setErasedPct] = useState(0);
 
   // Frame size & position on 540x960 stage
@@ -420,7 +346,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   useEffect(() => {
     try {
       const compactSlides = slides.map((s) =>
-        s.isSample ? s : { id: s.id, name: s.name, isSample: false }
+        s.isSample ? s : { id: s.id, name: s.name, isSample: false, particles: s.particles }
       );
       localStorage.setItem(
         STORAGE_META_KEY,
@@ -524,6 +450,10 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
 
   const safeIdx = Math.min(currentIdx, Math.max(0, slides.length - 1));
   const currentSlide = slides[safeIdx];
+  const activeParticleType = currentSlide?.particles?.type ?? particleType;
+  const activeParticleSettings = currentSlide?.particles?.settings ?? particleSettings;
+  const particleSlideIndex = particleSlideId === null ? -1 : slides.findIndex(s => s.id === particleSlideId);
+  const particleSlide = slides[particleSlideIndex];
   const nextSlide = safeIdx < slides.length - 1 ? slides[safeIdx + 1] : null;
   const currentSrc = getSlideSrc(currentSlide);
   const nextSrc = getSlideSrc(nextSlide);
@@ -679,6 +609,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
 
   useEffect(() => {
     const onKeyDown = (e) => {
+      if (particleSlide) return;
       if (e.key === 'Escape' && is916Mode) setIs916Mode(false);
       const tag = (e.target?.tagName || '').toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -689,7 +620,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [is916Mode, setIs916Mode, resetStory]);
+  }, [is916Mode, setIs916Mode, resetStory, particleSlide]);
 
   const toCanvasLocal = useCallback(
     (clientX, clientY) => {
@@ -716,14 +647,14 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   );
 
   useLayoutEffect(() => {
-    if (particleType === 'off' || !hasNext || !fxCanvasRef.current) return;
-    const fx = createStoryParticles(fxCanvasRef.current, particleType);
+    if (activeParticleType === 'off' || !hasNext || !fxCanvasRef.current) return;
+    const fx = createStoryParticles(fxCanvasRef.current, activeParticleType);
     particlesRef.current = fx;
     return () => {
       fx.clear();
       particlesRef.current = null;
     };
-  }, [particleType, hasNext, safeIdx, currentSrc, frameW, frameH, imageFit]);
+  }, [activeParticleType, hasNext, safeIdx, currentSrc, frameW, frameH, imageFit]);
 
   useEffect(() => () => {
     if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
@@ -814,7 +745,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
         }
       }
       ctx.restore();
-      particlesRef.current?.emit(p1, p2, brushSize, particleSettings, start);
+      particlesRef.current?.emit(p1, p2, brushSize, activeParticleSettings, start);
 
       // Fast 36x48 in-memory coverage grid (no getImageData during pointermove!)
       const cols = 36;
@@ -854,7 +785,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
         setErasedPct(pct);
       }
     },
-    [brushSize, brushSoftness, brushShape, brushStamp, particleSettings]
+    [brushSize, brushSoftness, brushShape, brushStamp, activeParticleSettings]
   );
 
   const updateCursorRingDom = (pt) => {
@@ -975,7 +906,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     setSlideUrls((prev) => ({ ...prev, [newId]: url }));
     setSlides((prev) =>
       prev.map((s) =>
-        s.id === id ? { id: newId, name: file.name.replace(/\.[^.]+$/, ''), isSample: false } : s
+        s.id === id ? { id: newId, name: file.name.replace(/\.[^.]+$/, ''), isSample: false, particles: s.particles } : s
       )
     );
   };
@@ -1011,6 +942,25 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     if (slides.length < 2) return;
     setSlides((prev) => [...prev].reverse());
     setCurrentIdx(0);
+  };
+
+  const randomizeSlideParticles = () => {
+    const types = Object.keys(PARTICLE_STYLES);
+    let previous;
+    const randomized = slides.map(slide => {
+      const current = slide.particles?.type ?? particleType;
+      const choices = types.filter(type => type !== previous && type !== current);
+      const type = choices[Math.floor(Math.random() * choices.length)];
+      previous = type;
+      return { ...slide, particles: { type, settings: slide.particles?.settings ?? particleSettings } };
+    });
+    setSlides(randomized);
+  };
+
+  const resetAllSlideParticles = () => {
+    setSlides(prev => prev.map(slide =>
+      slide.particles ? { ...slide, particles: undefined } : slide
+    ));
   };
 
   const handleClearAllSlides = () => {
@@ -1057,6 +1007,21 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
         >
           {tabletBar.showClock && <TabletClock color={tabletBar.color} height={tabletBar.height} />}
         </div>
+      )}
+      {!is916Mode && particleSlide && (
+        <SlideParticleDialog
+          slide={particleSlide}
+          index={particleSlideIndex}
+          count={slides.length}
+          src={getSlideSrc(particleSlide)}
+          brushSize={brushSize}
+          defaults={{ type: particleType, settings: particleSettings }}
+          onChange={(particles) => setSlides(prev => prev.map(s =>
+            s.id === particleSlideId ? { ...s, particles } : s
+          ))}
+          onNavigate={(index) => setParticleSlideId(slides[index].id)}
+          onClose={() => setParticleSlideId(null)}
+        />
       )}
       {/* MOBILE TABS */}
       {!is916Mode && (
@@ -1180,6 +1145,32 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
             </button>
           </div>
 
+          {slides.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-[11px] text-slate-400">
+                Chạm vào tên hiệu ứng dưới mỗi ảnh để đặt hạt bay riêng.
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={randomizeSlideParticles}
+                  title="Chọn ngẫu nhiên kiểu hạt cho từng ảnh, giữ nguyên các thanh chỉnh"
+                  className="flex items-center justify-center gap-1.5 min-h-10 px-2 rounded-xl border border-violet-400/40 bg-violet-400/10 text-violet-200 hover:bg-violet-400/20 cursor-pointer"
+                >
+                  <Shuffle size={15} /> Ngẫu nhiên
+                </button>
+                <button
+                  type="button"
+                  onClick={resetAllSlideParticles}
+                  disabled={!slides.some(slide => slide.particles)}
+                  title={`Dùng chung cho tất cả ảnh — ${PARTICLE_STYLES[particleType]?.label ?? 'Tắt'}`}
+                  className="flex items-center justify-center gap-1.5 min-h-10 px-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-amber-200 enabled:hover:bg-amber-400/20 enabled:cursor-pointer disabled:opacity-50"
+                >
+                  <RotateCcw size={14} /> Dùng chung
+                </button>
+              </div>
+            </div>
+          )}
           {/* Slides list */}
           <div className="flex flex-col gap-1.5">
             {slides.length === 0 && (
@@ -1235,6 +1226,12 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                         }}
                       />
                     </label>
+                    <SlideParticleButton
+                      index={idx}
+                      type={s.particles?.type ?? particleType}
+                      custom={!!s.particles}
+                      onOpen={() => setParticleSlideId(s.id)}
+                    />
                   </div>
                   <div className="flex flex-col shrink-0" onClick={(e) => e.stopPropagation()}>
                     <button

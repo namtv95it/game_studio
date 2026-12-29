@@ -1,6 +1,7 @@
 const TAU = 2 * Math.PI;
 const MAX_PARTICLES = 240;
 export const PARTICLE_RESOLUTION = 2;
+export const PARTICLE_DEFAULTS = { density: 100, size: 100, range: 100 };
 const random = (min, max) => min + Math.random() * (max - min);
 
 // Distances are in stage pixels, independent of preview zoom and recording resolution.
