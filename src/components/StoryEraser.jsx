@@ -107,7 +107,7 @@ function playWipeChime() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     if (!sharedAudioCtx) sharedAudioCtx = new Ctx();
-    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
+    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => { });
     const now = sharedAudioCtx.currentTime;
     [523.25, 659.25, 783.99].forEach((freq, i) => {
       const osc = sharedAudioCtx.createOscillator();
@@ -177,6 +177,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   const [dragSlideIdx, setDragSlideIdx] = useState(null);
   const [cursorLocal, setCursorLocal] = useState(null);
   const [stageScale, setStageScale] = useState(1);
+  const [stageSize, setStageSize] = useState({ w: 540, h: 960 });
   const [isPortraitStage, setIsPortraitStage] = useState(true);
 
   const stageWrapRef = useRef(null);
@@ -263,10 +264,21 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
       const pad = is916Mode ? 0 : rect.width < 640 ? 10 : 28;
       const portraitMode = is916Mode ? rawH >= rawW : pcStageRotation === 0;
       setIsPortraitStage(portraitMode);
-      const baseW = portraitMode ? 540 : 960;
-      const baseH = portraitMode ? 960 : 540;
-      const scale = Math.min((rawW - pad) / baseW, (rawH - pad) / baseH);
-      setStageScale(Math.max(0.2, Math.min(is916Mode ? 2.6 : 1.5, scale)));
+      if (is916Mode) {
+        const effW = portraitMode ? rawW : rawH;
+        const effH = portraitMode ? rawH : rawW;
+        const scale = Math.min(effW / 540, effH / 960);
+        const w = Math.max(540, Math.round(effW / scale));
+        const h = Math.max(960, Math.round(effH / scale));
+        setStageSize({ w, h });
+        setStageScale(scale);
+      } else {
+        setStageSize({ w: 540, h: 960 });
+        const baseW = portraitMode ? 540 : 960;
+        const baseH = portraitMode ? 960 : 540;
+        const scale = Math.min((rawW - pad) / baseW, (rawH - pad) / baseH);
+        setStageScale(Math.max(0.2, Math.min(1.5, scale)));
+      }
     };
     updateScale();
     window.addEventListener('resize', updateScale);
@@ -312,11 +324,13 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     '16:9': 16 / 9,
     '4:3': 4 / 3,
   };
-  const frameW = Math.round((540 * frameWidthPct) / 100);
+  const stageW = stageSize.w;
+  const stageH = stageSize.h;
+  const frameW = Math.round((stageW * frameWidthPct) / 100);
   const frameH =
     aspectRatio === 'free'
-      ? Math.round((960 * frameHeightPct) / 100)
-      : Math.max(80, Math.min(960, Math.round(frameW / (aspectRatio === 'auto' ? currentImgRatio : (RATIO_MAP[aspectRatio] || 1)))));
+      ? Math.round((stageH * frameHeightPct) / 100)
+      : Math.max(80, Math.min(stageH, Math.round(frameW / (aspectRatio === 'auto' ? currentImgRatio : (RATIO_MAP[aspectRatio] || 1)))));
 
   // Preload current & next slide images into memory so canvas redraw is synchronous (zero flicker)
   useEffect(() => {
@@ -669,11 +683,10 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
               key={t.id}
               type="button"
               onClick={() => setMobileTab(t.id)}
-              className={`py-2.5 text-xs font-bold border-b-2 transition-colors ${
-                mobileTab === t.id
+              className={`py-2.5 text-xs font-bold border-b-2 transition-colors ${mobileTab === t.id
                   ? 'border-sky-400 text-sky-300 bg-slate-800/60'
                   : 'border-transparent text-slate-400'
-              }`}
+                }`}
             >
               {t.label}
             </button>
@@ -684,9 +697,8 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
       {/* LEFT SIDEBAR: BỘ ẢNH KỂ CHUYỆN */}
       {!is916Mode && (
         <aside
-          className={`${
-            mobileTab === 'slides' ? 'flex' : 'hidden md:flex'
-          } w-full md:w-[340px] flex-1 md:flex-initial min-h-0 bg-slate-900/95 border-r border-slate-800 p-3.5 flex-col gap-3 overflow-y-auto custom-scrollbar shrink-0 z-20`}
+          className={`${mobileTab === 'slides' ? 'flex' : 'hidden md:flex'
+            } w-full md:w-[340px] flex-1 md:flex-initial min-h-0 bg-slate-900/95 border-r border-slate-800 p-3.5 flex-col gap-3 overflow-y-auto custom-scrollbar shrink-0 z-20`}
         >
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -806,13 +818,12 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                   }}
                   onDragEnd={() => setDragSlideIdx(null)}
                   onClick={() => setCurrentIdx(idx)}
-                  className={`flex items-center gap-2 rounded-xl border p-1.5 cursor-pointer transition-colors ${
-                    isCur
+                  className={`flex items-center gap-2 rounded-xl border p-1.5 cursor-pointer transition-colors ${isCur
                       ? 'bg-sky-500/15 border-sky-400'
                       : dragSlideIdx === idx
                         ? 'opacity-50 border-slate-500 bg-slate-800'
                         : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500'
-                  }`}
+                    }`}
                 >
                   <span className="text-[10px] font-mono font-bold text-slate-400 w-5 text-center shrink-0">
                     #{idx + 1}
@@ -888,11 +899,10 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                 setDragUploadZone(false);
                 handleAddFiles(e.dataTransfer?.files);
               }}
-              className={`mt-1 py-2.5 px-3 rounded-xl border border-dashed flex items-center justify-center gap-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
-                dragUploadZone
+              className={`mt-1 py-2.5 px-3 rounded-xl border border-dashed flex items-center justify-center gap-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${dragUploadZone
                   ? 'bg-amber-500/15 border-amber-400 text-amber-200 ring-1 ring-inset ring-amber-400/50'
                   : 'bg-slate-800/40 border-slate-700 text-slate-300 hover:border-sky-400'
-              }`}
+                }`}
             >
               <Plus size={14} />
               {dragUploadZone ? 'Thả ảnh vào đây để thêm vào cuối' : 'Kéo thả ảnh (thêm vào cuối) hoặc bấm để thêm'}
@@ -914,10 +924,11 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
       {/* CENTER STAGE */}
       <div
         ref={stageWrapRef}
-        className={`${
-          is916Mode || mobileTab === 'stage' ? 'flex' : 'hidden md:flex'
-        } flex-1 min-w-0 min-h-0 relative items-center justify-center overflow-hidden bg-slate-950`}
+        className={`${is916Mode || mobileTab === 'stage' ? 'flex' : 'hidden md:flex'
+          } flex-1 min-w-0 min-h-0 relative items-center justify-center overflow-hidden bg-slate-950`}
+        style={is916Mode ? stageBgStyle : undefined}
       >
+        {is916Mode && bgMode === 'studio' && <StageBackgroundOverlay />}
         {is916Mode && (
           <div className="fixed top-3 left-3 z-50 flex items-center gap-2">
             <button
@@ -934,7 +945,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
               className="px-3 h-9 rounded-full bg-slate-900/75 hover:bg-slate-800 border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer backdrop-blur"
               title="Tẩy lại từ đầu (R)"
             >
-              <RotateCcw size={13} /> Tẩy lại
+              <RotateCcw size={13} />
             </button>
           </div>
         )}
@@ -942,30 +953,30 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
         <div
           className="relative flex items-center justify-center"
           style={{
-            width: isPortraitStage ? 540 * stageScale : 960 * stageScale,
-            height: isPortraitStage ? 960 * stageScale : 540 * stageScale,
+            width: isPortraitStage ? stageW * stageScale : stageH * stageScale,
+            height: isPortraitStage ? stageH * stageScale : stageW * stageScale,
           }}
         >
           <div
             className="relative shrink-0 overflow-hidden"
             style={{
-              width: 540,
-              height: 960,
+              width: stageW,
+              height: stageH,
               transform: `scale(${stageScale}) rotate(${is916Mode ? (isPortraitStage ? 0 : -90) : pcStageRotation}deg)`,
               transformOrigin: 'center center',
               borderRadius: is916Mode ? 0 : 18,
               boxShadow: is916Mode ? 'none' : '0 24px 60px rgba(0,0,0,0.65)',
-              ...stageBgStyle,
+              ...(is916Mode ? { backgroundColor: 'transparent' } : stageBgStyle),
             }}
           >
-            {bgMode === 'studio' && <StageBackgroundOverlay />}
+            {!is916Mode && bgMode === 'studio' && <StageBackgroundOverlay />}
 
             {/* Story Frame */}
             <div
               className="absolute overflow-hidden shadow-xl"
               style={{
-                left: 270 + frameOffsetX - frameW / 2,
-                top: 480 + frameOffsetY - frameH / 2,
+                left: stageW / 2 + frameOffsetX - frameW / 2,
+                top: stageH / 2 + frameOffsetY - frameH / 2,
                 width: frameW,
                 height: frameH,
                 borderRadius: frameRadius,
@@ -991,9 +1002,8 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                   onPointerUp={handlePointerUp}
                   onPointerCancel={handlePointerUp}
                   onPointerLeave={() => setCursorLocal(null)}
-                  className={`absolute inset-0 w-full h-full touch-none ${
-                    showCursorRing ? 'cursor-none' : 'cursor-crosshair'
-                  }`}
+                  className={`absolute inset-0 w-full h-full touch-none ${showCursorRing ? 'cursor-none' : 'cursor-crosshair'
+                    }`}
                 />
               )}
 
@@ -1017,9 +1027,8 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
       {/* RIGHT SIDEBAR: KÍCH THƯỚC, NỀN & NÉT TẨY (Accordion style like AccordionStoryStudio) */}
       {!is916Mode && (
         <aside
-          className={`${
-            mobileTab === 'settings' ? 'flex' : 'hidden md:flex'
-          } w-full md:w-[340px] flex-1 md:flex-initial min-h-0 bg-slate-900/95 border-l border-slate-800 p-3.5 flex-col gap-3 overflow-y-auto custom-scrollbar shrink-0 z-20`}
+          className={`${mobileTab === 'settings' ? 'flex' : 'hidden md:flex'
+            } w-full md:w-[340px] flex-1 md:flex-initial min-h-0 bg-slate-900/95 border-l border-slate-800 p-3.5 flex-col gap-3 overflow-y-auto custom-scrollbar shrink-0 z-20`}
         >
           {/* Section 1: Brush */}
           <div className="bg-slate-900/60 border border-slate-700/80 rounded-2xl overflow-hidden shrink-0">
@@ -1118,11 +1127,10 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                         key={r.id}
                         type="button"
                         onClick={() => setAspectRatio(r.id)}
-                        className={`py-1 px-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
-                          aspectRatio === r.id
+                        className={`py-1 px-1 rounded-lg border text-[10px] font-bold cursor-pointer ${aspectRatio === r.id
                             ? 'bg-amber-500/20 border-amber-400 text-amber-200'
                             : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500'
-                        }`}
+                          }`}
                       >
                         {r.label}
                       </button>
@@ -1201,11 +1209,10 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                       key={m.id}
                       type="button"
                       onClick={() => setImageFit(m.id)}
-                      className={`py-1.5 px-2 rounded-lg border text-[10px] font-bold cursor-pointer ${
-                        imageFit === m.id
+                      className={`py-1.5 px-2 rounded-lg border text-[10px] font-bold cursor-pointer ${imageFit === m.id
                           ? 'bg-sky-500/20 border-sky-400 text-sky-200'
                           : 'bg-slate-800 border-slate-700 text-slate-300'
-                      }`}
+                        }`}
                     >
                       {m.label}
                     </button>
@@ -1224,11 +1231,10 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                         key={b.id}
                         type="button"
                         onClick={() => setBgMode(b.id)}
-                        className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer ${
-                          bgMode === b.id
+                        className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer ${bgMode === b.id
                             ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
                             : 'bg-slate-800 border-slate-700 text-slate-300'
-                        }`}
+                          }`}
                       >
                         {b.label}
                       </button>
@@ -1255,11 +1261,10 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
             <button
               type="button"
               onClick={() => setSoundEnabled((v) => !v)}
-              className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-2 cursor-pointer ${
-                soundEnabled
+              className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-2 cursor-pointer ${soundEnabled
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
                   : 'bg-slate-800 border-slate-700 text-slate-400'
-              }`}
+                }`}
             >
               {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
               {soundEnabled ? 'Âm thanh chuyển cảnh: Bật' : 'Âm thanh chuyển cảnh: Tắt'}
