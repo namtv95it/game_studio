@@ -26,7 +26,7 @@ import BackgroundSelectorModal from './components/BackgroundSelectorModal';
 import AuthGate from './components/AuthGate';
 import AdminPanelModal from './components/AdminPanelModal';
 import { StageBackgroundProvider } from './context/StageBackgroundContext';
-import { LayoutGrid, Palette, Play, ShieldCheck, LogOut } from 'lucide-react';
+import { LayoutGrid, Palette, Play, ShieldCheck, LogOut, RotateCw } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState(() => {
@@ -93,6 +93,16 @@ export default function App() {
 
             {/* CÁC NÚT ĐIỀU HƯỚNG HEADER */}
             <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 min-w-0 flex-1 overflow-x-auto md:overflow-visible no-scrollbar py-1">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="md:hidden flex items-center justify-center p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:border-slate-500 rounded-xl shadow-md transition-colors cursor-pointer shrink-0"
+                title="Tải lại trang"
+                aria-label="Tải lại trang"
+              >
+                <RotateCw size={15} className="text-sky-400 shrink-0" />
+              </button>
+
               <button
                 onClick={() => {
                   setIsBgModalOpen(true);
