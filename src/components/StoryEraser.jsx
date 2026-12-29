@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import {
-  Upload,
+  Tablet,
+  Minus,
   Trash2,
   RotateCcw,
   ChevronLeft,
@@ -25,6 +26,128 @@ const STORAGE_META_KEY = 'story_eraser_meta_v1';
 const slideStorageKey = (id) => `story_eraser_slide_${id}`;
 
 const PARTICLE_DEFAULTS = { density: 100, size: 100, range: 100 };
+const TABLET_BAR_DEFAULTS = { enabled: true, height: 32, color: '#000000', showClock: false };
+const MIN_BAR_HEIGHT = 12;
+const MAX_BAR_HEIGHT = 120;
+
+const deviceTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const deviceDate = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+function TabletClock({ color, height }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer;
+    const sync = () => {
+      clearTimeout(timer);
+      const date = new Date();
+      setNow(date);
+      timer = setTimeout(sync, 60000 - date.getTime() % 60000);
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, []);
+
+  const [r, g, b] = color.slice(1).match(/../g).map(hex => parseInt(hex, 16) / 255);
+  const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
+  return (
+    <time
+      dateTime={now.toISOString()}
+      className="flex items-center justify-center gap-3 font-semibold tabular-nums leading-none"
+      style={{
+        color: brightness > 0.5 ? '#000000' : '#ffffff',
+        fontSize: Math.min(28, Math.max(10, Math.round(height * 0.46))),
+      }}
+    >
+      <span>{deviceTime.format(now)}</span>
+      <span className="font-normal">{deviceDate.format(now)}</span>
+    </time>
+  );
+}
+
+function TabletBarSettings({ value, onChange }) {
+  const update = (changes) => onChange({ ...value, ...changes });
+  return (
+    <section className="bg-slate-900/60 border border-slate-700/80 rounded-2xl p-3.5 text-xs shrink-0">
+      <label className="flex items-center justify-between gap-2 cursor-pointer">
+        <span className="flex items-center gap-2 font-bold uppercase tracking-wide">
+          <Tablet size={16} className="text-teal-300" /> 3. Dải màu trên cùng
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label="Dải màu trên cùng"
+          checked={value.enabled}
+          onChange={(e) => update({ enabled: e.target.checked })}
+          className="appearance-none w-10 h-6 rounded-full bg-slate-600 checked:bg-teal-500 cursor-pointer p-1 before:block before:size-4 before:rounded-full before:bg-white before:transition-transform checked:before:translate-x-4"
+        />
+      </label>
+      <p className="text-[11px] text-slate-400 mt-1.5">
+        Chừa chỗ cho thanh trạng thái của máy tính bảng khi khởi chạy.
+      </p>
+      {value.enabled && (
+        <div className="mt-3 flex flex-col gap-2.5 text-slate-300">
+          <label className="flex items-center gap-2 cursor-pointer py-1">
+            <input
+              type="checkbox"
+              checked={value.showClock}
+              onChange={(e) => update({ showClock: e.target.checked })}
+              className="size-4 accent-teal-400"
+            />
+            Hiện ngày giờ trên dải màu
+          </label>
+          <div className="flex items-center justify-between">
+            <span>Chiều cao</span>
+            <span className="font-mono text-teal-300">{value.height} px</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Giảm chiều cao dải màu"
+              disabled={value.height <= MIN_BAR_HEIGHT}
+              onClick={() => update({ height: value.height - 1 })}
+              className="size-9 rounded-lg bg-slate-800 grid place-items-center cursor-pointer disabled:opacity-40"
+            >
+              <Minus size={16} />
+            </button>
+            <input
+              type="range"
+              aria-label="Chiều cao dải màu"
+              min={MIN_BAR_HEIGHT}
+              max={MAX_BAR_HEIGHT}
+              value={value.height}
+              onChange={(e) => update({ height: Number(e.target.value) })}
+              className="flex-1 min-w-0 h-9 accent-teal-400 cursor-pointer"
+            />
+            <button
+              type="button"
+              aria-label="Tăng chiều cao dải màu"
+              disabled={value.height >= MAX_BAR_HEIGHT}
+              onClick={() => update({ height: value.height + 1 })}
+              className="size-9 rounded-lg bg-slate-800 grid place-items-center cursor-pointer disabled:opacity-40"
+            >
+              <Plus size={16} />
+            </button>
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <span className="flex-1">Màu dải</span>
+            <span className="font-mono text-[11px] uppercase">{value.color}</span>
+            <input
+              type="color"
+              aria-label="Màu dải"
+              value={value.color}
+              onChange={(e) => update({ color: e.target.value })}
+              className="w-16 h-9 p-0.5 bg-slate-800 border border-slate-600 rounded-lg cursor-pointer"
+            />
+          </label>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function ParticleIcon({ kind }) {
   const ref = useRef(null);
@@ -208,6 +331,10 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   // Background
   const [bgMode, setBgMode] = useState(initialMeta.bgMode ?? 'studio'); // 'studio' | 'paper' | 'dark' | 'custom'
   const [customBgColor, setCustomBgColor] = useState(initialMeta.customBgColor ?? '#0f172a');
+  const [tabletBar, setTabletBar] = useState(() => ({
+    ...TABLET_BAR_DEFAULTS,
+    ...initialMeta.tabletBar,
+  }));
 
   // Brush & effect settings
   const [brushSize, setBrushSize] = useState(initialMeta.brushSize ?? 58);
@@ -293,6 +420,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
           aspectRatio,
           bgMode,
           customBgColor,
+          tabletBar,
           brushSize,
           brushSoftness,
           brushShape,
@@ -322,6 +450,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     aspectRatio,
     bgMode,
     customBgColor,
+    tabletBar,
     brushSize,
     brushSoftness,
     brushShape,
@@ -338,14 +467,15 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   ]);
 
   // Responsive stage scale (540x960 mobile-first)
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const wrap = stageWrapRef.current;
+    if (!wrap) return;
     const updateScale = () => {
-      if (!stageWrapRef.current) return;
-      const rect = stageWrapRef.current.getBoundingClientRect();
-      const rawW = is916Mode ? window.visualViewport?.width || window.innerWidth || rect.width : rect.width || window.innerWidth;
-      const rawH = is916Mode ? window.visualViewport?.height || window.innerHeight || rect.height : rect.height || window.innerHeight;
-      const pad = is916Mode ? 0 : rect.width < 640 ? 10 : 28;
-      const portraitMode = is916Mode ? rawH >= rawW : pcStageRotation === 0;
+      // Size the image to the remaining space, but use the full device for orientation.
+      const { width: rawW, height: rawH } = wrap.getBoundingClientRect();
+      if (!rawW || !rawH) return;
+      const pad = is916Mode ? 0 : rawW < 640 ? 10 : 28;
+      const portraitMode = is916Mode ? wrap.parentElement.clientHeight >= rawW : pcStageRotation === 0;
       setIsPortraitStage(portraitMode);
       if (is916Mode) {
         const effW = portraitMode ? rawW : rawH;
@@ -364,8 +494,9 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
       }
     };
     updateScale();
-    window.addEventListener('resize', updateScale);
-    return () => window.removeEventListener('resize', updateScale);
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(wrap);
+    return () => observer.disconnect();
   }, [is916Mode, pcStageRotation, mobileTab]);
 
   const getSlideSrc = useCallback(
@@ -864,7 +995,23 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   }, [bgMode, customBgColor]);
 
   return (
-    <div className="w-full h-full flex flex-col md:flex-row bg-slate-950 text-slate-100 overflow-hidden select-none">
+    <div className={`w-full flex flex-col bg-slate-950 text-slate-100 overflow-hidden select-none ${
+      is916Mode ? 'fixed inset-0 h-[100dvh]' : 'h-full md:flex-row'
+    }`}>
+      {is916Mode && tabletBar.enabled && (
+        <div
+          className="w-full shrink-0 grid place-items-center"
+          style={{
+            height: tabletBar.showClock
+              ? `calc(${tabletBar.height}px + env(safe-area-inset-top, 0px))`
+              : `max(${tabletBar.height}px, env(safe-area-inset-top, 0px))`,
+            paddingTop: tabletBar.showClock ? 'env(safe-area-inset-top, 0px)' : 0,
+            backgroundColor: tabletBar.color,
+          }}
+        >
+          {tabletBar.showClock && <TabletClock color={tabletBar.color} height={tabletBar.height} />}
+        </div>
+      )}
       {/* MOBILE TABS */}
       {!is916Mode && (
         <div className="md:hidden grid grid-cols-3 border-b border-slate-800 bg-slate-900 shrink-0">
@@ -1124,7 +1271,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
       >
         {is916Mode && bgMode === 'studio' && <StageBackgroundOverlay />}
         {is916Mode && (
-          <div className="fixed top-3 left-3 z-50 flex items-center gap-2">
+          <div className="absolute top-3 left-3 z-50 flex items-center gap-2">
             <button
               type="button"
               onClick={() => setIs916Mode(false)}
@@ -1578,7 +1725,9 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
             )}
           </div>
 
-          {/* Section 3: Orientation */}
+          <TabletBarSettings value={tabletBar} onChange={setTabletBar} />
+
+          {/* Orientation */}
           <div className="bg-slate-900/60 border border-slate-700/80 rounded-2xl p-3 flex flex-col gap-2.5 text-xs shrink-0">
             <div className="flex items-center justify-between">
               <span className="text-[11px] text-slate-300">Chiều sân khấu PC</span>
