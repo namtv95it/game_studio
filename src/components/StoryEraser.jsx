@@ -13,16 +13,93 @@ import {
   ArrowUpDown,
   Plus,
   Sliders,
-  Volume2,
-  VolumeX,
+  Ban,
   X,
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { saveLocalImage, loadLocalImage, removeLocalImage } from '../utils/localImageStorage';
+import { createStoryParticles, getParticleSprite, PARTICLE_RESOLUTION, PARTICLE_STYLES } from '../utils/storyParticles';
 import darkTexture from '../assets/dual-bar/nen-den-van-doc.webp';
 
 const STORAGE_META_KEY = 'story_eraser_meta_v1';
 const slideStorageKey = (id) => `story_eraser_slide_${id}`;
+
+const PARTICLE_DEFAULTS = { density: 100, size: 100, range: 100 };
+
+function ParticleIcon({ kind }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const ctx = ref.current.getContext('2d');
+    const { colors } = PARTICLE_STYLES[kind];
+    ctx.clearRect(0, 0, 80, 44);
+    [[39, 23, 60], [65, 14, 32], [14, 29, 26]].forEach(([x, y, size], i) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(i === 1 ? 0.5 : -0.25);
+      ctx.drawImage(getParticleSprite(kind, colors[i]), -size / 2, -size / 2, size, size);
+      ctx.restore();
+    });
+  }, [kind]);
+  return <canvas aria-hidden="true" ref={ref} width={80} height={44} className="w-10 h-[22px]" />;
+}
+
+function ParticleControls({ type, onSelect, settings, onChange }) {
+  return (
+    <div className="flex flex-col gap-2 border-y border-slate-800 py-2">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-semibold text-amber-300">Hạt bay khi tẩy</span>
+        {type !== 'off' && (
+          <button
+            type="button"
+            className="text-[10px] text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer"
+            onClick={() => onChange(PARTICLE_DEFAULTS)}
+            title="Đặt lại mật độ, kích thước và độ bay xa"
+          >
+            <RotateCcw size={11} /> Mặc định
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-4 gap-1.5">
+        {['off', ...Object.keys(PARTICLE_STYLES)].map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            aria-pressed={type === kind}
+            onClick={() => onSelect(kind)}
+            className={`flex flex-col items-center gap-0.5 py-1 rounded-lg border text-[10px] font-semibold cursor-pointer transition-colors ${
+              type === kind
+                ? 'bg-amber-500/15 border-amber-400 text-amber-200'
+                : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500'
+            }`}
+          >
+            {kind === 'off' ? <Ban size={16} className="my-[3px]" /> : <ParticleIcon kind={kind} />}
+            {PARTICLE_STYLES[kind]?.label ?? 'Tắt'}
+          </button>
+        ))}
+      </div>
+      {type !== 'off' && [
+        ['density', 'Mật độ'],
+        ['size', 'Cỡ hạt'],
+        ['range', 'Độ bay xa'],
+      ].map(([key, label]) => (
+        <label key={key} className="flex gap-2 items-center text-[11px] text-slate-300">
+          <span className="w-14">{label}</span>
+          <input
+            type="range"
+            min={25}
+            max={200}
+            step={5}
+            value={settings[key]}
+            aria-label={label}
+            onChange={(e) => onChange({ ...settings, [key]: Number(e.target.value) })}
+            className="flex-1 min-w-0 accent-amber-400 cursor-pointer"
+          />
+          <span className="w-8 font-mono text-right text-amber-300">{settings[key]}%</span>
+        </label>
+      ))}
+    </div>
+  );
+}
 
 function CenteredSizeSlider({ label, value, onChange, unit = '%', min = 1, max = 999, compact = false }) {
   const [dragCenter, setDragCenter] = useState(null);
@@ -101,32 +178,6 @@ const SAMPLE_SLIDES = [
   },
 ];
 
-let sharedAudioCtx = null;
-function playWipeChime() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    if (!sharedAudioCtx) sharedAudioCtx = new Ctx();
-    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => { });
-    const now = sharedAudioCtx.currentTime;
-    [523.25, 659.25, 783.99].forEach((freq, i) => {
-      const osc = sharedAudioCtx.createOscillator();
-      const g = sharedAudioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + i * 0.06);
-      g.gain.setValueAtTime(0.001, now + i * 0.06);
-      g.gain.linearRampToValueAtTime(0.11, now + i * 0.06 + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.22);
-      osc.connect(g);
-      g.connect(sharedAudioCtx.destination);
-      osc.start(now + i * 0.06);
-      osc.stop(now + i * 0.06 + 0.24);
-    });
-  } catch {
-    // Ignore audio errors
-  }
-}
-
 export default function StoryEraser({ is916Mode, setIs916Mode }) {
   const initialMeta = (() => {
     try {
@@ -158,15 +209,28 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   const [bgMode, setBgMode] = useState(initialMeta.bgMode ?? 'studio'); // 'studio' | 'paper' | 'dark' | 'custom'
   const [customBgColor, setCustomBgColor] = useState(initialMeta.customBgColor ?? '#0f172a');
 
-  // Brush settings
+  // Brush & effect settings
   const [brushSize, setBrushSize] = useState(initialMeta.brushSize ?? 58);
   const [brushSoftness, setBrushSoftness] = useState(initialMeta.brushSoftness ?? 35);
+  const [brushShape, setBrushShape] = useState(initialMeta.brushShape ?? 'circle'); // 'circle' | 'cloud' | 'star'
+  const [particleType, setParticleType] = useState(
+    initialMeta.particleType === 'off' || Object.hasOwn(PARTICLE_STYLES, initialMeta.particleType)
+      ? initialMeta.particleType : 'sparkle'
+  );
+  const [particleSettings, setParticleSettings] = useState(() => ({
+    ...PARTICLE_DEFAULTS,
+    ...initialMeta.particleSettings,
+  }));
+  const [cursorGlow, setCursorGlow] = useState(initialMeta.cursorGlow ?? true);
+  const [cursorGlowColor, setCursorGlowColor] = useState(initialMeta.cursorGlowColor ?? '#38bdf8');
+  const [frameBorderStyle, setFrameBorderStyle] = useState(initialMeta.frameBorderStyle ?? 'none'); // 'none' | 'white' | 'glow' | 'comic'
+  const [frameBorderWidth, setFrameBorderWidth] = useState(initialMeta.frameBorderWidth ?? 6);
+  const [frameBorderColor, setFrameBorderColor] = useState(initialMeta.frameBorderColor ?? '#38bdf8');
   const [autoAdvancePct, setAutoAdvancePct] = useState(() => {
     const saved = initialMeta.autoAdvancePct;
     return saved !== undefined && saved !== 72 ? saved : 98;
   });
   const [showCursorRing, setShowCursorRing] = useState(initialMeta.showCursorRing ?? true);
-  const [soundEnabled, setSoundEnabled] = useState(initialMeta.soundEnabled ?? true);
   const [pcStageRotation, setPcStageRotation] = useState(initialMeta.pcStageRotation ?? 0);
 
   // UI state
@@ -175,13 +239,18 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   const [dragUploadZone, setDragUploadZone] = useState(false);
   const bulkInputRef = useRef(null);
   const [dragSlideIdx, setDragSlideIdx] = useState(null);
-  const [cursorLocal, setCursorLocal] = useState(null);
   const [stageScale, setStageScale] = useState(1);
   const [stageSize, setStageSize] = useState({ w: 540, h: 960 });
   const [isPortraitStage, setIsPortraitStage] = useState(true);
 
   const stageWrapRef = useRef(null);
   const canvasRef = useRef(null);
+  const fxCanvasRef = useRef(null);
+  const cursorRingRef = useRef(null);
+  const lastPctUiAtRef = useRef(0);
+  const fadingOutRef = useRef(false);
+  const fadeTimerRef = useRef(null);
+  const particlesRef = useRef(null);
   const imageCacheRef = useRef(new Map());
   const isDrawingRef = useRef(false);
   const lastPtRef = useRef(null);
@@ -226,9 +295,16 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
           customBgColor,
           brushSize,
           brushSoftness,
+          brushShape,
+          particleType,
+          particleSettings,
+          cursorGlow,
+          cursorGlowColor,
+          frameBorderStyle,
+          frameBorderWidth,
+          frameBorderColor,
           autoAdvancePct,
           showCursorRing,
-          soundEnabled,
           pcStageRotation,
         })
       );
@@ -248,9 +324,16 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     customBgColor,
     brushSize,
     brushSoftness,
+    brushShape,
+    particleType,
+    particleSettings,
+    cursorGlow,
+    cursorGlowColor,
+    frameBorderStyle,
+    frameBorderWidth,
+    frameBorderColor,
     autoAdvancePct,
     showCursorRing,
-    soundEnabled,
     pcStageRotation,
   ]);
 
@@ -348,6 +431,13 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     const canvas = canvasRef.current;
     if (!canvas || !currentSrc || !hasNext) return;
     let cancelled = false;
+    fadingOutRef.current = false;
+    if (fadeTimerRef.current) {
+      clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+    canvas.style.transition = 'none';
+    canvas.style.opacity = '1';
     erasedPctRef.current = 0;
     setErasedPct(0);
     gridRef.current.fill(0);
@@ -402,12 +492,32 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   }, [currentSrc, hasNext, frameW, frameH, imageFit, safeIdx]);
 
   const advanceToNext = useCallback(() => {
-    if (safeIdx >= slides.length - 1) return;
-    if (soundEnabled) playWipeChime();
-    setCurrentIdx((idx) => Math.min(slides.length - 1, idx + 1));
-  }, [safeIdx, slides.length, soundEnabled]);
+    if (fadingOutRef.current || safeIdx >= slides.length - 1) return;
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      setCurrentIdx((idx) => Math.min(slides.length - 1, idx + 1));
+      return;
+    }
+    fadingOutRef.current = true;
+    canvas.style.transition = 'opacity 320ms ease-out';
+    canvas.style.opacity = '0';
+    fadeTimerRef.current = setTimeout(() => {
+      fadeTimerRef.current = null;
+      setCurrentIdx((idx) => Math.min(slides.length - 1, idx + 1));
+    }, 330);
+  }, [safeIdx, slides.length]);
 
   const resetStory = useCallback(() => {
+    particlesRef.current?.clear();
+    fadingOutRef.current = false;
+    if (fadeTimerRef.current) {
+      clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+    if (canvasRef.current) {
+      canvasRef.current.style.transition = 'none';
+      canvasRef.current.style.opacity = '1';
+    }
     erasedPctRef.current = 0;
     setErasedPct(0);
     gridRef.current.fill(0);
@@ -436,7 +546,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
       if (!rect.width || !rect.height) return null;
       const rx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       const ry = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-      if (!isPortraitStage && is916Mode) {
+      if (!isPortraitStage) {
         return {
           x: (1 - ry) * frameW,
           y: rx * frameH,
@@ -451,20 +561,88 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
         cy: ry * canvas.height,
       };
     },
-    [frameW, frameH, isPortraitStage, is916Mode]
+    [frameW, frameH, isPortraitStage]
   );
 
+  useLayoutEffect(() => {
+    if (particleType === 'off' || !hasNext || !fxCanvasRef.current) return;
+    const fx = createStoryParticles(fxCanvasRef.current, particleType);
+    particlesRef.current = fx;
+    return () => {
+      fx.clear();
+      particlesRef.current = null;
+    };
+  }, [particleType, hasNext, safeIdx, currentSrc, frameW, frameH, imageFit]);
+
+  useEffect(() => () => {
+    if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
+  }, []);
+
+  const brushStamp = useMemo(() => {
+    if (typeof document === 'undefined') return null;
+    const r = Math.max(4, brushSize);
+    const size = r * 2;
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext('2d');
+    const softRatio = Math.max(0, Math.min(0.95, brushSoftness / 100));
+    if (brushShape === 'star') {
+      octx.fillStyle = 'rgba(0,0,0,1)';
+      octx.beginPath();
+      for (let k = 0; k < 10; k += 1) {
+        const rad = k % 2 === 0 ? r : r * 0.45;
+        const ang = -Math.PI / 2 + (k * Math.PI) / 5;
+        const sx = r + Math.cos(ang) * rad;
+        const sy = r + Math.sin(ang) * rad;
+        if (k === 0) octx.moveTo(sx, sy);
+        else octx.lineTo(sx, sy);
+      }
+      octx.closePath();
+      octx.fill();
+    } else if (brushShape === 'cloud') {
+      const puffs = [
+        [0, 0, 0.72],
+        [-0.42, 0.08, 0.52],
+        [0.42, 0.08, 0.52],
+        [-0.18, -0.35, 0.52],
+        [0.2, -0.32, 0.48],
+      ];
+      puffs.forEach(([ox, oy, sr]) => {
+        const px = r + ox * r;
+        const py = r + oy * r;
+        const pr = r * sr;
+        const grad = octx.createRadialGradient(px, py, pr * (1 - softRatio), px, py, pr);
+        grad.addColorStop(0, 'rgba(0,0,0,1)');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        octx.fillStyle = grad;
+        octx.beginPath();
+        octx.arc(px, py, pr, 0, Math.PI * 2);
+        octx.fill();
+      });
+    } else {
+      const grad = octx.createRadialGradient(r, r, r * (1 - softRatio), r, r, r);
+      grad.addColorStop(0, 'rgba(0,0,0,1)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      octx.fillStyle = grad;
+      octx.beginPath();
+      octx.arc(r, r, r, 0, Math.PI * 2);
+      octx.fill();
+    }
+    return off;
+  }, [brushSize, brushSoftness, brushShape]);
+
   const stampEraseSegment = useCallback(
-    (p1, p2) => {
+    (p1, p2, start = false) => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      const rCanvas = brushSize; // canvas is 2x frame, so radius = brushSize (diameter = 2*brushSize -> brushSize in stage px)
+      const rCanvas = brushSize;
       const softRatio = Math.max(0, Math.min(0.95, brushSoftness / 100));
 
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
-      if (softRatio <= 0.05) {
+      if (brushShape === 'circle' && softRatio <= 0.05) {
         ctx.strokeStyle = 'rgba(0,0,0,1)';
         ctx.lineWidth = rCanvas * 2;
         ctx.lineCap = 'round';
@@ -473,26 +651,21 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
         ctx.moveTo(p1.cx, p1.cy);
         ctx.lineTo(p2.cx, p2.cy);
         ctx.stroke();
-      } else {
+      } else if (brushStamp) {
         const dist = Math.hypot(p2.cx - p1.cx, p2.cy - p1.cy);
-        const stepPx = Math.max(4, rCanvas * 0.25);
+        const stepPx = Math.max(6, rCanvas * 0.35);
         const steps = Math.max(1, Math.ceil(dist / stepPx));
         for (let i = 0; i <= steps; i += 1) {
           const t = i / steps;
           const x = p1.cx + (p2.cx - p1.cx) * t;
           const y = p1.cy + (p2.cy - p1.cy) * t;
-          const grad = ctx.createRadialGradient(x, y, rCanvas * (1 - softRatio), x, y, rCanvas);
-          grad.addColorStop(0, 'rgba(0,0,0,1)');
-          grad.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(x, y, rCanvas, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.drawImage(brushStamp, x - rCanvas, y - rCanvas);
         }
       }
       ctx.restore();
+      particlesRef.current?.emit(p1, p2, brushSize, particleSettings, start);
 
-      // Update 36x48 coverage grid using effective opaque-erase radius
+      // Fast 36x48 in-memory coverage grid (no getImageData during pointermove!)
       const cols = 36;
       const rows = 48;
       const grid = gridRef.current;
@@ -500,7 +673,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
       const cellH = canvas.height / rows;
       const dist = Math.hypot(p2.cx - p1.cx, p2.cy - p1.cy);
       const effectiveR = rCanvas * (1 - softRatio * 0.55);
-      const samples = Math.max(1, Math.ceil(dist / Math.max(5, effectiveR * 0.35)));
+      const samples = Math.max(1, Math.ceil(dist / Math.max(8, effectiveR * 0.45)));
       const radSq = effectiveR * effectiveR;
       for (let s = 0; s <= samples; s += 1) {
         const t = s / samples;
@@ -522,48 +695,45 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
       }
       let covered = 0;
       for (let i = 0; i < grid.length; i += 1) covered += grid[i];
-      let pct = Math.round((covered / grid.length) * 100);
-      if (pct >= Math.max(50, autoAdvancePct - 18)) {
-        const dr = drawnRectRef.current;
-        if (dr.w > 0 && dr.h > 0) {
-          const imgData = ctx.getImageData(dr.x, dr.y, dr.w, dr.h).data;
-          let totalSample = 0;
-          let erasedSample = 0;
-          const step = 8;
-          for (let py = 0; py < dr.h; py += step) {
-            const rowOff = py * dr.w;
-            for (let px = 0; px < dr.w; px += step) {
-              totalSample += 1;
-              if (imgData[(rowOff + px) * 4 + 3] < 24) erasedSample += 1;
-            }
-          }
-          if (totalSample > 0) {
-            pct = Math.round((erasedSample / totalSample) * 100);
-          }
-        }
-      }
+      const pct = Math.round((covered / grid.length) * 100);
       erasedPctRef.current = pct;
-      setErasedPct(pct);
+      const nowMs = performance.now();
+      if (nowMs - lastPctUiAtRef.current > 180) {
+        lastPctUiAtRef.current = nowMs;
+        setErasedPct(pct);
+      }
     },
-    [brushSize, brushSoftness, autoAdvancePct]
+    [brushSize, brushSoftness, brushShape, brushStamp, particleSettings]
   );
 
+  const updateCursorRingDom = (pt) => {
+    const el = cursorRingRef.current;
+    if (!el) return;
+    if (!pt) {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'block';
+    el.style.left = `${pt.x}px`;
+    el.style.top = `${pt.y}px`;
+  };
+
   const handlePointerDown = (e) => {
-    if (!hasNext) return;
+    if (!hasNext || fadingOutRef.current) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const pt = toCanvasLocal(e.clientX, e.clientY);
     if (!pt) return;
     isDrawingRef.current = true;
     lastPtRef.current = pt;
-    setCursorLocal(pt);
-    stampEraseSegment(pt, pt);
+    updateCursorRingDom(pt);
+    stampEraseSegment(pt, pt, true);
   };
 
   const handlePointerMove = (e) => {
     const pt = toCanvasLocal(e.clientX, e.clientY);
-    if (pt) setCursorLocal(pt);
-    if (!isDrawingRef.current || !pt || !lastPtRef.current) return;
+    updateCursorRingDom(pt);
+    if (!isDrawingRef.current || fadingOutRef.current || !pt || !lastPtRef.current) return;
     stampEraseSegment(lastPtRef.current, pt);
     lastPtRef.current = pt;
   };
@@ -572,7 +742,31 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     const wasDrawing = isDrawingRef.current;
     isDrawingRef.current = false;
     lastPtRef.current = null;
-    if (wasDrawing && autoAdvancePct > 0 && erasedPctRef.current >= autoAdvancePct) {
+    if (!wasDrawing) return;
+    let pct = erasedPctRef.current;
+    if (autoAdvancePct > 0 && pct >= Math.max(50, autoAdvancePct - 18)) {
+      const canvas = canvasRef.current;
+      const dr = drawnRectRef.current;
+      if (canvas && dr.w > 0 && dr.h > 0) {
+        const imgData = canvas.getContext('2d').getImageData(dr.x, dr.y, dr.w, dr.h).data;
+        let totalSample = 0;
+        let erasedSample = 0;
+        const step = 8;
+        for (let py = 0; py < dr.h; py += step) {
+          const rowOff = py * dr.w;
+          for (let px = 0; px < dr.w; px += step) {
+            totalSample += 1;
+            if (imgData[(rowOff + px) * 4 + 3] < 24) erasedSample += 1;
+          }
+        }
+        if (totalSample > 0) {
+          pct = Math.round((erasedSample / totalSample) * 100);
+        }
+      }
+    }
+    erasedPctRef.current = pct;
+    setErasedPct(pct);
+    if (autoAdvancePct > 0 && pct >= autoAdvancePct) {
       advanceToNext();
     }
   };
@@ -980,6 +1174,20 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                 width: frameW,
                 height: frameH,
                 borderRadius: frameRadius,
+                border:
+                  frameBorderStyle === 'white'
+                    ? `${frameBorderWidth}px solid #ffffff`
+                    : frameBorderStyle === 'comic'
+                      ? `${frameBorderWidth}px solid #0f172a`
+                      : frameBorderStyle === 'glow'
+                        ? `${frameBorderWidth}px solid ${frameBorderColor}`
+                        : undefined,
+                boxShadow:
+                  frameBorderStyle === 'glow'
+                    ? `0 0 24px ${frameBorderColor}, 0 12px 30px rgba(0,0,0,0.45)`
+                    : frameBorderStyle === 'comic'
+                      ? '0 8px 0 rgba(15,23,42,0.55)'
+                      : undefined,
               }}
             >
               {/* Underlying Image: always show next slide underneath so erasing top reveals it */}
@@ -1001,21 +1209,35 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
                   onPointerCancel={handlePointerUp}
-                  onPointerLeave={() => setCursorLocal(null)}
+                  onPointerLeave={() => updateCursorRingDom(null)}
                   className={`absolute inset-0 w-full h-full touch-none ${showCursorRing ? 'cursor-none' : 'cursor-crosshair'
                     }`}
                 />
               )}
 
-              {/* Brush Ring Cursor */}
-              {hasNext && showCursorRing && cursorLocal && (
+              {/* Particle FX Overlay */}
+              <canvas
+                ref={fxCanvasRef}
+                width={frameW * PARTICLE_RESOLUTION}
+                height={frameH * PARTICLE_RESOLUTION}
+                className="pointer-events-none absolute inset-0 w-full h-full z-20"
+              />
+
+              {/* Brush Ring Cursor (DOM-positioned for zero React re-renders on move) */}
+              {hasNext && showCursorRing && (
                 <div
-                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.5)]"
+                  ref={cursorRingRef}
+                  className={`pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 border-2 border-white ${
+                    brushShape === 'star' ? 'rounded-lg rotate-45' : 'rounded-full'
+                  }`}
                   style={{
-                    left: cursorLocal.x,
-                    top: cursorLocal.y,
+                    display: 'none',
                     width: brushSize,
                     height: brushSize,
+                    boxShadow: cursorGlow
+                      ? `0 0 14px ${cursorGlowColor}, inset 0 0 8px ${cursorGlowColor}, 0 0 0 1px rgba(0,0,0,0.5)`
+                      : '0 0 0 1px rgba(0,0,0,0.5)',
+                    borderColor: cursorGlow ? cursorGlowColor : '#ffffff',
                   }}
                 />
               )}
@@ -1092,6 +1314,58 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                     className="accent-sky-400"
                   />
                 </label>
+
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
+                  <span className="text-[11px] font-semibold text-sky-300">Hình dáng đầu tẩy</span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { id: 'circle', label: '⚪ Tròn' },
+                      { id: 'cloud', label: '☁️ Đám mây' },
+                      { id: 'star', label: '⭐ Ngôi sao' },
+                    ].map((sh) => (
+                      <button
+                        key={sh.id}
+                        type="button"
+                        onClick={() => setBrushShape(sh.id)}
+                        className={`py-1.5 px-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                          brushShape === sh.id
+                            ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                            : 'bg-slate-800 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {sh.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <ParticleControls
+                  type={particleType}
+                  onSelect={setParticleType}
+                  settings={particleSettings}
+                  onChange={setParticleSettings}
+                />
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <label className="flex items-center gap-2 text-[11px] text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={cursorGlow}
+                      onChange={(e) => setCursorGlow(e.target.checked)}
+                      className="accent-sky-400"
+                    />
+                    <span>Phát sáng đầu tẩy</span>
+                  </label>
+                  {cursorGlow && (
+                    <input
+                      type="color"
+                      value={cursorGlowColor}
+                      onChange={(e) => setCursorGlowColor(e.target.value)}
+                      className="w-7 h-6 rounded cursor-pointer bg-transparent"
+                      title="Màu phát sáng đầu tẩy"
+                    />
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -1200,6 +1474,54 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                   max={100}
                   onChange={setFrameRadius}
                 />
+                <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-800">
+                  <span className="text-[11px] font-semibold text-amber-300">Viền khung ảnh</span>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[
+                      { id: 'none', label: 'Không' },
+                      { id: 'white', label: 'Trắng' },
+                      { id: 'glow', label: 'Phát sáng' },
+                      { id: 'comic', label: 'Truyện' },
+                    ].map((fb) => (
+                      <button
+                        key={fb.id}
+                        type="button"
+                        onClick={() => setFrameBorderStyle(fb.id)}
+                        className={`py-1 px-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                          frameBorderStyle === fb.id
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-slate-800 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {fb.label}
+                      </button>
+                    ))}
+                  </div>
+                  {frameBorderStyle !== 'none' && (
+                    <div className="flex items-center gap-2 pt-1">
+                      <div className="flex-1">
+                        <CenteredSizeSlider
+                          label="Độ dày viền"
+                          value={frameBorderWidth}
+                          unit="px"
+                          min={1}
+                          max={24}
+                          compact
+                          onChange={setFrameBorderWidth}
+                        />
+                      </div>
+                      {frameBorderStyle === 'glow' && (
+                        <input
+                          type="color"
+                          value={frameBorderColor}
+                          onChange={(e) => setFrameBorderColor(e.target.value)}
+                          className="w-8 h-7 rounded cursor-pointer bg-transparent shrink-0"
+                          title="Màu viền phát sáng"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
                     { id: 'contain', label: 'Vừa khung (Đủ ảnh)' },
@@ -1256,20 +1578,9 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
             )}
           </div>
 
-          {/* Section 3: Audio & Orientation */}
+          {/* Section 3: Orientation */}
           <div className="bg-slate-900/60 border border-slate-700/80 rounded-2xl p-3 flex flex-col gap-2.5 text-xs shrink-0">
-            <button
-              type="button"
-              onClick={() => setSoundEnabled((v) => !v)}
-              className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-2 cursor-pointer ${soundEnabled
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
-                  : 'bg-slate-800 border-slate-700 text-slate-400'
-                }`}
-            >
-              {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-              {soundEnabled ? 'Âm thanh chuyển cảnh: Bật' : 'Âm thanh chuyển cảnh: Tắt'}
-            </button>
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex items-center justify-between">
               <span className="text-[11px] text-slate-300">Chiều sân khấu PC</span>
               <button
                 type="button"
