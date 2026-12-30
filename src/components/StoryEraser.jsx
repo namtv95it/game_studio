@@ -266,7 +266,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   const [frameOffsetX, setFrameOffsetX] = useState(initialMeta.frameOffsetX ?? 0);
   const [frameOffsetY, setFrameOffsetY] = useState(initialMeta.frameOffsetY ?? 0);
   const [frameRadius, setFrameRadius] = useState(initialMeta.frameRadius ?? 20);
-  const [imageFit, setImageFit] = useState(initialMeta.imageFit ?? 'contain'); // 'contain' | 'cover'
+  const [imageFit, setImageFit] = useState(initialMeta.imageFit ?? 'cover'); // 'contain' | 'cover'
   const [aspectRatio, setAspectRatio] = useState(initialMeta.aspectRatio ?? 'auto'); // 'free' | 'auto' | '1:1' | '4:5' | '3:4' | '9:16' | '16:9' | '4:3'
   const [currentImgRatio, setCurrentImgRatio] = useState(1);
 
@@ -280,6 +280,21 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
 
   // Brush & effect settings
   const [brushSize, setBrushSize] = useState(initialMeta.brushSize ?? 58);
+  const [brushPreviewVisible, setBrushPreviewVisible] = useState(false);
+  const brushPreviewTimerRef = useRef(null);
+  const triggerBrushPreview = useCallback(() => {
+    setBrushPreviewVisible(true);
+    if (brushPreviewTimerRef.current) clearTimeout(brushPreviewTimerRef.current);
+    brushPreviewTimerRef.current = setTimeout(() => {
+      setBrushPreviewVisible(false);
+    }, 3000);
+  }, []);
+  useEffect(
+    () => () => {
+      if (brushPreviewTimerRef.current) clearTimeout(brushPreviewTimerRef.current);
+    },
+    []
+  );
   const [brushSoftness, setBrushSoftness] = useState(initialMeta.brushSoftness ?? 35);
   const [brushShape, setBrushShape] = useState(initialMeta.brushShape ?? 'circle'); // 'circle' | 'cloud' | 'star'
   const [particleType, setParticleType] = useState(
@@ -1409,6 +1424,24 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                 className="pointer-events-none absolute inset-0 w-full h-full z-20"
               />
 
+              {/* Center Brush Size Preview (visible for 3s when adjusting brush size) */}
+              {!is916Mode && brushPreviewVisible && (
+                <div
+                  className={`pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 border-2 border-white ${
+                    brushShape === 'star' ? 'rounded-lg rotate-45' : 'rounded-full'
+                  }`}
+                  style={{
+                    width: brushSize,
+                    height: brushSize,
+                    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                    boxShadow: cursorGlow
+                      ? `0 0 16px ${cursorGlowColor}, inset 0 0 10px ${cursorGlowColor}, 0 0 0 1px rgba(0,0,0,0.55)`
+                      : '0 0 0 1.5px rgba(0,0,0,0.55)',
+                    borderColor: cursorGlow ? cursorGlowColor : '#ffffff',
+                  }}
+                />
+              )}
+
               {/* Brush Ring Cursor (DOM-positioned for zero React re-renders on move) */}
               {hasNext && showCursorRing && (
                 <div
@@ -1458,7 +1491,10 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                   unit="px"
                   min={6}
                   max={260}
-                  onChange={setBrushSize}
+                  onChange={(next) => {
+                    setBrushSize(next);
+                    triggerBrushPreview();
+                  }}
                 />
                 <div className="flex flex-col gap-1">
                   <div className="flex justify-between text-[11px] text-slate-300">
@@ -1586,7 +1622,10 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                       <button
                         key={r.id}
                         type="button"
-                        onClick={() => setAspectRatio(r.id)}
+                        onClick={() => {
+                          setAspectRatio(r.id);
+                          if (r.id !== 'auto') setImageFit('cover');
+                        }}
                         className={`py-1 px-1 rounded-lg border text-[10px] font-bold cursor-pointer ${aspectRatio === r.id
                             ? 'bg-amber-500/20 border-amber-400 text-amber-200'
                             : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500'
@@ -1711,7 +1750,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
                     { id: 'contain', label: 'Vừa khung (Đủ ảnh)' },
-                    { id: 'cover', label: 'Lấp đầy khung' },
+                    { id: 'cover', label: 'Cắt theo tỉ lệ' },
                   ].map((m) => (
                     <button
                       key={m.id}
