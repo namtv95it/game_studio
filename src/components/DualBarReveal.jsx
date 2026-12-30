@@ -333,7 +333,7 @@ const ROD_PRESETS = Object.entries(dualBarRodModules)
   })
   .sort((a, b) => a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: 'base' }));
 
-function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg }) {
+function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg, stickOnly = false }) {
   const isRight = side === 'right';
   const isLeft = side === 'left';
 
@@ -347,6 +347,30 @@ function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg }
           transform: isRight ? 'scaleX(-1)' : undefined
         }}
       />
+    );
+  }
+
+  if (stickOnly && preset !== 'neon' && preset !== 'wood') {
+    return (
+      <svg
+        viewBox="0 0 100 540"
+        className="w-full h-full overflow-visible pointer-events-none select-none"
+        style={{
+          transform: isRight ? 'scaleX(-1)' : undefined,
+          filter: glowEnabled ? `drop-shadow(0 0 10px ${glowColor})` : undefined,
+        }}
+      >
+        <path
+          d="M42 12 L68 4 L68 375 L34 375 L34 35 Z"
+          fill="#1e293b"
+          stroke="#020617"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+        <path d="M46 18 L54 15 L54 370 L44 370 Z" fill="#64748b" opacity="0.6" />
+        <rect x="22" y="372" width="58" height="16" rx="6" fill="#0f172a" stroke="#020617" strokeWidth="3" />
+        <rect x="33" y="388" width="36" height="134" rx="8" fill="#1e293b" stroke="#020617" strokeWidth="3.5" />
+      </svg>
     );
   }
 
@@ -657,6 +681,21 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [openDurationMs, setOpenDurationMs] = useState(initialMeta?.openDurationMs ?? 200);
   const [closeDurationMs, setCloseDurationMs] = useState(initialMeta?.closeDurationMs ?? 180);
   const [syncSymmetric, setSyncSymmetric] = useState(initialMeta?.syncSymmetric ?? true);
+  const [ipadModePref, setIpadModePref] = useState(() => {
+    if (initialMeta?.ipadModePref === 'on' || initialMeta?.ipadModePref === 'off' || initialMeta?.ipadModePref === 'auto') {
+      return initialMeta.ipadModePref;
+    }
+    if (initialMeta?.ipadMode === true) return 'on';
+    return 'auto';
+  });
+  const isTabletOrMobile =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(pointer: coarse)')?.matches ||
+      window.matchMedia?.('(hover: none)')?.matches ||
+      /iPad|iPhone|iPod|Android|Mobile|Tablet/i.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
+      (navigator.maxTouchPoints > 0 && window.innerWidth <= 1366));
+  const ipadMode = ipadModePref === 'on' ? true : ipadModePref === 'off' ? false : isTabletOrMobile;
   const [glowEnabled, setGlowEnabled] = useState(initialMeta?.glowEnabled ?? false);
   const [glowColor, setGlowColor] = useState(initialMeta?.glowColor ?? '#38bdf8');
   const [dragUploadZone, setDragUploadZone] = useState(null);
@@ -758,6 +797,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           openDurationMs,
           closeDurationMs,
           syncSymmetric,
+          ipadModePref,
           glowEnabled,
           glowColor
         })
@@ -792,6 +832,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     openDurationMs,
     closeDurationMs,
     syncSymmetric,
+    ipadModePref,
     glowEnabled,
     glowColor
   ]);
@@ -975,12 +1016,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     dragInfoRef.current = null;
     setEditing(false);
 
-    if (revealMode === 'roller') {
+    if (ipadMode) {
+      requestAnimationFrame(() => handleReset());
+    } else if (revealMode === 'roller') {
       playRollerTake(true, 0);
     } else {
       playTake(createTake(), true);
     }
-  }, [is916Mode, revealMode, playRollerTake, playTake, createTake]);
+  }, [is916Mode, ipadMode, revealMode, handleReset, playRollerTake, playTake, createTake]);
 
   const exitStage = useCallback(() => {
     handleReset();
@@ -1067,7 +1110,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const isRotated90 = !isPortraitStage;
 
   const startDrag = (e, mode) => {
-    if (is916Mode) return;
+    if (is916Mode && !ipadMode) return;
     stopTake();
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -1827,7 +1870,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       >
         <div
           ref={stageBoxRef}
-          onDoubleClick={is916Mode ? exitStage : undefined}
+          onDoubleClick={is916Mode && !ipadMode ? exitStage : undefined}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
@@ -1848,6 +1891,17 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
           }}
         >
           <StageBackgroundOverlay />
+
+          {is916Mode && ipadMode && (
+            <button
+              type="button"
+              onClick={exitStage}
+              title="Thoát chế độ toàn màn hình"
+              className="absolute top-3 right-3 z-50 w-9 h-9 rounded-full bg-slate-900/40 hover:bg-slate-900/80 text-white/60 hover:text-white border border-white/15 flex items-center justify-center text-sm font-bold backdrop-blur-sm cursor-pointer"
+            >
+              ✕
+            </button>
+          )}
 
           {/* 540x960 CANVAS */}
           <div
@@ -1995,7 +2049,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   {/* LEFT ROD */}
                   <div
                     onPointerDown={(e) => startDrag(e, 'left')}
-                    className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing"
+                    className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing touch-none"
                     style={{
                       left: `${effectiveLeftPct}%`,
                       top: rodOffsetYPx + (motion?.left ?? 0),
@@ -2012,13 +2066,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       glowColor={glowColor}
                       glowEnabled={glowEnabled}
                       customRodImg={customRodImage}
+                      stickOnly={ipadMode}
                     />
                   </div>
 
                   {/* RIGHT ROD */}
                   <div
                     onPointerDown={(e) => startDrag(e, 'right')}
-                    className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing"
+                    className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing touch-none"
                     style={{
                       left: `${effectiveRightPct}%`,
                       top: rodOffsetYPx + (motion?.right ?? 0),
@@ -2035,6 +2090,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       glowColor={glowColor}
                       glowEnabled={glowEnabled}
                       customRodImg={customRodImage}
+                      stickOnly={ipadMode}
                     />
                   </div>
                 </>
@@ -2236,6 +2292,29 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
               <div className="p-3.5 pt-2 md:pt-0 flex flex-col gap-3 text-xs">
                 {/* Chọn kiểu tách: 2 Que Tách Ngang | Con Lăn Dọc */}
                 <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-col gap-1 rounded-xl bg-slate-800/70 border border-slate-700/80 p-2">
+                    <span className="text-[11px] font-bold text-slate-200">📱 Chế độ iPad / Mobile (Chỉ que, tự nhứ)</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[
+                        { id: 'auto', label: 'Tự động' },
+                        { id: 'on', label: 'Luôn bật' },
+                        { id: 'off', label: 'Tắt' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setIpadModePref(opt.id)}
+                          className={`py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                            ipadModePref === opt.id
+                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                              : 'bg-slate-900/70 border-slate-700 text-slate-300'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <span className="text-[11px] font-semibold text-slate-400">Kiểu tách ảnh</span>
                   <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-950/80 rounded-xl border border-slate-800">
                     <button
