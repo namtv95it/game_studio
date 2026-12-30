@@ -353,7 +353,7 @@ const ROD_PRESETS = Object.entries(dualBarRodModules)
   })
   .sort((a, b) => a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: 'base' }));
 
-function RodGraphic({ preset, hand, showHands = true, side, glowColor, glowEnabled, customRodImg, stickOnly = false }) {
+function RodGraphic({ preset, hand, showHands = true, side, glowColor, glowEnabled, customRodImg }) {
   const isRight = side === 'right';
   const isLeft = side === 'left';
 
@@ -370,10 +370,10 @@ function RodGraphic({ preset, hand, showHands = true, side, glowColor, glowEnabl
     );
   }
 
-  if (hand && (!stickOnly || hand.noHandSrc)) {
+  if (hand) {
     return (
       <img
-        src={presetSrc(hand, showHands && !stickOnly)}
+        src={presetSrc(hand, showHands)}
         alt={isLeft ? 'Que trái' : 'Que phải'}
         className="w-full h-full object-contain pointer-events-none select-none"
         style={{
@@ -381,30 +381,6 @@ function RodGraphic({ preset, hand, showHands = true, side, glowColor, glowEnabl
           transform: isLeft ? 'scaleX(-1)' : undefined
         }}
       />
-    );
-  }
-
-  if (stickOnly && preset !== 'neon' && preset !== 'wood') {
-    return (
-      <svg
-        viewBox="0 0 100 540"
-        className="w-full h-full overflow-visible pointer-events-none select-none"
-        style={{
-          transform: isRight ? 'scaleX(-1)' : undefined,
-          filter: glowEnabled ? `drop-shadow(0 0 10px ${glowColor})` : undefined,
-        }}
-      >
-        <path
-          d="M42 12 L68 4 L68 375 L34 375 L34 35 Z"
-          fill="#1e293b"
-          stroke="#020617"
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        <path d="M46 18 L54 15 L54 370 L44 370 Z" fill="#64748b" opacity="0.6" />
-        <rect x="22" y="372" width="58" height="16" rx="6" fill="#0f172a" stroke="#020617" strokeWidth="3" />
-        <rect x="33" y="388" width="36" height="134" rx="8" fill="#1e293b" stroke="#020617" strokeWidth="3.5" />
-      </svg>
     );
   }
 
@@ -2142,7 +2118,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       glowColor={glowColor}
                       glowEnabled={glowEnabled}
                       customRodImg={customRodImage}
-                      stickOnly={ipadMode}
                     />
                   </div>
 
@@ -2167,7 +2142,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                       glowColor={glowColor}
                       glowEnabled={glowEnabled}
                       customRodImg={customRodImage}
-                      stickOnly={ipadMode}
                     />
                   </div>
                 </>
