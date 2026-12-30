@@ -107,31 +107,36 @@ export default function App() {
                 onClick={() => {
                   setIsBgModalOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700 hover:border-slate-500 font-semibold text-xs rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 px-2.5 md:px-3 py-2 bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700 hover:border-slate-500 font-semibold text-xs rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap shrink-0"
                 title="Đổi màu nền, ảnh nền và hiệu ứng nền động sân khấu"
+                aria-label="Nền Sân Khấu"
               >
                 <Palette size={15} className="text-amber-400 shrink-0" />
-                <span>Nền Sân Khấu</span>
+                <span className="hidden md:inline">Nền Sân Khấu</span>
               </button>
 
               <button
                 onClick={() => setIsModalOpen(true)}
-                className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700 hover:border-slate-500 font-semibold text-xs rounded-xl shadow-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 md:gap-2 px-2.5 md:px-3.5 py-2 bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700 hover:border-slate-500 font-semibold text-xs rounded-xl shadow-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                title="Kho Tính Năng"
+                aria-label="Kho Tính Năng"
               >
                 <LayoutGrid size={15} className="shrink-0" />
-                <span className="hidden sm:inline">Kho Tính Năng</span>
+                <span className="hidden md:inline">Kho Tính Năng</span>
               </button>
 
-              <div className="hidden sm:block h-6 w-px bg-slate-700/80 mx-1 shrink-0" />
+              <div className="hidden md:block h-6 w-px bg-slate-700/80 mx-1 shrink-0" />
 
               <button
                 onClick={() => {
                   if (window.dispatchEvent(new CustomEvent('app:launch-916', {cancelable:true}))) setIs916Mode(true);
                 }}
-                className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/25 transition-colors active:scale-98 cursor-pointer ring-1 ring-emerald-400/40 whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 md:gap-2 px-2.5 md:px-4 py-2 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/25 transition-colors active:scale-98 cursor-pointer ring-1 ring-emerald-400/40 whitespace-nowrap shrink-0"
                 title="Khởi chạy chế độ quay video (Nhấn ESC để thoát)"
+                aria-label="Khởi Chạy"
               >
-                <Play size={15} className="fill-white shrink-0" /> Khởi Chạy
+                <Play size={15} className="fill-white shrink-0" />
+                <span className="hidden md:inline">Khởi Chạy</span>
               </button>
             </div>
           </header>
