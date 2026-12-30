@@ -716,7 +716,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [rodSizePct, setRodSizePct] = useState(initialMeta?.rodSizePct ?? 100);
   const [rodOffsetYPx, setRodOffsetYPx] = useState(initialMeta?.rodOffsetYPx ?? -22);
   const [rodSlitOffsetPx, setRodSlitOffsetPx] = useState(initialMeta?.rodSlitOffsetPx ?? 0);
-  const [manualRodY, setManualRodY] = useState(0);
+  const [manualRodY, setManualRodY] = useState({ left: 0, right: 0 });
   const [rodBase] = useState(() => initialMeta?.rodBase ?? { width: rodWidthPx, height: rodHeightPct });
   const [minGapPx, setMinGapPx] = useState(initialMeta?.minGapPx ?? 2);
   const [maxGapPx, setMaxGapPx] = useState(initialMeta?.maxGapPx ?? 20);
@@ -1049,7 +1049,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   }, [revealMode, stopTake]);
 
   const handleReset = useCallback(() => {
-    setManualRodY(0);
+    setManualRodY({ left: 0, right: 0 });
     setSymmetricOpen(0);
   }, [setSymmetricOpen]);
 
@@ -1170,11 +1170,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     }
     const coord = isRotated90 ? e.clientY : e.clientX;
     const vertCoord = isRotated90 ? e.clientX : e.clientY;
+    const randFactor = () => (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.65);
     dragInfoRef.current = {
       mode,
       startCoord: coord,
       startVertCoord: vertCoord,
-      startRodY: manualRodY,
+      startRodY: { ...manualRodY },
+      leftVertFactor: randFactor(),
+      rightVertFactor: randFactor(),
       startLeft: leftPct,
       startRight: rightPct
     };
@@ -1313,7 +1316,10 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     if (is916Mode && ipadMode) {
       const vertCoord = isRotated90 ? e.clientX : e.clientY;
       const deltaY = (vertCoord - info.startVertCoord) / Math.max(0.2, stageScale);
-      setManualRodY(clamp(info.startRodY + deltaY, -32, 32));
+      setManualRodY({
+        left: clamp((info.startRodY?.left ?? 0) + deltaY * (info.leftVertFactor ?? 1), -32, 32),
+        right: clamp((info.startRodY?.right ?? 0) + deltaY * (info.rightVertFactor ?? -1), -32, 32),
+      });
     }
 
     if (syncSymmetric || info.mode === 'symmetric') {
@@ -2107,7 +2113,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing touch-none"
                     style={{
                       left: `${effectiveLeftPct}%`,
-                      top: rodOffsetYPx + (motion?.left ?? 0) + manualRodY,
+                      top: rodOffsetYPx + (motion?.left ?? 0) + manualRodY.left,
                       width: rodBase.width,
                       height: rodHeight,
                       transformOrigin: `${rodBase.width - inset}px 0`,
@@ -2132,7 +2138,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing touch-none"
                     style={{
                       left: `${effectiveRightPct}%`,
-                      top: rodOffsetYPx + (motion?.right ?? 0) + manualRodY,
+                      top: rodOffsetYPx + (motion?.right ?? 0) + manualRodY.right,
                       width: rodBase.width,
                       height: rodHeight,
                       transformOrigin: `${inset}px 0`,
