@@ -55,6 +55,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
   } = useStageBackground();
 
   const [activeTab, setActiveTab] = useState(initialTab || stageBgModalTab || 'colors');
+  const [imageSubTab, setImageSubTab] = useState('select'); // 'select' | 'settings'
   const [patternCategoryFilter, setPatternCategoryFilter] = useState('all');
   const [previewMode, setPreviewMode] = useState('landscape'); // 'landscape' (16:9) | 'portrait' (9:16)
   const [showGhostCharacter, setShowGhostCharacter] = useState(true);
@@ -94,21 +95,21 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-5 bg-slate-950/80 backdrop-blur-md animate-fade-in">
       <div 
-        className="relative w-full max-w-5xl bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="relative w-full max-w-5xl bg-slate-900 border border-slate-700/80 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[96dvh] sm:max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER MODAL */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/90 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-sky-500 via-indigo-600 to-purple-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
-              <Palette className="text-white" size={20} />
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-4 border-b border-slate-800 bg-slate-900/90 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-sky-500 via-indigo-600 to-purple-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+              <Palette className="text-white" size={18} />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                TÙY CHỈNH NỀN SÂN KHẤU
-                <span className="text-[10px] bg-sky-500/20 text-sky-300 font-semibold px-2 py-0.5 rounded-full border border-sky-500/30">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-lg font-bold text-white flex items-center gap-1.5 flex-wrap">
+                <span className="truncate">TÙY CHỈNH NỀN SÂN KHẤU</span>
+                <span className="hidden sm:inline-block text-[10px] bg-sky-500/20 text-sky-300 font-semibold px-2 py-0.5 rounded-full border border-sky-500/30">
                   Thời Gian Thực
                 </span>
                 {stageBgType === 'image' && stageBgImage && (
@@ -124,7 +125,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
                   </span>
                 )}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="hidden sm:block text-xs text-slate-400">
                 Lựa chọn màu sắc, hoa văn CSS, hình ảnh nền và hiệu ứng động (mưa, bóng, lá thu, trái tim...).
               </p>
             </div>
@@ -178,7 +179,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
               </div>
             </div>
             <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar min-h-0">
-              <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 gap-3">
+              <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 gap-3 auto-rows-max content-start">
                 {orderedPresetBgImages.map((preset, idx) => {
                   const isSelected = stageBgImage === preset.url && stageBgType === 'image';
                   const isDragged = dragPresetId === preset.id;
@@ -213,7 +214,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
                         setDragPresetId(null);
                         setDragOverPresetId(null);
                       }}
-                      className={`group relative aspect-[9/16] rounded-xl overflow-hidden border-2 transition-all cursor-grab active:cursor-grabbing ${
+                      className={`group relative block w-full rounded-xl overflow-hidden border-2 transition-all cursor-grab active:cursor-grabbing ${
                         isDragged
                           ? 'opacity-50 border-emerald-400 scale-95'
                           : isDragOver
@@ -224,11 +225,12 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
                       }`}
                       title={preset.name}
                     >
+                      <span className="block w-full pb-[177.78%]" />
                       <img
                         src={preset.url}
                         alt={preset.name}
                         loading="lazy"
-                        className="w-full h-full object-cover pointer-events-none"
+                        className="absolute inset-0 w-full h-full object-cover pointer-events-none"
                       />
                       <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-950/85 text-[10px] font-bold text-emerald-300 border border-emerald-500/40">
                         #{idx + 1}
@@ -268,32 +270,32 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
         ) : (
         <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-0">
           {/* CỘT TRÁI: ĐIỀU KHIỂN & CÀI ĐẶT */}
-          <div className="lg:col-span-7 flex flex-col p-5 border-b lg:border-b-0 lg:border-r border-slate-800 overflow-hidden bg-slate-900/60">
+          <div className="lg:col-span-7 flex flex-col p-3 sm:p-5 border-b lg:border-b-0 lg:border-r border-slate-800 overflow-hidden bg-slate-900/60">
             {/* 4 TAB ĐIỀU HƯỚNG */}
-            <div className="grid grid-cols-4 gap-1.5 pb-3 mb-3 border-b border-slate-800 shrink-0">
+            <div className="grid grid-cols-4 gap-1 sm:gap-1.5 pb-2 mb-2 sm:pb-3 sm:mb-3 border-b border-slate-800 shrink-0">
               <button
                 onClick={() => setActiveTab('colors')}
-                className={`flex items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1 py-1.5 px-1 sm:py-2 sm:px-1.5 rounded-xl text-[10px] sm:text-xs font-bold transition-all cursor-pointer ${
                   activeTab === 'colors'
                     ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/25 ring-2 ring-sky-400/30'
                     : 'bg-slate-800/90 text-slate-400 hover:text-slate-200 hover:bg-slate-750'
                 }`}
               >
-                <Droplet size={13} /> 1. Màu Nền
+                <Droplet size={12} className="shrink-0" /> <span className="truncate">1. Màu Nền</span>
               </button>
               <button
                 onClick={() => setActiveTab('patterns')}
-                className={`flex items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1 py-1.5 px-1 sm:py-2 sm:px-1.5 rounded-xl text-[10px] sm:text-xs font-bold transition-all cursor-pointer ${
                   activeTab === 'patterns'
                     ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/25 ring-2 ring-sky-400/30'
                     : 'bg-slate-800/90 text-slate-400 hover:text-slate-200 hover:bg-slate-750'
                 }`}
               >
-                <Sliders size={13} /> 2. Hoa Văn
+                <Sliders size={12} className="shrink-0" /> <span className="truncate">2. Hoa Văn</span>
               </button>
               <button
                 onClick={() => setActiveTab('image')}
-                className={`flex items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer relative ${
+                className={`flex items-center justify-center gap-1 py-1.5 px-1 sm:py-2 sm:px-1.5 rounded-xl text-[10px] sm:text-xs font-bold transition-all cursor-pointer relative ${
                   activeTab === 'image'
                     ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg shadow-purple-500/25 ring-2 ring-purple-400/30'
                     : 'bg-slate-800/90 text-purple-300 hover:text-white hover:bg-slate-750 border border-purple-500/30'
@@ -607,16 +609,16 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
 
             {/* TAB 3: HÌNH ẢNH NỀN SÂN KHẤU (MỚI: XOAY, CHỈNH SỬA, MẪU CÓ SẴN, BỘ LỌC) */}
             {activeTab === 'image' && (
-              <div className="flex-1 overflow-y-auto space-y-4 pr-1 min-h-0">
+              <div className="flex-1 overflow-y-auto space-y-2.5 sm:space-y-4 pr-1 min-h-0 custom-scrollbar">
                 {/* 1. THANH TRẠNG THÁI KÍCH HOẠT */}
-                <div className="p-3 bg-purple-950/30 border border-purple-500/30 rounded-2xl flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`w-3 h-3 rounded-full ${stageBgType === 'image' && stageBgImage ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
-                    <div>
-                      <div className="text-xs font-bold text-white">
+                <div className="p-2 sm:p-3 bg-purple-950/30 border border-purple-500/30 rounded-xl sm:rounded-2xl flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                    <div className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full shrink-0 ${stageBgType === 'image' && stageBgImage ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
+                    <div className="min-w-0">
+                      <div className="text-[11px] sm:text-xs font-bold text-white truncate">
                         {stageBgType === 'image' && stageBgImage ? 'Đang kích hoạt Ảnh Nền Sân Khấu' : 'Chưa kích hoạt Ảnh Nền'}
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="hidden sm:block text-[10px] text-slate-400">
                         {stageBgImage ? 'Có thể xoay, thu phóng, chỉnh offset và hiệu ứng bên dưới' : 'Tải ảnh từ máy tính hoặc chọn mẫu sẵn có bên dưới'}
                       </div>
                     </div>
@@ -625,7 +627,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
                     <button
                       type="button"
                       onClick={() => setStageBgType(stageBgType === 'image' ? 'pattern' : 'image')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow ${
+                      className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer shadow shrink-0 ${
                         stageBgType === 'image'
                           ? 'bg-purple-600 hover:bg-purple-500 text-white'
                           : 'bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-500/40'
@@ -636,7 +638,34 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
                   )}
                 </div>
 
-                {/* 2. TẢI ẢNH NỀN TỪ MÁY TÍNH */}
+                {/* SUB-TABS: CHỌN ẢNH NỀN | CÀI ĐẶT ẢNH NỀN */}
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setImageSubTab('select')}
+                    className={`py-1.5 px-2 sm:py-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                      imageSubTab === 'select'
+                        ? 'bg-purple-600 text-white shadow'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                    }`}
+                  >
+                    <ImageIcon size={13} /> Chọn ảnh nền
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImageSubTab('settings')}
+                    className={`py-1.5 px-2 sm:py-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                      imageSubTab === 'settings'
+                        ? 'bg-purple-600 text-white shadow'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                    }`}
+                  >
+                    <RotateCw size={13} /> Cài đặt ảnh nền
+                  </button>
+                </div>
+
+                {/* SUB-TAB 1: CHỌN ẢNH NỀN */}
+                {imageSubTab === 'select' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
@@ -720,7 +749,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
                         Sắp xếp thứ tự
                       </button>
                     </div>
-                    <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
+                    <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 sm:gap-2 auto-rows-max content-start">
                       {orderedPresetBgImages.map((preset) => {
                         const isSelected = stageBgImage === preset.url && stageBgType === 'image';
                         return (
@@ -728,18 +757,19 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
                             key={preset.id}
                             type="button"
                             onClick={() => handleSelectPresetBgImage(preset.url)}
-                            className={`group relative aspect-[9/16] rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
+                            className={`group relative block w-full rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
                               isSelected
                                 ? 'border-purple-400 ring-2 ring-purple-400/50 scale-[1.02]'
                                 : 'border-slate-700/80 hover:border-purple-400/60'
                             }`}
                             title={preset.name}
                           >
+                            <span className="block w-full pb-[115%] sm:pb-[140%]" />
                             <img
                               src={preset.url}
                               alt={preset.name}
                               loading="lazy"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
                             {isSelected && (
                               <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-purple-600 text-white flex items-center justify-center shadow">
@@ -752,9 +782,22 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
                     </div>
                   </div>
                 </div>
+                )}
 
-                {/* 3. CÔNG CỤ CHỈNH SỬA & XOAY ẢNH NỀN (CHỈ HIỂN THỊ KHI CÓ ẢNH) */}
-                {stageBgImage && (
+                {/* SUB-TAB 2: CÀI ĐẶT ẢNH NỀN */}
+                {imageSubTab === 'settings' && !stageBgImage && (
+                  <div className="p-6 rounded-2xl border border-dashed border-slate-700 bg-slate-950/40 text-center space-y-2">
+                    <div className="text-xs font-bold text-slate-300">Chưa có ảnh nền nào được chọn</div>
+                    <button
+                      type="button"
+                      onClick={() => setImageSubTab('select')}
+                      className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Chọn hoặc tải ảnh nền
+                    </button>
+                  </div>
+                )}
+                {imageSubTab === 'settings' && stageBgImage && (
                   <div className="space-y-3 pt-2 border-t border-slate-800">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
@@ -1461,7 +1504,7 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
           </div>
 
           {/* CỘT PHẢI: XEM TRƯỚC SÂN KHẤU THỜI GIAN THỰC (KÈM NÚT KHỞI CHẠY) */}
-          <div className="lg:col-span-5 flex flex-col p-5 bg-slate-950/50 overflow-hidden">
+          <div className="hidden md:flex lg:col-span-5 flex-col p-5 bg-slate-950/50 overflow-hidden">
             {/* Header thanh xem trước */}
             <div className="flex items-center justify-between mb-3 shrink-0">
               <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
@@ -1659,22 +1702,22 @@ export default function BackgroundSelectorModal({ isOpen, onClose, initialTab, o
         )}
 
         {/* FOOTER MODAL */}
-        <div className="px-6 py-3.5 border-t border-slate-800 flex items-center justify-between bg-slate-900/95 shrink-0">
-          <div className="text-[11px] text-slate-400 flex items-center gap-2">
-            <span>Cài đặt nền tự động lưu trữ trên máy.</span>
+        <div className="px-3.5 py-2.5 sm:px-6 sm:py-3.5 border-t border-slate-800 flex items-center justify-between gap-2 bg-slate-900/95 shrink-0">
+          <div className="text-[11px] text-slate-400 flex items-center gap-2 min-w-0">
+            <span className="hidden sm:inline">Cài đặt nền tự động lưu trữ trên máy.</span>
             {stageBgType === 'image' && stageBgImage && (
-              <span className="text-purple-300 font-semibold">• Đang áp dụng nền hình ảnh</span>
+              <span className="text-purple-300 font-semibold truncate">• Đang áp dụng ảnh nền</span>
             )}
             {stageBgAnimatedEffect && stageBgAnimatedEffect !== 'none' && (
-              <span className="text-amber-300 font-semibold">
-                • Hiệu ứng động: {STAGE_ANIMATED_EFFECTS.find(e => e.id === stageBgAnimatedEffect)?.name}
+              <span className="text-amber-300 font-semibold truncate">
+                • {STAGE_ANIMATED_EFFECTS.find(e => e.id === stageBgAnimatedEffect)?.name}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleCloseWithSave}
-              className="px-6 py-2 bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-sky-500/20 transition-all cursor-pointer"
+              className="px-4 py-2 sm:px-6 bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-sky-500/20 transition-all cursor-pointer whitespace-nowrap"
             >
               Hoàn Tất &amp; Áp Dụng
             </button>
