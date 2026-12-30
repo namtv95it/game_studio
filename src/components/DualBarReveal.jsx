@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { setUserStorageItem } from '../utils/userStorage';
 import {
   Upload, RotateCcw, Sliders, Maximize2, Check,
-  Sparkles, Columns2, Eye, Hand, MoveHorizontal, Lock, Unlock, Image as ImageIcon
+  Sparkles, Columns2, Eye, Hand, MoveHorizontal, Lock, Unlock, Image as ImageIcon,
+  Move, Minus, Plus, ArrowUp, ArrowDown
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
@@ -749,6 +750,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
 
   const [activeSection, setActiveSection] = useState('images'); // 'images' | 'rods'
   const [mobileTab, setMobileTab] = useState('stage'); // 'stage' | 'images' | 'settings'
+  const [mobileArrangePos, setMobileArrangePos] = useState('bottom'); // 'bottom' | 'top'
 
   const stageWrapperRef = useRef(null);
   const stageBoxRef = useRef(null);
@@ -1211,6 +1213,26 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       x: clamp(Math.round(it.x + dx), 0, 540),
       y: clamp(Math.round(it.y + dy), 0, 960)
     })));
+  };
+
+  const scaleAllTopItems = (factor) => {
+    const bounds = getTopGroupBounds(topItems);
+    if (!bounds) return;
+    const { cx, cy } = bounds;
+    setTopItems(prev => prev.map(it => ({
+      ...it,
+      x: clamp(Math.round(cx + (it.x - cx) * factor), 0, 540),
+      y: clamp(Math.round(cy + (it.y - cy) * factor), 0, 960),
+      size: clamp(Math.round(it.size * factor), 10, 300)
+    })));
+  };
+
+  const scaleBluePanel = (factor) => {
+    setBlue(prev => ({
+      ...prev,
+      width: clamp(Math.round(prev.width * factor), 20, 540),
+      height: clamp(Math.round(prev.height * factor), 20, 960),
+    }));
   };
 
   const handlePointerMove = (e) => {
@@ -2266,12 +2288,185 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
             )}
           </div>
 
-          {arranging && (
-            <div className="absolute bottom-3 z-50 flex items-center gap-3 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs">
-              <span>Kéo {arrangingTop ? 'ảnh hoặc emoji' : arrangingRoller ? 'con lăn' : arrangingRods ? 'hai que' : editBlue ? 'nền' : 'ảnh'} để di chuyển · Kéo góc để đổi cỡ</span>
-              <button type="button" onClick={() => setEditing(false)} className="px-3 py-2 rounded-lg bg-sky-600 font-bold cursor-pointer">Xong</button>
-            </div>
+          {!arranging && !is916Mode && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => { stopTake(); setEditing(true); }}
+              title="Chọn thành phần để di chuyển & tăng giảm kích thước"
+              className="md:hidden absolute top-2.5 right-2.5 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 text-amber-300 border border-amber-400/40 shadow-lg text-xs font-bold cursor-pointer backdrop-blur-md"
+            >
+              <Move size={13} /> Chọn & Chỉnh
+            </button>
           )}
+
+          {arranging && (() => {
+            const sizeConfig = arrangingTopAll
+              ? {
+                  label: 'Cả cụm',
+                  onMinus: () => scaleAllTopItems(0.95),
+                  onPlus: () => scaleAllTopItems(1.05),
+                }
+              : arrangingTop && activeItem
+                ? {
+                    label: `${Math.round(activeItem.size)}%`,
+                    value: activeItem.size,
+                    min: 10,
+                    max: 300,
+                    onChange: (val) => updateItem(selected, { size: clamp(Math.round(val), 10, 300) }),
+                    onMinus: () => updateItem(selected, { size: clamp(Math.round(activeItem.size - 5), 10, 300) }),
+                    onPlus: () => updateItem(selected, { size: clamp(Math.round(activeItem.size + 5), 10, 300) }),
+                  }
+                : arrangingRods
+                  ? {
+                      label: `${Math.round(rodSizePct)}%`,
+                      value: rodSizePct,
+                      min: 10,
+                      max: 200,
+                      onChange: (val) => setRodSizePct(clamp(Math.round(val), 10, 200)),
+                      onMinus: () => setRodSizePct((v) => clamp(Math.round(v - 5), 10, 200)),
+                      onPlus: () => setRodSizePct((v) => clamp(Math.round(v + 5), 10, 200)),
+                    }
+                  : arrangingRoller
+                    ? {
+                        label: `${Math.round(rollerScalePct)}%`,
+                        value: rollerScalePct,
+                        min: 50,
+                        max: 200,
+                        onChange: (val) => setRollerScalePct(clamp(Math.round(val), 50, 200)),
+                        onMinus: () => setRollerScalePct((v) => clamp(Math.round(v - 5), 50, 200)),
+                        onPlus: () => setRollerScalePct((v) => clamp(Math.round(v + 5), 50, 200)),
+                      }
+                    : editBlue
+                      ? {
+                          label: `${Math.round(blue.width)}×${Math.round(blue.height)}`,
+                          onMinus: () => scaleBluePanel(0.95),
+                          onPlus: () => scaleBluePanel(1.05),
+                        }
+                      : {
+                          label: `${Math.round(imageWidthPct)}%`,
+                          value: imageWidthPct,
+                          min: 10,
+                          max: 150,
+                          onChange: (val) => setImageWidthPct(clamp(Math.round(val), 10, 150)),
+                          onMinus: () => setImageWidthPct((v) => clamp(Math.round(v - 5), 10, 150)),
+                          onPlus: () => setImageWidthPct((v) => clamp(Math.round(v + 5), 10, 150)),
+                        };
+
+            return (
+              <>
+                <div className="hidden md:flex absolute bottom-3 z-50 items-center gap-3 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs">
+                  <span>Kéo {arrangingTop ? 'ảnh hoặc emoji' : arrangingRoller ? 'con lăn' : arrangingRods ? 'hai que' : editBlue ? 'nền' : 'ảnh'} để di chuyển · Kéo góc để đổi cỡ</span>
+                  <button type="button" onClick={() => setEditing(false)} className="px-3 py-2 rounded-lg bg-sky-600 font-bold cursor-pointer">Xong</button>
+                </div>
+
+                <div
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className={`flex md:hidden absolute ${mobileArrangePos === 'top' ? 'top-2' : 'bottom-2'} left-2 right-2 z-50 flex-col gap-2 p-2.5 rounded-2xl bg-slate-900/95 border border-slate-700/90 text-white text-xs shadow-2xl backdrop-blur-md`}
+                >
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    <button
+                      type="button"
+                      onClick={() => { setEditBlue(false); setEditing(true); }}
+                      className={`px-2.5 py-1.5 rounded-lg font-semibold whitespace-nowrap cursor-pointer shrink-0 ${editing === true && !editBlue ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}`}
+                    >
+                      Ảnh
+                    </button>
+                    {enableBluePanel && (
+                      <button
+                        type="button"
+                        onClick={() => { setEditBlue(true); setEditing(true); }}
+                        className={`px-2.5 py-1.5 rounded-lg font-semibold whitespace-nowrap cursor-pointer shrink-0 ${editing === true && editBlue ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}`}
+                      >
+                        Nền
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setEditing(revealMode === 'roller' ? 'roller' : 'rods')}
+                      className={`px-2.5 py-1.5 rounded-lg font-semibold whitespace-nowrap cursor-pointer shrink-0 ${(arrangingRods || arrangingRoller) ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}`}
+                    >
+                      {revealMode === 'roller' ? 'Con lăn' : '2 Que'}
+                    </button>
+                    {showChoices && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setEditing('choices_all')}
+                          className={`px-2.5 py-1.5 rounded-lg font-semibold whitespace-nowrap cursor-pointer shrink-0 ${arrangingTopAll ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300'}`}
+                        >
+                          Cả cụm
+                        </button>
+                        {TOP_ITEMS.map((item, i) => topItems[i]?.visible && (
+                          <button
+                            key={item.name}
+                            type="button"
+                            onClick={() => { setSelected(i); setEditing('choices'); }}
+                            className={`px-2.5 py-1.5 rounded-lg font-semibold whitespace-nowrap cursor-pointer shrink-0 ${editing === 'choices' && selected === i ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}`}
+                          >
+                            {topItems[i]?.icon || item.icon} {item.name}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={sizeConfig.onMinus}
+                      title="Giảm kích thước"
+                      className="w-8 h-8 rounded-lg bg-slate-800 active:bg-slate-700 border border-slate-700 flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    {typeof sizeConfig.value === 'number' ? (
+                      <>
+                        <input
+                          type="range"
+                          min={sizeConfig.min}
+                          max={sizeConfig.max}
+                          value={Math.round(sizeConfig.value)}
+                          onChange={(e) => sizeConfig.onChange(Number(e.target.value))}
+                          className="flex-1 min-w-0 accent-sky-400 cursor-pointer"
+                        />
+                        <span className="text-[11px] font-bold text-sky-300 tabular-nums w-11 text-right shrink-0">
+                          {sizeConfig.label}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="flex-1 text-center text-[11px] font-semibold text-slate-300 tabular-nums">
+                        Cỡ: {sizeConfig.label}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={sizeConfig.onPlus}
+                      title="Tăng kích thước"
+                      className="w-8 h-8 rounded-lg bg-slate-800 active:bg-slate-700 border border-slate-700 flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      <Plus size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMobileArrangePos((p) => (p === 'bottom' ? 'top' : 'bottom'))}
+                      title={mobileArrangePos === 'bottom' ? 'Đưa thanh lên trên' : 'Đưa thanh xuống dưới'}
+                      className="w-8 h-8 rounded-lg bg-slate-800 active:bg-slate-700 border border-slate-700 text-amber-300 flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      {mobileArrangePos === 'bottom' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(false)}
+                      className="px-3 py-1.5 rounded-lg bg-sky-600 font-bold cursor-pointer shrink-0"
+                    >
+                      Xong
+                    </button>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
           {/* Floating Stage Controls */}
           {!arranging && !is916Mode && (
             <div
