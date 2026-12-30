@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { setUserStorageItem } from '../utils/userStorage';
 import {
   Upload, RotateCcw, Sliders, Maximize2, Check,
-  Sparkles, Columns2, Eye, MoveHorizontal, Lock, Unlock, Image as ImageIcon
+  Sparkles, Columns2, Eye, Hand, MoveHorizontal, Lock, Unlock, Image as ImageIcon
 } from 'lucide-react';
 import { StageBackgroundOverlay } from '../context/StageBackgroundContext';
 import { BluePanelCornerTextOverlay, BluePanelCornerTextSettings, DEFAULT_CORNER_TEXT } from './BluePanelCornerText';
@@ -186,6 +186,17 @@ function frameHeight(width, aspect) {
 }
 
 const STORAGE_META_KEY = 'game_studio_dual_bar_reveal_v2';
+// Keep this preference out of the account-synced layout.
+const HAND_OVERRIDE_KEY = 'game_studio_dual_bar_hands_local';
+
+function defaultShowHands() {
+  const { userAgent, userAgentData, maxTouchPoints } = navigator;
+  if (userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(userAgent)) return false;
+  // iPadOS can identify itself as a desktop Mac.
+  if (/Macintosh/i.test(userAgent) && maxTouchPoints > 1) return false;
+  if (/Windows NT|Macintosh/i.test(userAgent)) return true;
+  return !(maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches);
+}
 const STORAGE_REVEAL_IMG_KEY = 'dual_bar_reveal_img';
 const STORAGE_COVER_IMG_KEY = 'dual_bar_cover_img';
 const STORAGE_ROD_IMG_KEY = 'dual_bar_rod_img';
@@ -273,6 +284,14 @@ const dualBarRollerModules = import.meta.glob('../assets/dual-bar/rollers/*.{web
   eager: true,
   import: 'default',
 });
+const noHandModules = import.meta.glob('../assets/dual-bar/{rods-no-hand,rollers-no-hand}/*.{webp,png,jpg,jpeg}', {
+  eager: true,
+  import: 'default',
+});
+
+function presetSrc(preset, showHands) {
+  return showHands ? preset.src : preset.noHandSrc ?? preset.src;
+}
 
 const ROD_CALIBRATION = {
   'rod-katana-jade': { width: 724, height: 2172, edge: 99 },
@@ -326,6 +345,7 @@ const ROD_PRESETS = Object.entries(dualBarRodModules)
       id,
       fileName,
       src,
+      noHandSrc: noHandModules[`../assets/dual-bar/rods-no-hand/${fileName}`],
       width: cal.width ?? 724,
       height: cal.height ?? 2172,
       edge: cal.edge ?? 100,
@@ -333,7 +353,7 @@ const ROD_PRESETS = Object.entries(dualBarRodModules)
   })
   .sort((a, b) => a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: 'base' }));
 
-function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg, stickOnly = false }) {
+function RodGraphic({ preset, hand, showHands = true, side, glowColor, glowEnabled, customRodImg, stickOnly = false }) {
   const isRight = side === 'right';
   const isLeft = side === 'left';
 
@@ -345,6 +365,20 @@ function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg, 
         className="w-full h-full object-contain pointer-events-none select-none"
         style={{
           transform: isRight ? 'scaleX(-1)' : undefined
+        }}
+      />
+    );
+  }
+
+  if (hand && (!stickOnly || hand.noHandSrc)) {
+    return (
+      <img
+        src={presetSrc(hand, showHands && !stickOnly)}
+        alt={isLeft ? 'Que trái' : 'Que phải'}
+        className="w-full h-full object-contain pointer-events-none select-none"
+        style={{
+          // Uploaded image is Right Hand (blade edge on left); mirror horizontally for Left Hand
+          transform: isLeft ? 'scaleX(-1)' : undefined
         }}
       />
     );
@@ -371,20 +405,6 @@ function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg, 
         <rect x="22" y="372" width="58" height="16" rx="6" fill="#0f172a" stroke="#020617" strokeWidth="3" />
         <rect x="33" y="388" width="36" height="134" rx="8" fill="#1e293b" stroke="#020617" strokeWidth="3.5" />
       </svg>
-    );
-  }
-
-  if (hand) {
-    return (
-      <img
-        src={hand.src}
-        alt={`Tay cầm que ${side}`}
-        className="w-full h-full object-contain pointer-events-none select-none"
-        style={{
-          // Uploaded image is Right Hand (blade edge on left); mirror horizontally for Left Hand
-          transform: isLeft ? 'scaleX(-1)' : undefined
-        }}
-      />
     );
   }
 
@@ -444,7 +464,7 @@ function RodGraphic({ preset, hand, side, glowColor, glowEnabled, customRodImg, 
       {/* Handle */}
       <rect x="33" y="388" width="36" height="134" rx="8" fill="#1e293b" stroke="#020617" strokeWidth="3.5" />
       {/* Stylized Hand Grip */}
-      <g>
+      <g display={showHands ? undefined : 'none'}>
         <path
           d="M0 538 L22 430 Q30 412 42 420 L48 485 L18 538 Z"
           fill="#fdba74"
@@ -469,6 +489,7 @@ const ROLLER_PRESETS = Object.entries(dualBarRollerModules)
       id,
       fileName,
       src,
+      noHandSrc: noHandModules[`../assets/dual-bar/rollers-no-hand/${fileName}`],
       anchorPct: cal.anchorPct ?? 4.5,
     };
   })
@@ -482,6 +503,7 @@ function RollerFrameGraphic({
   rollerOffsetYPx,
   rollerAngleDeg,
   rollerPreset,
+  showHands,
   glowEnabled,
   glowColor,
   showLineGuide,
@@ -533,8 +555,8 @@ function RollerFrameGraphic({
         }}
       >
         <img
-          src={activePreset.src}
-          alt={activePreset.label}
+          src={presetSrc(activePreset, showHands)}
+          alt="Con lăn"
           className="w-full h-auto block pointer-events-none select-none drop-shadow-xl"
         />
       </div>
@@ -595,14 +617,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       return next;
     });
   });
-  const useRevealForChoice = (index) => {
+  const resetChoiceToReveal = (index) => {
     // A null override follows the current color image, including future uploads.
     setChoices(prev => prev.map((src, i) => i === index ? null : src));
     return removeLocalImage(CHOICE_KEYS[index]);
   };
   const resetTopItem = (index) => {
     updateItem(index, defaultItem(TOP_ITEMS[index]));
-    if (index < CHOICE_KEYS.length) return useRevealForChoice(index);
+    if (index < CHOICE_KEYS.length) return resetChoiceToReveal(index);
   };
   const resetAllTopItems = async () => {
     setTopItems(TOP_ITEMS.map(defaultItem));
@@ -613,6 +635,25 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [revealImage, setRevealImage] = useState(DEMO_REVEAL_SVG);
   const [coverImage, setCoverImage] = useState(DEMO_COVER_SVG);
   const [customRodImage, setCustomRodImage] = useState(null);
+  const [deviceShowsHands] = useState(defaultShowHands);
+  const [showHands, setShowHands] = useState(() => {
+    try {
+      const saved = localStorage.getItem(HAND_OVERRIDE_KEY);
+      return saved === null ? deviceShowsHands : saved === 'true';
+    } catch {
+      return deviceShowsHands;
+    }
+  });
+  const toggleHands = () => {
+    const next = !showHands;
+    setShowHands(next);
+    try {
+      if (next === deviceShowsHands) localStorage.removeItem(HAND_OVERRIDE_KEY);
+      else localStorage.setItem(HAND_OVERRIDE_KEY, String(next));
+    } catch {
+      // The switch still works if the browser blocks storage.
+    }
+  };
   const [coverMode, setCoverMode] = useState(initialMeta?.coverMode ?? 'custom'); // 'custom' | 'auto_dark' | 'auto_bw' | 'auto_tint'
   const [coverTintColor, setCoverTintColor] = useState(initialMeta?.coverTintColor ?? '#0284c7');
 
@@ -675,6 +716,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [rodSizePct, setRodSizePct] = useState(initialMeta?.rodSizePct ?? 100);
   const [rodOffsetYPx, setRodOffsetYPx] = useState(initialMeta?.rodOffsetYPx ?? -22);
   const [rodSlitOffsetPx, setRodSlitOffsetPx] = useState(initialMeta?.rodSlitOffsetPx ?? 0);
+  const [manualRodY, setManualRodY] = useState(0);
   const [rodBase] = useState(() => initialMeta?.rodBase ?? { width: rodWidthPx, height: rodHeightPct });
   const [minGapPx, setMinGapPx] = useState(initialMeta?.minGapPx ?? 2);
   const [maxGapPx, setMaxGapPx] = useState(initialMeta?.maxGapPx ?? 20);
@@ -1006,7 +1048,10 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     }
   }, [revealMode, stopTake]);
 
-  const handleReset = useCallback(() => setSymmetricOpen(0), [setSymmetricOpen]);
+  const handleReset = useCallback(() => {
+    setManualRodY(0);
+    setSymmetricOpen(0);
+  }, [setSymmetricOpen]);
 
   const prevIs916Ref = useRef(false);
   React.useLayoutEffect(() => {
@@ -1124,9 +1169,12 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       return;
     }
     const coord = isRotated90 ? e.clientY : e.clientX;
+    const vertCoord = isRotated90 ? e.clientX : e.clientY;
     dragInfoRef.current = {
       mode,
       startCoord: coord,
+      startVertCoord: vertCoord,
+      startRodY: manualRodY,
       startLeft: leftPct,
       startRight: rightPct
     };
@@ -1261,6 +1309,12 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     // In -90° rotation, screen +Y maps to stage -X (left), so invert sign for natural feel
     const deltaPx = isRotated90 ? -(coord - info.startCoord) : coord - info.startCoord;
     const deltaPct = (deltaPx / axisSpan) * 100;
+
+    if (is916Mode && ipadMode) {
+      const vertCoord = isRotated90 ? e.clientX : e.clientY;
+      const deltaY = (vertCoord - info.startVertCoord) / Math.max(0.2, stageScale);
+      setManualRodY(clamp(info.startRodY + deltaY, -32, 32));
+    }
 
     if (syncSymmetric || info.mode === 'symmetric') {
       const sign = info.mode === 'left' ? -1 : 1;
@@ -1615,7 +1669,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                         {choices[idx] && (
                           <button
                             type="button"
-                            onClick={() => useRevealForChoice(idx)}
+                            onClick={() => resetChoiceToReveal(idx)}
                             title="Dùng lại ảnh màu"
                             className="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-[10px] cursor-pointer shrink-0"
                           >
@@ -2017,6 +2071,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   rollerOffsetYPx={rollerOffsetYPx}
                   rollerAngleDeg={rollerAngleDeg}
                   rollerPreset={rollerPreset}
+                  showHands={showHands}
                   glowEnabled={glowEnabled}
                   glowColor={glowColor}
                   showLineGuide={false}
@@ -2052,7 +2107,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing touch-none"
                     style={{
                       left: `${effectiveLeftPct}%`,
-                      top: rodOffsetYPx + (motion?.left ?? 0),
+                      top: rodOffsetYPx + (motion?.left ?? 0) + manualRodY,
                       width: rodBase.width,
                       height: rodHeight,
                       transformOrigin: `${rodBase.width - inset}px 0`,
@@ -2062,6 +2117,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     <RodGraphic
                       preset={rodPreset}
                       hand={hand}
+                      showHands={showHands}
                       side="left"
                       glowColor={glowColor}
                       glowEnabled={glowEnabled}
@@ -2076,7 +2132,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing touch-none"
                     style={{
                       left: `${effectiveRightPct}%`,
-                      top: rodOffsetYPx + (motion?.right ?? 0),
+                      top: rodOffsetYPx + (motion?.right ?? 0) + manualRodY,
                       width: rodBase.width,
                       height: rodHeight,
                       transformOrigin: `${inset}px 0`,
@@ -2086,6 +2142,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     <RodGraphic
                       preset={rodPreset}
                       hand={hand}
+                      showHands={showHands}
                       side="right"
                       glowColor={glowColor}
                       glowEnabled={glowEnabled}
@@ -2347,6 +2404,30 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                   </div>
                 </div>
 
+                <div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="Hiển thị bàn tay"
+                    aria-checked={showHands}
+                    onClick={toggleHands}
+                    className="w-full flex items-center gap-2.5 rounded-xl border border-slate-700 bg-slate-800/60 px-3 py-2.5 text-left hover:border-slate-500 cursor-pointer"
+                  >
+                    <Hand size={17} className={showHands ? 'text-amber-300' : 'text-slate-400'} />
+                    <span className="flex-1">
+                      <span className="block font-semibold text-slate-100">Hiển thị bàn tay</span>
+                      <span className="block mt-0.5 text-[11px] text-slate-400">Cả que và con lăn</span>
+                    </span>
+                    <span className="text-[11px] text-slate-300">{showHands ? 'Bật' : 'Tắt'}</span>
+                    <span className={`w-10 h-6 rounded-full p-1 transition-colors ${showHands ? 'bg-amber-500' : 'bg-slate-600'}`}>
+                      <span className={`block size-4 rounded-full bg-white transition-transform ${showHands ? 'translate-x-4' : ''}`} />
+                    </span>
+                  </button>
+                  {revealMode === 'rods' && customRodImage && (
+                    <p className="mt-1.5 text-[11px] text-slate-400">Ảnh que tải lên được giữ nguyên. Chọn mẫu có sẵn để bật hoặc tắt bàn tay.</p>
+                  )}
+                </div>
+
                 {revealMode === 'roller' ? (
                   <div className="flex flex-col gap-3 min-w-0 border-t border-slate-700 pt-3">
                     <div className="flex flex-col gap-1.5">
@@ -2357,12 +2438,13 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                             key={p.id}
                             type="button"
                             onClick={() => setRollerPreset(p.id)}
-                            className={`aspect-square rounded-xl overflow-hidden border-2 cursor-pointer transition-all bg-slate-800/80 ${rollerPreset === p.id
+                            aria-label={p.id}
+                            className={`relative aspect-square rounded-xl overflow-hidden border-2 cursor-pointer transition-all bg-slate-800/80 ${rollerPreset === p.id
                               ? 'border-sky-400 ring-2 ring-sky-400/40 bg-sky-500/15'
                               : 'border-slate-700 hover:border-slate-500'
                               }`}
                           >
-                            <img src={p.src} alt="" className="w-full h-full object-cover object-top" loading="lazy" />
+                            <img src={presetSrc(p, showHands)} alt="" className="absolute inset-x-0 top-0 w-full h-[175%] object-contain object-top" loading="lazy" />
                           </button>
                         ))}
                       </div>
@@ -2462,13 +2544,19 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                                 setCustomRodImage(null);
                                 removeLocalImage(STORAGE_ROD_IMG_KEY);
                               }}
-                              className={`aspect-square rounded-xl overflow-hidden border-2 cursor-pointer transition-all bg-slate-800/80 ${!customRodImage && rodPreset === p.id
+                              aria-label={p.id}
+                              className={`relative aspect-square rounded-xl overflow-hidden border-2 cursor-pointer transition-all bg-slate-800/80 ${!customRodImage && rodPreset === p.id
                                 ? 'border-amber-400 ring-2 ring-amber-400/40 bg-amber-500/15'
                                 : 'border-slate-700 hover:border-slate-500'
                                 }`}
                             >
                               {p.src && (
-                                <img src={p.src} alt="" className="w-full h-full object-cover object-top" loading="lazy" />
+                                <img
+                                  src={presetSrc(p, showHands)}
+                                  alt=""
+                                  className={`absolute inset-x-0 top-0 w-full object-contain object-top ${p.id === 'tay-that-cam-gay' ? 'h-full' : 'h-[135%]'}`}
+                                  loading="lazy"
+                                />
                               )}
                             </button>
                           ))}
