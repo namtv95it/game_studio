@@ -716,7 +716,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const [rodSizePct, setRodSizePct] = useState(initialMeta?.rodSizePct ?? 100);
   const [rodOffsetYPx, setRodOffsetYPx] = useState(initialMeta?.rodOffsetYPx ?? -22);
   const [rodSlitOffsetPx, setRodSlitOffsetPx] = useState(initialMeta?.rodSlitOffsetPx ?? 0);
-  const [manualRodY, setManualRodY] = useState({ left: 0, right: 0 });
   const [rodBase] = useState(() => initialMeta?.rodBase ?? { width: rodWidthPx, height: rodHeightPct });
   const [minGapPx, setMinGapPx] = useState(initialMeta?.minGapPx ?? 2);
   const [maxGapPx, setMaxGapPx] = useState(initialMeta?.maxGapPx ?? 20);
@@ -1048,10 +1047,25 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     }
   }, [revealMode, stopTake]);
 
-  const handleReset = useCallback(() => {
-    setManualRodY({ left: 0, right: 0 });
-    setSymmetricOpen(0);
-  }, [setSymmetricOpen]);
+  const startHoldTease = useCallback(() => {
+    cancelAnimationFrame(frameRef.current);
+    const [l, r] = createTake();
+    const start = performance.now();
+    function tick(now) {
+      const cycleMs = (now - start) % TEASE_MS;
+      setMotion({
+        left: sampleTrack(l.vertical, cycleMs),
+        right: sampleTrack(r.vertical, cycleMs),
+        hLeft: sampleTrack(l.horizontal, cycleMs),
+        hRight: sampleTrack(r.horizontal, cycleMs),
+        teasing: false,
+      });
+      frameRef.current = requestAnimationFrame(tick);
+    }
+    tick(start);
+  }, []);
+
+  const handleReset = useCallback(() => setSymmetricOpen(0), [setSymmetricOpen]);
 
   const prevIs916Ref = useRef(false);
   React.useLayoutEffect(() => {
@@ -1159,6 +1173,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     stopTake();
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (is916Mode && ipadMode && revealMode === 'rods') {
+      startHoldTease();
+    }
     if (revealMode === 'roller') {
       dragInfoRef.current = {
         mode: 'roller',
@@ -1169,15 +1186,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
       return;
     }
     const coord = isRotated90 ? e.clientY : e.clientX;
-    const vertCoord = isRotated90 ? e.clientX : e.clientY;
-    const randFactor = () => (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.65);
     dragInfoRef.current = {
       mode,
       startCoord: coord,
-      startVertCoord: vertCoord,
-      startRodY: { ...manualRodY },
-      leftVertFactor: randFactor(),
-      rightVertFactor: randFactor(),
       startLeft: leftPct,
       startRight: rightPct
     };
@@ -1313,15 +1324,6 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
     const deltaPx = isRotated90 ? -(coord - info.startCoord) : coord - info.startCoord;
     const deltaPct = (deltaPx / axisSpan) * 100;
 
-    if (is916Mode && ipadMode) {
-      const vertCoord = isRotated90 ? e.clientX : e.clientY;
-      const deltaY = (vertCoord - info.startVertCoord) / Math.max(0.2, stageScale);
-      setManualRodY({
-        left: clamp((info.startRodY?.left ?? 0) + deltaY * (info.leftVertFactor ?? 1), -32, 32),
-        right: clamp((info.startRodY?.right ?? 0) + deltaY * (info.rightVertFactor ?? -1), -32, 32),
-      });
-    }
-
     if (syncSymmetric || info.mode === 'symmetric') {
       const sign = info.mode === 'left' ? -1 : 1;
       const nextLeft = Math.max(0, Math.min(50, info.startLeft - sign * deltaPct));
@@ -1339,6 +1341,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
 
   const handlePointerEnd = () => {
     dragInfoRef.current = null;
+    if (is916Mode && ipadMode) {
+      stopTake();
+    }
   };
 
   const handleWheel = (e) => {
@@ -1369,8 +1374,14 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
   const maxGapHalfPct = (maxGapPx / travelWidth) * 50;
   const rawLeftPct = Math.min(50 - minGapHalfPct, leftPct);
   const rawRightPct = Math.max(50 + minGapHalfPct, rightPct);
-  const effectiveLeftPct = motion?.teasing ? Math.max(50 - maxGapHalfPct, rawLeftPct) : rawLeftPct;
-  const effectiveRightPct = motion?.teasing ? Math.min(50 + maxGapHalfPct, rawRightPct) : rawRightPct;
+  const holdHLeft = motion?.hLeft ? Math.min(maxGapHalfPct, motion.hLeft) : 0;
+  const holdHRight = motion?.hRight ? Math.min(maxGapHalfPct, motion.hRight) : 0;
+  const effectiveLeftPct = motion?.teasing
+    ? Math.max(50 - maxGapHalfPct, rawLeftPct)
+    : Math.max(0, rawLeftPct - holdHLeft);
+  const effectiveRightPct = motion?.teasing
+    ? Math.min(50 + maxGapHalfPct, rawRightPct)
+    : Math.min(100, rawRightPct + holdHRight);
   // Measure the inner edge relative to the center after object-contain scaling.
   const hand = !customRodImage && (ROD_PRESETS.find(p => p.id === rodPreset && p.src) || ROD_PRESETS[0]);
   const rodHeight = rodFrame.height * rodBase.height / 100;
@@ -1931,6 +1942,9 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
         <div
           ref={stageBoxRef}
           onDoubleClick={is916Mode && !ipadMode ? exitStage : undefined}
+          onPointerDown={(e) => {
+            if (is916Mode && ipadMode) startDrag(e, 'symmetric');
+          }}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
@@ -1965,7 +1979,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
 
           {/* 540x960 CANVAS */}
           <div
-            className="relative z-10 shrink-0 flex items-center justify-center overflow-hidden"
+            className={`relative z-10 shrink-0 flex items-center justify-center ${is916Mode ? 'overflow-visible' : 'overflow-hidden'}`}
             style={{
               width: '540px',
               height: '960px',
@@ -2113,7 +2127,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing touch-none"
                     style={{
                       left: `${effectiveLeftPct}%`,
-                      top: rodOffsetYPx + (motion?.left ?? 0) + manualRodY.left,
+                      top: rodOffsetYPx + (motion?.left ?? 0),
                       width: rodBase.width,
                       height: rodHeight,
                       transformOrigin: `${rodBase.width - inset}px 0`,
@@ -2138,7 +2152,7 @@ export default function DualBarReveal({ is916Mode: propIs916Mode, setIs916Mode: 
                     className="absolute z-30 pointer-events-auto cursor-grab active:cursor-grabbing touch-none"
                     style={{
                       left: `${effectiveRightPct}%`,
-                      top: rodOffsetYPx + (motion?.right ?? 0) + manualRodY.right,
+                      top: rodOffsetYPx + (motion?.right ?? 0),
                       width: rodBase.width,
                       height: rodHeight,
                       transformOrigin: `${inset}px 0`,
