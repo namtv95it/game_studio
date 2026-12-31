@@ -257,6 +257,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
   );
   const [slideUrls, setSlideUrls] = useState({});
   const [currentIdx, setCurrentIdx] = useState(0);
+  const [slideResetTick, setSlideResetTick] = useState(0);
   const [particleSlideId, setParticleSlideId] = useState(null);
   const [erasedPct, setErasedPct] = useState(0);
 
@@ -586,7 +587,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     return () => {
       cancelled = true;
     };
-  }, [currentSrc, hasNext, frameW, frameH, imageFit, safeIdx]);
+  }, [currentSrc, hasNext, frameW, frameH, imageFit, safeIdx, slideResetTick]);
 
   const advanceToNext = useCallback(() => {
     if (fadingOutRef.current || safeIdx >= slides.length - 1) return;
@@ -604,7 +605,7 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     }, 330);
   }, [safeIdx, slides.length]);
 
-  const resetStory = useCallback(() => {
+  const resetCurrentSlide = useCallback(() => {
     strokeRef.current = null;
     particlesRef.current?.clear();
     fadingOutRef.current = false;
@@ -619,8 +620,13 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
     erasedPctRef.current = 0;
     setErasedPct(0);
     gridRef.current.fill(0);
-    setCurrentIdx(0);
+    setSlideResetTick((t) => t + 1);
   }, []);
+
+  const resetStory = useCallback(() => {
+    resetCurrentSlide();
+    setCurrentIdx(0);
+  }, [resetCurrentSlide]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -1329,22 +1335,36 @@ export default function StoryEraser({ is916Mode, setIs916Mode }) {
       >
         {is916Mode && bgMode === 'studio' && <StageBackgroundOverlay />}
         {is916Mode && (
-          <div className="absolute top-3 left-3 z-50 flex items-center gap-2">
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            className="absolute top-3 left-3 z-50 flex items-center gap-2"
+          >
             <button
               type="button"
               onClick={() => setIs916Mode(false)}
               className="w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-800 border border-white/20 text-white grid place-items-center cursor-pointer backdrop-blur"
               title="Thoát (Esc)"
+              aria-label="Thoát"
             >
               <X size={16} />
             </button>
             <button
               type="button"
-              onClick={resetStory}
-              className="px-3 h-9 rounded-full bg-slate-900/75 hover:bg-slate-800 border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer backdrop-blur"
-              title="Tẩy lại từ đầu (R)"
+              onClick={resetCurrentSlide}
+              className="w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-800 border border-white/20 text-white grid place-items-center cursor-pointer backdrop-blur"
+              title="Tẩy lại ảnh hiện tại"
+              aria-label="Tẩy lại ảnh hiện tại"
             >
-              <RotateCcw size={13} />
+              <Eraser size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={resetStory}
+              className="w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-800 border border-white/20 text-white grid place-items-center cursor-pointer backdrop-blur"
+              title="Tẩy lại từ đầu (R)"
+              aria-label="Tẩy lại từ đầu"
+            >
+              <RotateCcw size={14} />
             </button>
           </div>
         )}
